@@ -4,19 +4,13 @@ const dotenv = require('dotenv');
 const helmet = require('helmet');
 const morgan = require('morgan');
 
-// Load environment variables
 dotenv.config();
 
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Middleware for security headers
 app.use(helmet());
-
-// Logging
 app.use(morgan('dev'));
-
-// Parse request body
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -40,13 +34,11 @@ app.use(
   })
 );
 
-// Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ error: err.message });
 });
 
-// Start the server
 app.listen(port, () => {
   console.log(`Server is running on port ${port}`);
 });
