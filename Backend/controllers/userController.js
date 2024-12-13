@@ -1,26 +1,37 @@
-import { User, Token } from '../model/Schema.js';
-import bcrypt from 'bcryptjs';
+import { User, Token } from '../models/Schema.js';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
+const JWT_CONFIG = {
+  accessToken: {
+    secret: process.env.JWT_ACCESS_SECRET || 'access-secret-key',
+    expiresIn: '15m',
+  },
+  refreshToken: {
+    secret: process.env.JWT_REFRESH_SECRET || 'refresh-secret-key',
+    expiresIn: '7d',
+  },
+};
+
 // Helper function to generate tokens
-const generateTokens = async (userId) => {
+const generateTokens = async (userId, role) => {
   try {
     const accessToken = jwt.sign(
-      { userId },
-      process.env.JWT_ACCESS_SECRET || 'access-secret-key',
-      { expiresIn: '15m' }
+      { userId, role },
+      JWT_CONFIG.accessToken.secret,
+      { expiresIn: JWT_CONFIG.accessToken.expiresIn }
     );
 
-    const refreshToken = jwt.sign(
-      { userId },
-      process.env.JWT_REFRESH_SECRET || 'refresh-secret-key',
-      { expiresIn: '7d' }
-    );
-
-    await Token.create({
-      userId,
-      refreshToken,
+    const refreshToken = jwt.sign({ userId }, JWT_CONFIG.refreshToken.secret, {
+      expiresIn: JWT_CONFIG.refreshToken.expiresIn,
     });
+
+    // Store refresh token
+    await Token.findOneAndUpdate(
+      { userId },
+      { refreshToken },
+      { upsert: true, new: true }
+    );
 
     return { accessToken, refreshToken };
   } catch (error) {
@@ -31,7 +42,7 @@ const generateTokens = async (userId) => {
 export const userController = {
   // Register new user
   register: async (req, res) => {
-    const { name, email, password, company } = req.body;
+    const { name, email, password, company, role } = req.body;
 
     try {
       const existingUser = await User.findOne({ email });
@@ -47,6 +58,7 @@ export const userController = {
         email,
         password: hashedPassword,
         company,
+        role: role,
         lastLogin: new Date(),
       });
 
@@ -66,7 +78,6 @@ export const userController = {
         refreshToken,
       });
     } catch (error) {
-      console.error('Error creating user:', error);
       res
         .status(500)
         .json({ message: 'Error creating user', error: error.message });
@@ -75,9 +86,9 @@ export const userController = {
 
   // Login user
   login: async (req, res) => {
-    const { email, password } = req.body;
-
     try {
+      const { email, password } = req.body;
+
       const user = await User.findOne({ email });
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
@@ -88,10 +99,23 @@ export const userController = {
         return res.status(401).json({ message: 'Invalid password' });
       }
 
+      // Update last login
       user.lastLogin = new Date();
       await user.save();
 
-      const { accessToken, refreshToken } = await generateTokens(user._id);
+      // Generate new tokens
+      const { accessToken, refreshToken } = await generateTokens(
+        user._id,
+        user.role
+      );
+
+      await Token.deleteMany({ userId: user._id });
+      await Token.create({
+        userId: user._id,
+        refreshToken,
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      });
 
       res.status(200).json({
         message: 'Login successful',
@@ -106,42 +130,78 @@ export const userController = {
         refreshToken,
       });
     } catch (error) {
-      console.error('Error logging in:', error);
-      res
-        .status(500)
-        .json({ message: 'Error logging in', error: error.message });
+      res.status(500).json({
+        message: 'Error during login',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
     }
   },
 
   // Refresh token
   refreshToken: async (req, res) => {
-    const { refreshToken } = req.body;
-
     try {
-      const decoded = jwt.verify(
-        refreshToken,
-        process.env.JWT_REFRESH_SECRET || 'refresh-secret-key'
-      );
+      const userId = req.userId;
+      const oldRefreshToken = req.refreshToken;
+      const session = await Token.startSession();
+      session.startTransaction();
 
-      const tokenDoc = await Token.findOne({ refreshToken });
-      if (!tokenDoc) {
-        return res.status(401).json({ message: 'Invalid refresh token' });
+      try {
+        // Get user
+        const user = await User.findById(userId);
+        if (!user) {
+          await session.abortTransaction();
+          return res.status(401).json({ message: 'User not found' });
+        }
+
+        // Generate new tokens
+        const { accessToken, refreshToken } = await generateTokens(
+          user._id,
+          user.role
+        );
+
+        // Delete ALL existing refresh tokens for this user
+        await Token.deleteMany({ userId: user._id }, { session });
+
+        // Create new refresh token
+        await Token.create(
+          [
+            {
+              userId: user._id,
+              refreshToken: refreshToken,
+              createdAt: new Date(),
+              userAgent: req.headers['user-agent'],
+              ipAddress: req.ip,
+            },
+          ],
+          { session }
+        );
+
+        await session.commitTransaction();
+
+        res.json({
+          accessToken,
+          refreshToken,
+          user: {
+            id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          },
+        });
+      } catch (error) {
+        // If anything fails, abort the transaction
+        await session.abortTransaction();
+        throw error;
+      } finally {
+        session.endSession();
       }
-
-      const { accessToken: newAccessToken, refreshToken: newRefreshToken } =
-        await generateTokens(decoded.userId);
-
-      await Token.deleteOne({ refreshToken });
-
-      res.status(200).json({
-        accessToken: newAccessToken,
-        refreshToken: newRefreshToken,
-      });
     } catch (error) {
-      console.error('Error refreshing token:', error);
-      res
-        .status(500)
-        .json({ message: 'Error refreshing token', error: error.message });
+      res.status(500).json({
+        message: 'Error refreshing token',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
     }
   },
 
@@ -149,16 +209,29 @@ export const userController = {
   logout: async (req, res) => {
     try {
       const { refreshToken } = req.body;
-      await Token.deleteOne({ refreshToken });
+      const userId = req.userId;
+
+      if (!refreshToken) {
+        return res.status(400).json({ message: 'Refresh token required' });
+      }
+
+      const result = await Token.findOneAndDelete({
+        userId,
+        refreshToken,
+      });
+      if (!result) {
+        return res.status(404).json({ message: 'Token not found' });
+      }
+
       res.status(200).json({ message: 'Logged out successfully' });
     } catch (error) {
-      console.error('Error logging out:', error);
-      res
-        .status(500)
-        .json({ message: 'Error logging out', error: error.message });
+      res.status(500).json({
+        message: 'Error during logout',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
     }
   },
-
   // Get user profile
   getProfile: async (req, res) => {
     try {
@@ -168,7 +241,6 @@ export const userController = {
       }
       res.status(200).json(user);
     } catch (error) {
-      console.error('Error fetching profile:', error);
       res
         .status(500)
         .json({ message: 'Error fetching profile', error: error.message });
@@ -177,34 +249,74 @@ export const userController = {
 
   // Update user profile
   updateProfile: async (req, res) => {
-    const { name, company } = req.body;
-
     try {
-      const user = await User.findById(req.userId);
+      const { name, company, email } = req.body;
+      const userId = req.userId;
+
+      // Find user and ensure they exist
+      const user = await User.findById(userId);
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
 
-      if (name) user.name = name;
-      if (company) user.company = company;
+      // If email is being updated, check for uniqueness
+      if (email && email !== user.email) {
+        const emailExists = await User.findOne({
+          email: email.toLowerCase(),
+          _id: { $ne: userId },
+        });
 
-      await user.save();
+        if (emailExists) {
+          return res.status(400).json({
+            message: 'Email already in use',
+          });
+        }
+        user.email = email.toLowerCase();
+      }
+      const updates = {
+        ...(name && { name: name.trim() }),
+        ...(company && { company: company.trim() }),
+        ...(email && { email: email.trim() }),
+        updatedAt: new Date(),
+      };
+      const updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { $set: updates },
+        {
+          new: true,
+          runValidators: true,
+          select: '-password',
+        }
+      );
 
       res.status(200).json({
         message: 'Profile updated successfully',
         user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          company: user.company,
-          role: user.role,
+          id: updatedUser._id,
+          name: updatedUser.name,
+          email: updatedUser.email,
+          company: updatedUser.company,
+          role: updatedUser.role,
+          updatedAt: updatedUser.updatedAt,
         },
       });
     } catch (error) {
-      console.error('Error updating profile:', error);
-      res
-        .status(500)
-        .json({ message: 'Error updating profile', error: error.message });
+      // Handle different types of errors
+      if (error.name === 'ValidationError') {
+        return res.status(400).json({
+          message: 'Validation error',
+          errors: Object.values(error.errors).map((err) => ({
+            field: err.path,
+            message: err.message,
+          })),
+        });
+      }
+
+      res.status(500).json({
+        message: 'Error updating profile',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
     }
   },
 };
