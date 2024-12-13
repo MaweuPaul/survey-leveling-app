@@ -6,21 +6,13 @@ import app from './app.js';
 import db from './config/mongoose.js'; // Updated path
 
 console.log('Starting server...');
-// Set up __dirname equivalent for ES modules
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Load environment variables
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-console.log('Current directory:', __dirname);
-console.log('Environment variables loaded:', process.env.NODE_ENV);
-
-// Import dependencies
-console.log('Importing dependencies...');
-
 const port = process.env.PORT || 3000;
-console.log('Port:', port);
 
 // Handle uncaught exceptions
 process.on('uncaughtException', (error) => {
