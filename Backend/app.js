@@ -61,6 +61,4 @@ app.use((err, req, res, next) => {
   });
 });
 
-console.log('Express app configured');
-
 export default app;
