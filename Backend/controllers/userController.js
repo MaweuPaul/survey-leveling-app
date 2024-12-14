@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 const JWT_CONFIG = {
   accessToken: {
     secret: process.env.JWT_ACCESS_SECRET || 'access-secret-key',
-    expiresIn: '15m',
+    expiresIn: process.env.NODE_ENV === 'production' ? '1h' : '7d',
   },
   refreshToken: {
     secret: process.env.JWT_REFRESH_SECRET || 'refresh-secret-key',
