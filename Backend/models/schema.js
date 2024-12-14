@@ -181,6 +181,106 @@ const TokenSchema = new mongoose.Schema({
   ipAddress: String,
 });
 
+// api key
+const ApiKeySchema = new mongoose.Schema({
+  key: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+  iv: {
+    type: String,
+    required: true,
+  },
+  authTag: {
+    type: String,
+    required: true,
+  },
+  name: {
+    type: String,
+    required: true,
+  },
+  type: {
+    type: String,
+    enum: ['LIMITED', 'UNLIMITED'],
+    default: 'LIMITED',
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+  lastUsed: Date,
+  usageCount: {
+    type: Number,
+    default: 0,
+  },
+  isActive: {
+    type: Boolean,
+    default: true,
+  },
+  allowedRoutes: [
+    {
+      type: String,
+    },
+  ],
+  dailyLimit: {
+    type: Number,
+    default: null,
+  },
+  dailyUsage: {
+    type: Number,
+    default: 0,
+  },
+  lastResetDate: {
+    type: Date,
+    default: Date.now,
+  },
+  createdBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  updatedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  upgradeHistory: [
+    {
+      fromType: String,
+      toType: String,
+      updatedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+      updatedAt: {
+        type: Date,
+        default: Date.now,
+      },
+      reason: String,
+    },
+  ],
+});
+
+// method to check and reset daily usage
+ApiKeySchema.methods.checkAndResetDaily = function () {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const lastReset = this.lastResetDate?.setHours(0, 0, 0, 0);
+
+  if (lastReset < today) {
+    this.dailyUsage = 0;
+    this.lastResetDate = new Date();
+    return true;
+  }
+  return false;
+};
+
+//method to check if daily limit is exceeded
+ApiKeySchema.methods.isDailyLimitExceeded = function () {
+  return (
+    this.type === 'LIMITED' &&
+    this.dailyLimit !== null &&
+    this.dailyUsage >= this.dailyLimit
+  );
+};
 //index for faster queries
 TokenSchema.index({ userId: 1, refreshToken: 1 });
 //  check if token is valid
@@ -213,5 +313,6 @@ SurveySchema.pre('save', function (next) {
 const Token = mongoose.model('Token', TokenSchema);
 const User = mongoose.model('User', UserSchema);
 const Survey = mongoose.model('Survey', SurveySchema);
+const ApiKey = mongoose.model('ApiKey', ApiKeySchema);
 
-export { User, Survey, Token };
+export { User, Survey, Token, ApiKey };
