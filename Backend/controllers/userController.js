@@ -42,7 +42,7 @@ const generateTokens = async (userId, role) => {
 export const userController = {
   // Register new user
   register: async (req, res) => {
-    const { name, email, password, company, role } = req.body;
+    const { firstName, lastName, email, password, company, role } = req.body;
 
     try {
       const existingUser = await User.findOne({ email });
@@ -53,8 +53,15 @@ export const userController = {
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
 
+      if (role !== 'surveyor')
+        return res.status(403).json({
+          message: 'Error creating user',
+          error: `Role ${role} not allowed through this endpoint`,
+        });
+
       const newUser = new User({
-        name,
+        firstName: firstName,
+        lastName: lastName,
         email,
         password: hashedPassword,
         company,
@@ -69,7 +76,8 @@ export const userController = {
         message: 'User created successfully',
         user: {
           id: savedUser._id,
-          name: savedUser.name,
+          firstName: savedUser.firstName,
+          lastName: savedUser.lastName,
           email: savedUser.email,
           company: savedUser.company,
           role: savedUser.role,
@@ -121,7 +129,8 @@ export const userController = {
         message: 'Login successful',
         user: {
           id: user._id,
-          name: user.name,
+          firstName: user.firstName,
+          lastName: user.lastName,
           email: user.email,
           company: user.company,
           role: user.role,
@@ -184,7 +193,8 @@ export const userController = {
           refreshToken,
           user: {
             id: user._id,
-            name: user.name,
+            firstName: user.firstName,
+            lastName: user.lastName,
             email: user.email,
             role: user.role,
           },
@@ -250,7 +260,7 @@ export const userController = {
   // Update user profile
   updateProfile: async (req, res) => {
     try {
-      const { name, company, email } = req.body;
+      const { firstName, lastName, company, email } = req.body;
       const userId = req.userId;
 
       // Find user and ensure they exist
@@ -274,7 +284,8 @@ export const userController = {
         user.email = email.toLowerCase();
       }
       const updates = {
-        ...(name && { name: name.trim() }),
+        ...(firstName && { name: firstName.trim() }),
+        ...(lastName && { name: lastName.trim() }),
         ...(company && { company: company.trim() }),
         ...(email && { email: email.trim() }),
         updatedAt: new Date(),
@@ -293,7 +304,8 @@ export const userController = {
         message: 'Profile updated successfully',
         user: {
           id: updatedUser._id,
-          name: updatedUser.name,
+          firstName: user.firstName,
+          lastName: user.lastName,
           email: updatedUser.email,
           company: updatedUser.company,
           role: updatedUser.role,
