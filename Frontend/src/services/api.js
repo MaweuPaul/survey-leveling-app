@@ -2,8 +2,8 @@ import { instance } from './axios';
 
 /**
  * Helper function to handle API errors
- * @param {Object} error - The error object from the API response or catch block
- * @returns {string} - A user-friendly error message
+ * @param {Object} error
+ * @returns {string}
  */
 function handleApiError(error) {
   if (error.response) {
