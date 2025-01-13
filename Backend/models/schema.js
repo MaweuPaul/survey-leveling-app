@@ -2,9 +2,15 @@ import mongoose from 'mongoose';
 
 // User Schema
 const UserSchema = new mongoose.Schema({
-  name: {
+  firstName: {
     type: String,
     required: true,
+    index: false,
+  },
+  lastName: {
+    type: String,
+    required: true,
+    index: false,
   },
   email: {
     type: String,
@@ -12,10 +18,12 @@ const UserSchema = new mongoose.Schema({
     unique: true,
     lowercase: true,
     trim: true,
+    index: true,
   },
   password: {
     type: String,
     required: true,
+    select: false,
   },
   company: {
     type: String,
@@ -24,6 +32,7 @@ const UserSchema = new mongoose.Schema({
     type: String,
     enum: ['surveyor', 'admin'],
     default: 'surveyor',
+    index: true,
   },
   createdAt: {
     type: Date,

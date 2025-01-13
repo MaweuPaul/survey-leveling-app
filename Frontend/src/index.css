@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+/* body {
+  @apply bg-[#2A2533];
+} */
+
+* {
+  margin: 0;
+  padding: 0;
+}
+.carousel-wrapper .slick-slider,
+.carousel-wrapper .slick-list,
+.carousel-wrapper .slick-track {
+  height: 100%;
+}
+
+.carousel-wrapper .slick-slide > div {
+  height: 100%;
+}
+
+.custom-dots {
+  position: absolute;
+  bottom: 90px;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.custom-dots ul {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.custom-dot {
+  width: 24px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  transition: all 0.3s ease;
+}
+
+.slick-active .custom-dot {
+  background: white;
+  width: 32px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.8s ease-out forwards;
+}
+@layer base {
+  :root {
+    --radius: 0.5rem;
+  }
+}

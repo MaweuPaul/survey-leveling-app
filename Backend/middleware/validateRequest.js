@@ -4,12 +4,19 @@ import { User } from '../models/Schema.js';
 // Validation rules for different requests
 export const validationRules = {
   register: [
-    body('name')
+    body('firstName')
       .trim()
       .notEmpty()
-      .withMessage('Name is required')
+      .withMessage('First name is required')
       .isLength({ min: 2, max: 50 })
-      .withMessage('Name must be between 2 and 50 characters'),
+      .withMessage('First name must be between 2 and 50 characters'),
+
+    body('lastName')
+      .trim()
+      .notEmpty()
+      .withMessage('Last name is required')
+      .isLength({ min: 2, max: 50 })
+      .withMessage('Last name must be between 2 and 50 characters'),
 
     body('email')
       .trim()
@@ -33,6 +40,16 @@ export const validationRules = {
       .trim()
       .isLength({ max: 100 })
       .withMessage('Company name must not exceed 100 characters'),
+
+    body('role')
+      .optional()
+      .trim()
+      .custom((value) => {
+        if (value === 'admin') {
+          throw new Error('Role admin is not allowed through this endpoint');
+        }
+        return true;
+      }),
   ],
 
   login: [
@@ -48,13 +65,21 @@ export const validationRules = {
   ],
 
   updateProfile: [
-    body('name')
+    body('firstName')
       .optional()
       .trim()
       .isLength({ min: 2, max: 50 })
-      .withMessage('Name must be between 2 and 50 characters')
+      .withMessage('First name must be between 2 and 50 characters')
       .matches(/^[a-zA-Z\s]*$/)
-      .withMessage('Name can only contain letters and spaces'),
+      .withMessage('First name can only contain letters and spaces'),
+
+    body('lastName')
+      .optional()
+      .trim()
+      .isLength({ min: 2, max: 50 })
+      .withMessage('Last name must be between 2 and 50 characters')
+      .matches(/^[a-zA-Z\s]*$/)
+      .withMessage('Last name can only contain letters and spaces'),
 
     body('email')
       .optional()
@@ -101,13 +126,75 @@ export const validationRules = {
       .isString()
       .withMessage('Refresh token must be a string'),
   ],
+
+  sanitizeUser: (req, res, next) => {
+    if (req.body.firstName) {
+      req.body.firstName = req.body.firstName
+        .trim()
+        .replace(/\s+/g, ' ') // Replace multiple spaces with single space
+        .replace(/[^a-zA-Z\s]/g, ''); // Remove non-letter characters
+    }
+
+    if (req.body.lastName) {
+      req.body.lastName = req.body.lastName
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/[^a-zA-Z\s]/g, '');
+    }
+
+    if (req.body.email) {
+      req.body.email = req.body.email.toLowerCase().trim();
+    }
+
+    if (req.body.company) {
+      req.body.company = req.body.company
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/[^a-zA-Z0-9\s\-&.]/g, '');
+    }
+
+    next();
+  },
+
+  // Custom error formatter
+  formatErrors: (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array().map((err) => ({
+          field: err.path,
+          message: err.msg,
+        })),
+      });
+    }
+    next();
+  },
 };
 
-// Validation middleware
-export const validate = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
-  }
-  next();
+// Enhanced validation middleware
+export const validate = (validations) => {
+  return async (req, res, next) => {
+    try {
+      // Run all validations
+      await Promise.all(validations.map((validation) => validation.run(req)));
+
+      // Check for errors
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          message: 'Validation failed',
+          errors: errors.array().map((err) => ({
+            field: err.path,
+            message: err.msg,
+            value: err.value,
+          })),
+        });
+      }
+
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
 };
