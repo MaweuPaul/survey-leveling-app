@@ -23,7 +23,12 @@ mongoose.set('strictQuery', true);
 const connect = async () => {
   try {
     console.log('Attempting MongoDB connection...');
-    await mongoose.connect(databaseUrl);
+    await mongoose.connect(databaseUrl, {
+      useNewUrlParser: true,
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 5000,
+      socketTimeoutMS: 45000,
+    });
     console.log('Successfully connected to MongoDB.');
   } catch (error) {
     console.error('Error connecting to MongoDB:', error);
