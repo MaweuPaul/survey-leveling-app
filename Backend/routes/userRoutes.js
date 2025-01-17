@@ -8,24 +8,22 @@ const router = express.Router();
 
 router.post(
   '/register',
-  validationRules.register,
-  validate,
+  validate(validationRules.register),
   apiLimiter,
   userController.register
 );
 
 router.post(
   '/login',
-  validationRules.login,
-  validate,
+  validate(validationRules.login),
   loginLimiter,
   userController.login
 );
 
 router.post(
   '/refresh-token',
-  validationRules.refreshToken,
-  validate,
+
+  validate(validationRules.refreshToken),
   refreshTokenAuth,
   apiLimiter,
   userController.refreshToken
@@ -35,8 +33,7 @@ router.get('/profile', auth, userController.getProfile);
 router.put(
   '/profile',
   auth,
-  validationRules.updateProfile,
-  validate,
+  validate(validationRules.updateProfile),
   userController.updateProfile
 );
 
