@@ -16,6 +16,7 @@ export const auth = async (req, res, next) => {
 
     if (!authHeader) {
       return res.status(401).json({
+        success: false,
         message: 'Authorization header missing',
       });
     }
@@ -23,6 +24,7 @@ export const auth = async (req, res, next) => {
     const token = authHeader.replace('Bearer ', '');
     if (!token) {
       return res.status(401).json({
+        success: false,
         message: 'Access token missing',
       });
     }
@@ -31,13 +33,15 @@ export const auth = async (req, res, next) => {
     const decoded = jwt.verify(token, JWT_CONFIG.accessToken.secret);
 
     // Add user info to request
-    req.userId = decoded.userId;
-    req.userRole = decoded.role;
-
+    req.user = {
+      id: decoded.userId,
+      role: decoded.role,
+    };
     next();
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       return res.status(401).json({
+        success: false,
         message: 'Access token expired',
         code: 'TOKEN_EXPIRED',
       });
@@ -45,12 +49,14 @@ export const auth = async (req, res, next) => {
 
     if (error instanceof jwt.JsonWebTokenError) {
       return res.status(401).json({
+        success: false,
         message: 'Invalid access token',
         code: 'INVALID_TOKEN',
       });
     }
 
     res.status(500).json({
+      success: false,
       message: 'Authentication error',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined,
     });
@@ -59,23 +65,20 @@ export const auth = async (req, res, next) => {
 export const refreshTokenAuth = async (req, res, next) => {
   try {
     const { refreshToken } = req.body;
-    console.log('Received refresh token request:', {
-      tokenExists: !!refreshToken,
-      tokenLength: refreshToken?.length,
-    });
 
     if (!refreshToken) {
-      return res.status(401).json({ message: 'Refresh token required' });
+      return res
+        .status(401)
+        .json({ success: false, message: 'Refresh token required' });
     }
 
     // Verify JWT
     let decoded;
     try {
       decoded = jwt.verify(refreshToken, JWT_CONFIG.refreshToken.secret);
-      console.log('Decoded token:', decoded);
     } catch (jwtError) {
-      console.error('JWT verification failed:', jwtError);
       return res.status(401).json({
+        success: false,
         message: 'Invalid refresh token format',
         error:
           process.env.NODE_ENV === 'development' ? jwtError.message : undefined,
@@ -89,13 +92,6 @@ export const refreshTokenAuth = async (req, res, next) => {
       isRevoked: false,
     });
 
-    console.log('Database token search result:', {
-      found: !!tokenDoc,
-      userId: decoded.userId,
-      tokenId: tokenDoc?._id,
-      isRevoked: tokenDoc?.isRevoked,
-    });
-
     if (!tokenDoc) {
       // Check if token exists but is revoked
       const revokedToken = await Token.findOne({
@@ -103,12 +99,8 @@ export const refreshTokenAuth = async (req, res, next) => {
         refreshToken,
       });
 
-      console.log('Revoked token check:', {
-        exists: !!revokedToken,
-        isRevoked: revokedToken?.isRevoked,
-      });
-
       return res.status(401).json({
+        success: false,
         message: revokedToken
           ? 'Token has been revoked'
           : 'Invalid refresh token',
@@ -122,8 +114,8 @@ export const refreshTokenAuth = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('Refresh token auth error:', error);
     res.status(401).json({
+      success: false,
       message: 'Refresh token validation failed',
       error: process.env.NODE_ENV === 'development' ? error.message : undefined,
     });
