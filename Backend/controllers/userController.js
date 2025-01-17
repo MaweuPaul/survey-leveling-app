@@ -43,7 +43,6 @@ export const userController = {
   // Register new user
   register: async (req, res) => {
     const { firstName, lastName, email, password, company, role } = req.body;
-    console.log(firstName, lastName, email, password);
 
     try {
       const existingUser = await User.findOne({ email });
@@ -69,7 +68,7 @@ export const userController = {
         role: role,
         lastLogin: new Date(),
       });
-      console.log(newUser);
+
       const savedUser = await newUser.save();
       const { accessToken, refreshToken } = await generateTokens(savedUser._id);
 
