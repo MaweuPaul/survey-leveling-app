@@ -309,25 +309,108 @@ export const userController = {
   logout: async (req, res) => {
     try {
       const refreshToken = req.cookies.refreshToken;
-      const userId = req.userId;
+      const userId = req.user.id;
+      const userAgent = req.headers['user-agent'];
+      const ipAddress = req.ip;
 
-      // Delete token from database
-      await Token.findOneAndDelete({
-        userId,
-        refreshToken,
-      });
+      if (!refreshToken) {
+        return res.status(400).json({
+          success: false,
+          message: 'No refresh token provided',
+        });
+      }
 
-      // Clear refresh token cookie
-      res.clearCookie('refreshToken', COOKIE_OPTIONS);
+      // Find and update the token record in one operation
+      const token = await Token.findOneAndUpdate(
+        {
+          userId,
+          refreshToken,
+          userAgent,
+          ipAddress,
+          isRevoked: false, // Only update if not already revoked
+        },
+        {
+          isRevoked: true,
+          revokedAt: new Date(),
+          revokedBy: userId,
+        },
+        { new: true } // Return updated document
+      );
+
+      // Clear cookies even if token not found
+      const cookieOptions = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: '/',
+      };
+
+      res.clearCookie('refreshToken', cookieOptions);
+      res.clearCookie('accessToken', cookieOptions);
+
+      // If token wasn't found, user might be already logged out
+      if (!token) {
+        return res.status(200).json({
+          success: true,
+          message: 'Already logged out',
+        });
+      }
 
       return res.status(200).json({
         success: true,
         message: 'Logged out successfully',
       });
     } catch (error) {
+      console.error('Logout error:', error);
       return res.status(500).json({
         success: false,
         message: 'Error during logout',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
+    }
+  },
+
+  //logout from all devices
+  logoutAll: async (req, res) => {
+    try {
+      const userId = req.user.id;
+
+      // Update all active tokens for this user
+      const result = await Token.updateMany(
+        {
+          userId,
+          isRevoked: false,
+        },
+        {
+          isRevoked: true,
+          revokedAt: new Date(),
+          revokedBy: userId,
+        }
+      );
+
+      const cookieOptions = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: '/',
+      };
+
+      res.clearCookie('refreshToken', cookieOptions);
+      res.clearCookie('accessToken', cookieOptions);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Logged out from all devices successfully',
+        devicesLoggedOut: result.modifiedCount,
+      });
+    } catch (error) {
+      console.error('Logout all error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Error during logout from all devices',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
       });
     }
   },
