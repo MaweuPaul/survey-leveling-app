@@ -2,7 +2,11 @@ import express from 'express';
 import { userController } from '../controllers/userController.js';
 import { auth, refreshTokenAuth } from '../middleware/auth.js';
 import { validationRules, validate } from '../middleware/validateRequest.js';
-import { loginLimiter, apiLimiter } from '../middleware/rateLimiter.js';
+import {
+  loginLimiter,
+  apiLimiter,
+  logoutLimiter,
+} from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
@@ -28,7 +32,12 @@ router.post(
   apiLimiter,
   userController.refreshToken
 );
-router.post('/logout', auth, validationRules.logout, userController.logout);
+router.post(
+  '/logout',
+  auth,
+  validate(validationRules.logout),
+  userController.logout
+);
 router.get('/profile', auth, userController.getProfile);
 router.put(
   '/profile',
@@ -36,5 +45,7 @@ router.put(
   validate(validationRules.updateProfile),
   userController.updateProfile
 );
+
+router.post('/logout-all', logoutLimiter, auth, userController.logoutAll);
 
 export default router;
