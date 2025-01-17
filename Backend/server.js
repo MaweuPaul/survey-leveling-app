@@ -4,7 +4,8 @@ import { dirname } from 'path';
 import path from 'path';
 import app from './app.js';
 import db from './config/mongoose.js';
-
+import cookieParser from 'cookie-parser';
+app.use(cookieParser());
 console.log('Starting server...');
 
 const __filename = fileURLToPath(import.meta.url);
