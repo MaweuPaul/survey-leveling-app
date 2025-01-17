@@ -24,7 +24,6 @@ const connect = async () => {
   try {
     console.log('Attempting MongoDB connection...');
     await mongoose.connect(databaseUrl, {
-      useNewUrlParser: true,
       maxPoolSize: 10,
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,
