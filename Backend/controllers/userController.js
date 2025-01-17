@@ -47,7 +47,9 @@ export const userController = {
     try {
       const existingUser = await User.findOne({ email });
       if (existingUser) {
-        return res.status(400).json({ message: 'User already exists' });
+        return res
+          .status(400)
+          .json({ success: false, message: 'User already exists' });
       }
 
       const salt = await bcrypt.genSalt(10);
@@ -55,6 +57,7 @@ export const userController = {
 
       if (role !== 'surveyor')
         return res.status(403).json({
+          success: false,
           message: 'Error creating user',
           error: `Role ${role} not allowed through this endpoint`,
         });
@@ -73,6 +76,7 @@ export const userController = {
       const { accessToken, refreshToken } = await generateTokens(savedUser._id);
 
       res.status(201).json({
+        success: true,
         message: 'User created successfully',
         user: {
           id: savedUser._id,
@@ -86,9 +90,11 @@ export const userController = {
         refreshToken,
       });
     } catch (error) {
-      res
-        .status(500)
-        .json({ message: 'Error creating user', error: error.message });
+      res.status(500).json({
+        success: false,
+        message: 'Error creating user',
+        error: error.message,
+      });
     }
   },
 
@@ -97,50 +103,93 @@ export const userController = {
     try {
       const { email, password } = req.body;
 
-      const user = await User.findOne({ email });
+      // Find user and handle case sensitivity
+      const user = await User.findOne({
+        email: { $regex: new RegExp(`^${email}$`, 'i') },
+      }).select('+password');
+
+      // Check if user exists
       if (!user) {
-        return res.status(404).json({ message: 'User not found' });
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid email or password',
+        });
       }
 
-      const isPasswordValid = await bcrypt.compare(password, user.password);
-      if (!isPasswordValid) {
-        return res.status(401).json({ message: 'Invalid password' });
+      // Validate password exists in database
+      if (!user.password) {
+        return res.status(500).json({
+          success: false,
+          message: 'Account setup incomplete',
+        });
       }
 
-      // Update last login
-      user.lastLogin = new Date();
-      await user.save();
+      // Compare passwords
+      try {
+        const isPasswordValid = await bcrypt.compare(password, user.password);
 
-      // Generate new tokens
-      const { accessToken, refreshToken } = await generateTokens(
-        user._id,
-        user.role
-      );
+        if (!isPasswordValid) {
+          return res.status(401).json({
+            success: false,
+            message: 'Invalid email or password',
+          });
+        }
+      } catch (bcryptError) {
+        return res.status(500).json({
+          success: false,
+          message: 'Error verifying credentials',
+        });
+      }
 
-      await Token.deleteMany({ userId: user._id });
-      await Token.create({
-        userId: user._id,
-        refreshToken,
-        userAgent: req.headers['user-agent'],
-        ipAddress: req.ip,
-      });
+      try {
+        // Generate new tokens
+        const { accessToken, refreshToken } = await generateTokens(
+          user._id,
+          user.role
+        );
 
-      res.status(200).json({
-        message: 'Login successful',
-        user: {
-          id: user._id,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          email: user.email,
-          company: user.company,
-          role: user.role,
-        },
-        accessToken,
-        refreshToken,
-      });
+        // Update tokens in database
+        await Promise.all([
+          Token.deleteMany({ userId: user._id }),
+          Token.create({
+            userId: user._id,
+            refreshToken,
+            userAgent: req.headers['user-agent'],
+            ipAddress: req.ip,
+          }),
+          User.findByIdAndUpdate(user._id, {
+            lastLogin: new Date(),
+          }),
+        ]);
+
+        // Send response
+        return res.status(200).json({
+          success: true,
+          message: 'Login successful',
+          data: {
+            user: {
+              id: user._id,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              email: user.email,
+              company: user.company,
+              role: user.role,
+            },
+            _token: accessToken,
+            refreshToken,
+          },
+        });
+      } catch (tokenError) {
+        return res.status(500).json({
+          success: false,
+          message: 'Error generating authentication tokens',
+        });
+      }
     } catch (error) {
-      res.status(500).json({
-        message: 'Error during login',
+      return res.status(500).json({
+        success: false,
+
+        message: 'An error occurred during login',
         error:
           process.env.NODE_ENV === 'development' ? error.message : undefined,
       });
@@ -222,7 +271,9 @@ export const userController = {
       const userId = req.userId;
 
       if (!refreshToken) {
-        return res.status(400).json({ message: 'Refresh token required' });
+        return res
+          .status(400)
+          .json({ success: false, message: 'Refresh token required' });
       }
 
       const result = await Token.findOneAndDelete({
@@ -233,9 +284,12 @@ export const userController = {
         return res.status(404).json({ message: 'Token not found' });
       }
 
-      res.status(200).json({ message: 'Logged out successfully' });
+      res
+        .status(200)
+        .json({ success: true, message: 'Logged out successfully' });
     } catch (error) {
       res.status(500).json({
+        success: false,
         message: 'Error during logout',
         error:
           process.env.NODE_ENV === 'development' ? error.message : undefined,
@@ -251,9 +305,11 @@ export const userController = {
       }
       res.status(200).json(user);
     } catch (error) {
-      res
-        .status(500)
-        .json({ message: 'Error fetching profile', error: error.message });
+      res.status(500).json({
+        success: false,
+        message: 'Error fetching profile',
+        error: error.message,
+      });
     }
   },
 
@@ -266,7 +322,9 @@ export const userController = {
       // Find user and ensure they exist
       const user = await User.findById(userId);
       if (!user) {
-        return res.status(404).json({ message: 'User not found' });
+        return res
+          .status(404)
+          .json({ success: false, message: 'User not found' });
       }
 
       // If email is being updated, check for uniqueness
@@ -277,9 +335,9 @@ export const userController = {
         });
 
         if (emailExists) {
-          return res.status(400).json({
-            message: 'Email already in use',
-          });
+          return res
+            .status(400)
+            .json({ success: false, message: 'Email already in use' });
         }
         user.email = email.toLowerCase();
       }
@@ -301,6 +359,7 @@ export const userController = {
       );
 
       res.status(200).json({
+        success: true,
         message: 'Profile updated successfully',
         user: {
           id: updatedUser._id,
@@ -316,6 +375,7 @@ export const userController = {
       // Handle different types of errors
       if (error.name === 'ValidationError') {
         return res.status(400).json({
+          success: false,
           message: 'Validation error',
           errors: Object.values(error.errors).map((err) => ({
             field: err.path,
@@ -325,6 +385,7 @@ export const userController = {
       }
 
       res.status(500).json({
+        success: false,
         message: 'Error updating profile',
         error:
           process.env.NODE_ENV === 'development' ? error.message : undefined,
