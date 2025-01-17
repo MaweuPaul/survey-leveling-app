@@ -166,6 +166,7 @@ const SurveySchema = new mongoose.Schema({
     default: Date.now,
   },
 });
+// models/Schema.js
 const TokenSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
@@ -175,19 +176,27 @@ const TokenSchema = new mongoose.Schema({
   refreshToken: {
     type: String,
     required: true,
-    unique: true,
   },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-    expires: 7 * 24 * 60 * 60, // Automatically delete after 7 days
-  },
+  userAgent: String,
+  ipAddress: String,
   isRevoked: {
     type: Boolean,
     default: false,
   },
-  userAgent: String,
-  ipAddress: String,
+  revokedAt: Date,
+  revokedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+  },
+  lastUsed: {
+    type: Date,
+    default: Date.now,
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+    expires: 7 * 24 * 60 * 60, // 7 days
+  },
 });
 
 // api key
@@ -291,7 +300,8 @@ ApiKeySchema.methods.isDailyLimitExceeded = function () {
   );
 };
 //index for faster queries
-TokenSchema.index({ userId: 1, refreshToken: 1 });
+TokenSchema.index({ userId: 1, refreshToken: 1 }, { unique: true });
+TokenSchema.index({ userId: 1, createdAt: -1 });
 //  check if token is valid
 TokenSchema.methods.isValid = function () {
   const expirationTime = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
