@@ -12,7 +12,15 @@ const JWT_CONFIG = {
     expiresIn: '7d',
   },
 };
-
+//  cookie config
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'strict',
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  domain: process.env.COOKIE_DOMAIN || 'localhost',
+  path: '/',
+};
 // Helper function to generate tokens
 const generateTokens = async (userId, role) => {
   try {
@@ -22,9 +30,13 @@ const generateTokens = async (userId, role) => {
       { expiresIn: JWT_CONFIG.accessToken.expiresIn }
     );
 
-    const refreshToken = jwt.sign({ userId }, JWT_CONFIG.refreshToken.secret, {
-      expiresIn: JWT_CONFIG.refreshToken.expiresIn,
-    });
+    const refreshToken = jwt.sign(
+      { userId, role },
+      JWT_CONFIG.refreshToken.secret,
+      {
+        expiresIn: JWT_CONFIG.refreshToken.expiresIn,
+      }
+    );
 
     // Store refresh token
     await Token.findOneAndUpdate(
@@ -73,96 +85,99 @@ export const userController = {
       });
 
       const savedUser = await newUser.save();
-      const { accessToken, refreshToken } = await generateTokens(savedUser._id);
+
+      // Generate tokens
+      const { accessToken, refreshToken } = await generateTokens(
+        savedUser._id,
+        savedUser.role
+      );
+
+      // Store refresh token in database
+      await Token.create({
+        userId: savedUser._id,
+        refreshToken,
+        userAgent: req.headers['user-agent'],
+        ipAddress: req.ip,
+      });
+
+      // Set only refresh token in HTTP-only cookie
+      res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
 
       res.status(201).json({
         success: true,
         message: 'User created successfully',
-        user: {
-          id: savedUser._id,
-          firstName: savedUser.firstName,
-          lastName: savedUser.lastName,
-          email: savedUser.email,
-          company: savedUser.company,
-          role: savedUser.role,
+        data: {
+          user: {
+            id: savedUser._id,
+            firstName: savedUser.firstName,
+            lastName: savedUser.lastName,
+            email: savedUser.email,
+            company: savedUser.company,
+            role: savedUser.role,
+          },
+          _token: accessToken,
         },
-        accessToken,
-        refreshToken,
       });
     } catch (error) {
+      console.error('Registration error:', error);
       res.status(500).json({
         success: false,
         message: 'Error creating user',
-        error: error.message,
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
       });
     }
   },
-
   // Login user
   login: async (req, res) => {
     try {
       const { email, password } = req.body;
 
-      // Find user and handle case sensitivity
       const user = await User.findOne({
         email: { $regex: new RegExp(`^${email}$`, 'i') },
       }).select('+password');
 
-      // Check if user exists
-      if (!user) {
+      if (!user || !user.password) {
         return res.status(401).json({
           success: false,
           message: 'Invalid email or password',
         });
       }
 
-      // Validate password exists in database
-      if (!user.password) {
-        return res.status(500).json({
+      const isPasswordValid = await bcrypt.compare(password, user.password);
+      if (!isPasswordValid) {
+        return res.status(401).json({
           success: false,
-          message: 'Account setup incomplete',
-        });
-      }
-
-      // Compare passwords
-      try {
-        const isPasswordValid = await bcrypt.compare(password, user.password);
-
-        if (!isPasswordValid) {
-          return res.status(401).json({
-            success: false,
-            message: 'Invalid email or password',
-          });
-        }
-      } catch (bcryptError) {
-        return res.status(500).json({
-          success: false,
-          message: 'Error verifying credentials',
+          message: 'Invalid email or password',
         });
       }
 
       try {
+        // Delete existing tokens
+        await Token.deleteMany({ userId: user._id });
+
         // Generate new tokens
         const { accessToken, refreshToken } = await generateTokens(
           user._id,
           user.role
         );
 
-        // Update tokens in database
-        await Promise.all([
-          Token.deleteMany({ userId: user._id }),
-          Token.create({
-            userId: user._id,
-            refreshToken,
-            userAgent: req.headers['user-agent'],
-            ipAddress: req.ip,
-          }),
-          User.findByIdAndUpdate(user._id, {
-            lastLogin: new Date(),
-          }),
-        ]);
+        // Create new token
+        await Token.create({
+          userId: user._id,
+          refreshToken,
+          userAgent: req.headers['user-agent'],
+          ipAddress: req.ip,
+        });
 
-        // Send response
+        // Update last login
+        await User.findByIdAndUpdate(user._id, {
+          lastLogin: new Date(),
+        });
+
+        // Set refresh token in HTTP-only cookie
+        res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
+
         return res.status(200).json({
           success: true,
           message: 'Login successful',
@@ -176,19 +191,16 @@ export const userController = {
               role: user.role,
             },
             _token: accessToken,
-            refreshToken,
           },
         });
-      } catch (tokenError) {
-        return res.status(500).json({
-          success: false,
-          message: 'Error generating authentication tokens',
-        });
+      } catch (error) {
+        console.error('Token error:', error);
+        throw new Error('Authentication failed');
       }
     } catch (error) {
+      console.error('Login error:', error);
       return res.status(500).json({
         success: false,
-
         message: 'An error occurred during login',
         error:
           process.env.NODE_ENV === 'development' ? error.message : undefined,
@@ -199,47 +211,70 @@ export const userController = {
   // Refresh token
   refreshToken: async (req, res) => {
     try {
-      const userId = req.userId;
-      const oldRefreshToken = req.refreshToken;
-      const session = await Token.startSession();
-      session.startTransaction();
+      // Get refresh token from cookie
+      const refreshToken = req.cookies.refreshToken;
 
-      try {
-        // Get user
-        const user = await User.findById(userId);
-        if (!user) {
-          await session.abortTransaction();
-          return res.status(401).json({ message: 'User not found' });
-        }
+      if (!refreshToken) {
+        return res.status(401).json({
+          success: false,
+          message: 'Refresh token required',
+        });
+      }
 
-        // Generate new tokens
-        const { accessToken, refreshToken } = await generateTokens(
-          user._id,
-          user.role
-        );
+      // Verify token
+      const decoded = jwt.verify(refreshToken, JWT_CONFIG.refreshToken.secret);
 
-        // Delete ALL existing refresh tokens for this user
-        await Token.deleteMany({ userId: user._id }, { session });
+      // Get token from database and check if it's revoked
+      const tokenDoc = await Token.findOne({
+        userId: decoded.userId,
+        refreshToken: refreshToken,
+      });
 
-        // Create new refresh token
-        await Token.create(
-          [
-            {
-              userId: user._id,
-              refreshToken: refreshToken,
-              createdAt: new Date(),
-              userAgent: req.headers['user-agent'],
-              ipAddress: req.ip,
-            },
-          ],
-          { session }
-        );
+      if (!tokenDoc || tokenDoc.isRevoked) {
+        // Clear the cookie if token is revoked or not found
+        res.clearCookie('refreshToken', COOKIE_OPTIONS);
 
-        await session.commitTransaction();
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid or revoked refresh token',
+          code: 'TOKEN_REVOKED',
+        });
+      }
 
-        res.json({
-          accessToken,
-          refreshToken,
+      // Get user and validate
+      const user = await User.findById(decoded.userId);
+      if (!user) {
+        res.clearCookie('refreshToken', COOKIE_OPTIONS);
+        return res.status(401).json({
+          success: false,
+          message: 'User not found',
+        });
+      }
+
+      // Generate new tokens
+      const { accessToken, refreshToken: newRefreshToken } =
+        await generateTokens(user._id, user.role);
+
+      // Update token in database
+      await Token.findOneAndUpdate(
+        { userId: user._id, refreshToken },
+        {
+          refreshToken: newRefreshToken,
+          userAgent: req.headers['user-agent'],
+          ipAddress: req.ip,
+          isRevoked: false, // Ensure new token is not revoked
+          createdAt: new Date(),
+        },
+        { new: true }
+      );
+
+      // Set new refresh token in cookie
+      res.cookie('refreshToken', newRefreshToken, COOKIE_OPTIONS);
+
+      return res.json({
+        success: true,
+        data: {
+          _token: accessToken,
           user: {
             id: user._id,
             firstName: user.firstName,
@@ -247,19 +282,25 @@ export const userController = {
             email: user.email,
             role: user.role,
           },
-        });
-      } catch (error) {
-        // If anything fails, abort the transaction
-        await session.abortTransaction();
-        throw error;
-      } finally {
-        session.endSession();
-      }
+        },
+      });
     } catch (error) {
-      res.status(500).json({
-        message: 'Error refreshing token',
-        error:
-          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      // Clear cookie if refresh failed
+      res.clearCookie('refreshToken', COOKIE_OPTIONS);
+
+      let message = 'Invalid refresh token';
+      let statusCode = 401;
+
+      if (error.name === 'TokenExpiredError') {
+        message = 'Refresh token has expired';
+      } else if (error.name === 'JsonWebTokenError') {
+        message = 'Invalid refresh token format';
+      }
+
+      return res.status(statusCode).json({
+        success: false,
+        message,
+        code: error.name,
       });
     }
   },
@@ -267,32 +308,26 @@ export const userController = {
   // Logout user
   logout: async (req, res) => {
     try {
-      const { refreshToken } = req.body;
+      const refreshToken = req.cookies.refreshToken;
       const userId = req.userId;
 
-      if (!refreshToken) {
-        return res
-          .status(400)
-          .json({ success: false, message: 'Refresh token required' });
-      }
-
-      const result = await Token.findOneAndDelete({
+      // Delete token from database
+      await Token.findOneAndDelete({
         userId,
         refreshToken,
       });
-      if (!result) {
-        return res.status(404).json({ message: 'Token not found' });
-      }
 
-      res
-        .status(200)
-        .json({ success: true, message: 'Logged out successfully' });
+      // Clear refresh token cookie
+      res.clearCookie('refreshToken', COOKIE_OPTIONS);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Logged out successfully',
+      });
     } catch (error) {
-      res.status(500).json({
+      return res.status(500).json({
         success: false,
         message: 'Error during logout',
-        error:
-          process.env.NODE_ENV === 'development' ? error.message : undefined,
       });
     }
   },
