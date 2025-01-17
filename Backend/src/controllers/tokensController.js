@@ -1,4 +1,4 @@
-import { Token } from '../models/Schema.js';
+import { Token } from '../models/modelsIndex.js';
 
 export const tokenController = {
   // Get all active tokens for a user

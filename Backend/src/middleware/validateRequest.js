@@ -1,5 +1,5 @@
 import { body, validationResult } from 'express-validator';
-import { User } from '../models/Schema.js';
+import { User } from '../models/user.js';
 
 // Validation rules for different requests
 export const validationRules = {
@@ -172,7 +172,7 @@ export const validationRules = {
   },
 };
 
-// Enhanced validation middleware
+// validation middleware
 export const validate = (validations) => {
   return async (req, res, next) => {
     try {

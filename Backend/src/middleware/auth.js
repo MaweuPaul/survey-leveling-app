@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { Token } from '../models/Schema.js';
+import { Token } from '../models/modelsIndex.js';
 
 const JWT_CONFIG = {
   accessToken: {

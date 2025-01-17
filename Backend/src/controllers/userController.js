@@ -1,4 +1,4 @@
-import { User, Token } from '../models/Schema.js';
+import { Token, User } from '../models/modelsIndex.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 

@@ -1,5 +1,5 @@
 import { ApiKeyUtils } from '../utils/apiKeyUtils.js';
-import { ApiKey } from '../models/Schema.js';
+import { ApiKey } from '../models/modelsIndex.js';
 import mongoose from 'mongoose';
 
 export const apiKeyController = {
