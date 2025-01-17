@@ -125,7 +125,7 @@ export const tokenController = {
   getTokenHistory: async (req, res) => {
     try {
       const { userId } = req.params;
-      const { page = 1, limit = 10 } = req.query;
+      const { page = 1, limit = 100 } = req.query;
 
       // Only allow admins or the token owner
       if (req.user.role !== 'admin' && req.user.id !== userId) {
@@ -166,7 +166,6 @@ export const tokenController = {
         },
       });
     } catch (error) {
-      console.error('Token history error:', error);
       return res.status(500).json({
         success: false,
         message: 'Error fetching token history',
