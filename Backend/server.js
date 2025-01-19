@@ -3,7 +3,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import path from 'path';
 import app from './app.js';
-import db from './config/mongoose.js';
+import db from './src/config/mongoose.js';
 
 console.log('Starting server...');
 

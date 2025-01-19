@@ -7,7 +7,7 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-dotenv.config({ path: path.join(__dirname, '../.env') });
+dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 console.log('Mongoose configuration loading...');
 
@@ -24,7 +24,6 @@ const connect = async () => {
   try {
     console.log('Attempting MongoDB connection...');
     await mongoose.connect(databaseUrl, {
-      useNewUrlParser: true,
       maxPoolSize: 10,
       serverSelectionTimeoutMS: 5000,
       socketTimeoutMS: 45000,

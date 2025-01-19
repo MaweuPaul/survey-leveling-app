@@ -2,7 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import routes from './routes/index.js';
+import routes from './src/routes/index.js';
+import cookieParser from 'cookie-parser';
 
 console.log('Configuring Express app...');
 
@@ -12,6 +13,7 @@ const app = express();
 app.use(helmet());
 app.use(morgan('dev'));
 app.use(express.json());
+app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 
 // CORS Configuration

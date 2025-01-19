@@ -1,5 +1,5 @@
-import { body, validationResult } from 'express-validator';
-import { User } from '../models/Schema.js';
+import { body, cookie, validationResult } from 'express-validator';
+import { User } from '../models/user.js';
 
 // Validation rules for different requests
 export const validationRules = {
@@ -113,10 +113,10 @@ export const validationRules = {
       .withMessage('Role cannot be updated through this endpoint'),
   ],
   refreshToken: [
-    body('refreshToken')
+    cookie('refreshToken')
       .notEmpty()
-      .withMessage('Refresh token is required')
-      .isJWT()
+      .withMessage('No refresh token found in cookies')
+      .isString()
       .withMessage('Invalid refresh token format'),
   ],
   logout: [
@@ -126,7 +126,7 @@ export const validationRules = {
       .isString()
       .withMessage('Refresh token must be a string'),
   ],
-
+  logoutAll: [],
   sanitizeUser: (req, res, next) => {
     if (req.body.firstName) {
       req.body.firstName = req.body.firstName
@@ -172,7 +172,7 @@ export const validationRules = {
   },
 };
 
-// Enhanced validation middleware
+// validation middleware
 export const validate = (validations) => {
   return async (req, res, next) => {
     try {
