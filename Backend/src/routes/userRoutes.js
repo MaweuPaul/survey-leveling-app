@@ -26,7 +26,6 @@ router.post(
 
 router.post(
   '/refresh-token',
-
   validate(validationRules.refreshToken),
   refreshTokenAuth,
   apiLimiter,

@@ -20,7 +20,6 @@ const Register = () => {
       setLoading(true);
       setError(null);
 
-      // Collect form data
       const formData = new FormData(event.target);
       const data = {
         firstName: formData.get('firstName'),
@@ -28,6 +27,8 @@ const Register = () => {
         email: formData.get('email'),
         password: formData.get('password'),
         confirmPassword: formData.get('confirmPassword'),
+        company: formData.get('company'),
+        role: 'Surveyor',
       };
 
       // Validate passwords match
@@ -39,10 +40,8 @@ const Register = () => {
       if (!formData.get('terms')) {
         throw new Error('You must agree to the Terms & Conditions.');
       }
-
       // Send registration request
       const response = await register(data);
-
       // Handle successful registration
       console.log('Registration successful:', response);
 
@@ -58,7 +57,7 @@ const Register = () => {
   return (
     <div className="min-h-screen bg-[#1F1B26] mx-auto">
       <div className="w-full mx-auto max-w-[2000px]">
-        <div className="bg-[#1F1B26] overflow-hidden h-screen flex">
+        <div className="bg-[#1F1B26] overflow-x-hidden h-screen flex">
           {/* Left side with image and carousel */}
           <div className="h-full flex-1 flex items-center justify-center p-5">
             <Carousel />
@@ -124,6 +123,13 @@ const Register = () => {
                   type="password"
                   name="confirmPassword"
                   placeholder="Confirm password"
+                  className="bg-[#2A2533] border-none"
+                />
+                <Input
+                  required
+                  type="text"
+                  name="company"
+                  placeholder="Company Name"
                   className="bg-[#2A2533] border-none"
                 />
 

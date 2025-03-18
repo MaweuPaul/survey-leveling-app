@@ -11,25 +11,35 @@ const SurveyPointSchema = new mongoose.Schema({
   },
   backSight: {
     type: Number,
-    required: function () {
-      return !this.intermediateSight;
-    },
+    default: null,
   },
-  intermediateSight: Number,
   foreSight: {
     type: Number,
-    required: function () {
-      return !this.intermediateSight;
-    },
+    default: null,
   },
   reducedLevel: {
     type: Number,
     required: true,
   },
-  remarks: String,
-  coordinates: {
-    latitude: Number,
-    longitude: Number,
+  interval: {
+    type: Number,
+    required: true,
+  },
+  remarks: {
+    type: String,
+  },
+  movementType: {
+    type: String,
+    enum: ['benchmark', 'rise', 'fall'],
+    required: true,
+  },
+  rise: {
+    type: Number,
+    default: null,
+  },
+  fall: {
+    type: Number,
+    default: null,
   },
 });
 
