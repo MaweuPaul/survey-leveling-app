@@ -66,8 +66,9 @@ export const userController = {
 
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
+      const transformedRole = role.toLowerCase();
 
-      if (role !== 'surveyor')
+      if (transformedRole !== 'surveyor')
         return res.status(403).json({
           success: false,
           message: 'Error creating user',
@@ -80,7 +81,7 @@ export const userController = {
         email,
         password: hashedPassword,
         company,
-        role: role,
+        role: transformedRole,
         lastLogin: new Date(),
       });
 
