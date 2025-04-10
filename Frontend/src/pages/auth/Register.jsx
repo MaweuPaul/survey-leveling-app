@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
+import { SurveyorLogoWithTagline } from '@/components/logo';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -102,7 +103,7 @@ const Register = () => {
           animate="visible"
         >
           <motion.div className="mb-2" variants={itemVariants}>
-            <h2 className="text-lg font-medium text-gray-600">Surveyor</h2>
+            <SurveyorLogoWithTagline />
           </motion.div>
 
           <motion.div className="mb-8" variants={itemVariants}>

@@ -11,6 +11,8 @@ import {
   BarChart3,
   ChevronDown,
 } from 'lucide-react';
+import HeroSection from '@/components/hero';
+import SurveyorLogo from '@/components/logo';
 
 const LandingPage = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -163,105 +165,16 @@ const LandingPage = () => {
       </header>
 
       {/* Hero Section */}
-      <motion.section
-        className="relative overflow-hidden bg-gradient-to-br from-yellow-50 to-yellow-100 pt-10 pb-20"
-        style={{ opacity, scale }}
-      >
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row items-center">
-            <div className="lg:w-1/2 lg:pr-12 mb-10 lg:mb-0">
-              <motion.h1
-                className="text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 leading-tight"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8 }}
-              >
-                Surveying Made <span className="text-yellow-500">Simple</span>
-              </motion.h1>
-              <motion.p
-                className="mt-6 text-lg md:text-xl text-gray-600 max-w-2xl"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-              >
-                Complete digital solution for land surveying professionals.
-                Streamline your workflow, collaborate with your team, and
-                deliver precise results faster than ever.
-              </motion.p>
-              <motion.div
-                className="mt-8 flex flex-col sm:flex-row gap-4"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.4 }}
-              >
-                <NavLink to="/register">
-                  <Button className="w-full sm:w-auto bg-yellow-400 hover:bg-yellow-500 text-black font-medium text-lg rounded-xl h-14 px-8">
-                    Get Started Free
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Button>
-                </NavLink>
-                <Button
-                  variant="outline"
-                  className="w-full sm:w-auto text-gray-700 border-gray-300 hover:bg-gray-50 font-medium text-lg rounded-xl h-14 px-8"
-                >
-                  Watch Demo
-                </Button>
-              </motion.div>
-              <motion.div
-                className="mt-8 flex items-center gap-2 text-sm text-gray-500"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.8, delay: 0.6 }}
-              >
-                <Check className="h-5 w-5 text-green-500" />
-                <span>No credit card required</span>
-                <span className="mx-2">•</span>
-                <Check className="h-5 w-5 text-green-500" />
-                <span>Free 14-day trial</span>
-                <span className="mx-2">•</span>
-                <Check className="h-5 w-5 text-green-500" />
-                <span>Cancel anytime</span>
-              </motion.div>
-            </div>
-            <div className="lg:w-1/2 relative">
-              <motion.div
-                className="relative z-10 rounded-xl overflow-hidden shadow-2xl"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-              >
-                <img
-                  src="/images/surveyor-dashboard.jpg"
-                  alt="Surveyor Dashboard"
-                  className="w-full"
-                />
-                <div className="absolute top-0 left-0 right-0 bottom-0 bg-black/5"></div>
-              </motion.div>
-              <motion.div
-                className="absolute -top-8 -right-8 w-32 h-32 bg-yellow-400 rounded-full"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.6, delay: 0.4 }}
-              />
-              <motion.div
-                className="absolute -bottom-6 -left-6 w-24 h-24 bg-yellow-300 rounded-full"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.6, delay: 0.5 }}
-              />
-            </div>
-          </div>
-        </div>
-        <div className="absolute top-1/2 left-10 transform -translate-y-1/2 w-64 h-64 bg-yellow-300 rounded-full filter blur-3xl opacity-20"></div>
-        <div className="absolute bottom-10 right-10 w-48 h-48 bg-yellow-400 rounded-full filter blur-3xl opacity-20"></div>
+      <motion.section style={{ scale }}>
+        <HeroSection />
       </motion.section>
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
+      {/* <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
         <path
-          fill="#ffd700"
+          fill="#FFD700"
           fill-opacity="1"
           d="M0,288L48,256C96,224,192,160,288,128C384,96,480,96,576,96C672,96,768,96,864,122.7C960,149,1056,203,1152,202.7C1248,203,1344,149,1392,122.7L1440,96L1440,0L1392,0C1344,0,1248,0,1152,0C1056,0,960,0,864,0C768,0,672,0,576,0C480,0,384,0,288,0C192,0,96,0,48,0L0,0Z"
         ></path>
-      </svg>
+      </svg> */}
 
       {/* Trusted by Section */}
       <section className="py-10 bg-white">
@@ -844,7 +757,7 @@ const LandingPage = () => {
           <div className="pt-8 border-t border-gray-800 flex flex-col md:flex-row justify-between items-center">
             <div className="flex items-center mb-4 md:mb-0">
               <span className="text-xl font-bold">
-                <span className="text-yellow-500">S</span>urveyor
+                <SurveyorLogo />
               </span>
               <span className="text-gray-400 ml-4 text-sm">
                 © {new Date().getFullYear()} Surveyor Inc. All rights reserved.

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
+import SurveyorLogo from '@/components/logo';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -79,7 +80,7 @@ const Login = () => {
           animate="visible"
         >
           <motion.div className="mb-2" variants={itemVariants}>
-            <h2 className="text-lg font-medium text-gray-600">Surveyor</h2>
+            <SurveyorLogo />
           </motion.div>
 
           <motion.div className="mb-8" variants={itemVariants}>
