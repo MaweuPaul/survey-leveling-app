@@ -255,6 +255,13 @@ const LandingPage = () => {
         <div className="absolute top-1/2 left-10 transform -translate-y-1/2 w-64 h-64 bg-yellow-300 rounded-full filter blur-3xl opacity-20"></div>
         <div className="absolute bottom-10 right-10 w-48 h-48 bg-yellow-400 rounded-full filter blur-3xl opacity-20"></div>
       </motion.section>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
+        <path
+          fill="#ffd700"
+          fill-opacity="1"
+          d="M0,288L48,256C96,224,192,160,288,128C384,96,480,96,576,96C672,96,768,96,864,122.7C960,149,1056,203,1152,202.7C1248,203,1344,149,1392,122.7L1440,96L1440,0L1392,0C1344,0,1248,0,1152,0C1056,0,960,0,864,0C768,0,672,0,576,0C480,0,384,0,288,0C192,0,96,0,48,0L0,0Z"
+        ></path>
+      </svg>
 
       {/* Trusted by Section */}
       <section className="py-10 bg-white">
