@@ -7,6 +7,8 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
 
+import image1 from '../../../public/image1.png';
+
 const Register = () => {
   const [formData, setFormData] = useState({
     name: '',
@@ -316,7 +318,7 @@ const Register = () => {
           >
             <div className="w-full h-full p-8">
               <img
-                src="/images/survey-tools.jpg"
+                src={image1}
                 alt="Surveying equipment"
                 className="w-full h-full object-cover rounded-xl shadow-lg"
               />
