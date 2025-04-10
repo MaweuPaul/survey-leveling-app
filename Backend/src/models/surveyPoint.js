@@ -30,7 +30,7 @@ const SurveyPointSchema = new mongoose.Schema({
   },
   movementType: {
     type: String,
-    enum: ['benchmark', 'rise', 'fall'],
+    enum: ['benchmark', 'rise', 'fall', 'no change'],
     required: true,
   },
   rise: {
