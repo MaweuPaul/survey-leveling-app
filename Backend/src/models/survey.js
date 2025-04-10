@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import SurveyPointSchema from './surveyPoint.js';
+import SurveyPointSchema from './SurveyPoint.js';
+import { surveyPreSave } from '../services/surveySchema.presave.js';
 
 const SurveySchema = new mongoose.Schema(
   {
@@ -25,38 +26,27 @@ const SurveySchema = new mongoose.Schema(
     company: {
       type: String,
       required: true,
-      trim: true,
-    },
-    surveyDate: {
-      type: Date,
-      default: Date.now,
     },
     surveyor: {
       type: String,
       required: true,
     },
-    instrument: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'InstrumentDetails',
-    },
-    weather: String,
     startBenchMark: {
       type: Number,
       required: true,
     },
+    weather: String,
+    instrument: {
+      type: String,
+      required: true,
+    },
     surveyPoints: [SurveyPointSchema],
-    totalDistance: {
-      type: Number,
-      default: 0,
-    },
-    closingError: {
-      type: Number,
-      default: 0,
-    },
+    totalDistance: Number,
+    closingError: Number,
     status: {
       type: String,
-      enum: ['draft', 'in_progress', 'completed', 'verified'],
-      default: 'draft',
+      enum: ['in_progress', 'completed', 'cancelled'],
+      default: 'in_progress',
     },
     isTemporary: {
       type: Boolean,
@@ -65,10 +55,20 @@ const SurveySchema = new mongoose.Schema(
     metadata: {
       device: String,
       ipAddress: String,
-      lastModifiedBy: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
-      },
+    },
+    calculations: {
+      backSightSum: Number,
+      foreSightSum: Number,
+      sumDifference: Number,
+      levelDifference: Number,
+      allowableError: Number,
+      isWithinTolerance: Boolean,
+      rise: Number,
+      fall: Number,
+    },
+    surveyDate: {
+      type: Date,
+      default: Date.now,
     },
   },
   {
@@ -76,16 +76,7 @@ const SurveySchema = new mongoose.Schema(
   }
 );
 
-SurveySchema.pre('save', function (next) {
-  if (this.surveyPoints?.length > 0) {
-    this.totalDistance = this.surveyPoints.length;
-    const firstPoint = this.surveyPoints[0];
-    const lastPoint = this.surveyPoints[this.surveyPoints.length - 1];
-    this.closingError = Math.abs(
-      firstPoint.reducedLevel - lastPoint.reducedLevel
-    );
-  }
-  next();
-});
+//pre-save hook
+SurveySchema.pre('save', surveyPreSave);
 
 export const Survey = mongoose.model('Survey', SurveySchema);

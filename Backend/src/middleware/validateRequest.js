@@ -127,6 +127,157 @@ export const validationRules = {
       .withMessage('Refresh token must be a string'),
   ],
   logoutAll: [],
+  createLevel: [
+    body('projectName')
+      .trim()
+      .notEmpty()
+      .withMessage('Project name is required'),
+
+    body('projectLocation')
+      .trim()
+      .notEmpty()
+      .withMessage('Project location is required'),
+
+    body('surveyor').trim().notEmpty().withMessage('Surveyor name is required'),
+
+    body('company').trim().notEmpty().withMessage('Company name is required'),
+
+    body('startBenchMark')
+      .notEmpty()
+      .withMessage('Start bench mark is required')
+      .isFloat()
+      .withMessage('Start bench mark must be a number'),
+
+    body('surveyPoints')
+      .isArray()
+      .withMessage('Survey points must be an array')
+      .notEmpty()
+      .withMessage('At least one survey point is required'),
+
+    body('surveyPoints.*.pointId')
+      .trim()
+      .notEmpty()
+      .withMessage('Point ID is required'),
+
+    body('surveyPoints.*.stationName')
+      .trim()
+      .notEmpty()
+      .withMessage('Station name is required'),
+
+    body('surveyPoints.*.backSight')
+      .optional({ nullable: true })
+      .isFloat()
+      .withMessage('Back sight must be a number'),
+
+    body('surveyPoints.*.foreSight')
+      .optional({ nullable: true })
+      .isFloat()
+      .withMessage('Fore sight must be a number'),
+  ],
+
+  updateSurvey: [
+    body('projectName')
+      .optional()
+      .notEmpty()
+      .withMessage('Project name cannot be empty'),
+
+    body('projectLocation')
+      .optional()
+      .notEmpty()
+      .withMessage('Project location cannot be empty'),
+
+    body('surveyor')
+      .optional()
+      .notEmpty()
+      .withMessage('Surveyor name cannot be empty'),
+
+    body('company')
+      .optional()
+      .notEmpty()
+      .withMessage('Company name cannot be empty'),
+
+    body('startBenchMark')
+      .optional()
+      .isNumeric()
+      .withMessage('Start bench mark must be a number'),
+
+    body('weather')
+      .optional()
+      .notEmpty()
+      .withMessage('Weather cannot be empty'),
+
+    body('instrument')
+      .optional()
+      .isMongoId()
+      .withMessage('Invalid instrument ID'),
+
+    body('surveyPoints.*').custom((point, { req }) => {
+      const points = req.body.surveyPoints;
+      const index = points.indexOf(point);
+
+      // First point can have only backSight
+      if (index === 0) {
+        if (!point.backSight || point.foreSight) {
+          throw new Error(
+            `Point ${point.pointId}: First point must have only BS`
+          );
+        }
+        return true;
+      }
+
+      // Last point can have only foreSight
+      if (index === points.length - 1) {
+        if (!point.foreSight || point.backSight) {
+          throw new Error(
+            `Point ${point.pointId}: Last point must have only FS`
+          );
+        }
+        return true;
+      }
+
+      // Middle points must have both BS and FS
+      if (!point.backSight || !point.foreSight) {
+        throw new Error(
+          `Point ${point.pointId}: Change points must have both BS and FS`
+        );
+      }
+
+      return true;
+    }),
+
+    body('surveyPoints.*.pointId')
+      .trim()
+      .notEmpty()
+      .withMessage('Point ID is required'),
+
+    body('surveyPoints.*.stationName')
+      .trim()
+      .notEmpty()
+      .withMessage('Station name is required'),
+
+    body('surveyPoints.*.backSight')
+      .optional({ nullable: true })
+      .isFloat()
+      .withMessage('Back sight must be a number')
+      .custom((value) => {
+        if (value && value <= 0) {
+          throw new Error('Back sight must be greater than 0');
+        }
+        return true;
+      }),
+
+    body('surveyPoints.*.foreSight')
+      .optional({ nullable: true })
+      .isFloat()
+      .withMessage('Fore sight must be a number')
+      .custom((value) => {
+        if (value && value <= 0) {
+          throw new Error('Fore sight must be greater than 0');
+        }
+        return true;
+      }),
+  ],
+
   sanitizeUser: (req, res, next) => {
     if (req.body.firstName) {
       req.body.firstName = req.body.firstName
