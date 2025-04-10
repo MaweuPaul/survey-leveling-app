@@ -7,6 +7,8 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
 import SurveyorLogo from '@/components/logo';
 
+import image2 from '../../../public/image2.png';
+
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -261,7 +263,7 @@ const Login = () => {
           >
             <div className="w-full h-full p-8">
               <img
-                src="/images/team-meeting.jpg"
+                src={image2}
                 alt="Survey team"
                 className="w-full h-full object-cover rounded-xl shadow-lg"
               />
