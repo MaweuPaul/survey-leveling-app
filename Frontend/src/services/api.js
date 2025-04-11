@@ -1,5 +1,4 @@
 import { instance, setAccessToken } from './axios';
-
 /**
  * Helper function to handle API errors
  * @param {Object} error
@@ -37,11 +36,9 @@ function handleApiError(error) {
 export const register = async (data) => {
   try {
     const response = await instance.post('/users/register', data);
-    setAccessToken(res.data.data._token);
+    setAccessToken(response.data.data._token);
     return response.data.data;
   } catch (error) {
-    console.error('API Error Response:', error.response?.data);
-
     if (
       error.response?.data?.message === 'Validation failed' &&
       Array.isArray(error.response.data.errors)
@@ -65,11 +62,9 @@ export const register = async (data) => {
 export const login = async (data) => {
   try {
     const response = await instance.post('/users/login', data);
-    setAccessToken(res.data.data._token);
+    setAccessToken(response.data.data._token);
     return response.data.data;
   } catch (error) {
-    console.error('API Error Response:', error.response?.data);
-
     if (
       error.response?.data?.message === 'Validation failed' &&
       Array.isArray(error.response.data.errors)
