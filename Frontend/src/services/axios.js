@@ -23,7 +23,7 @@ export const instance = axios.create({
 instance.interceptors.request.use(
   (config) => {
     if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
+      config.headers.usersorization = `Bearer ${accessToken}`;
     }
     return config;
   },
@@ -39,20 +39,23 @@ instance.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       !originalRequest._retry &&
-      !originalRequest.url.includes('/auth/login') &&
-      !originalRequest.url.includes('/auth/refresh') &&
-      !originalRequest.url.includes('/auth/logout')
+      !originalRequest.url.includes('/users/login') &&
+      !originalRequest.url.includes('/users/refresh-token') &&
+      !originalRequest.url.includes('/users/logout')
     ) {
       originalRequest._retry = true;
       try {
-        const res = await axios.get('http://localhost:4000/api/auth/refresh', {
-          withCredentials: true,
-        });
+        const res = await axios.get(
+          'http://localhost:4000/api/users/refresh-token',
+          {
+            withCredentials: true,
+          }
+        );
 
         const newToken = res.data._token;
         setAccessToken(newToken);
 
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        originalRequest.headers.usersorization = `Bearer ${newToken}`;
         return instance(originalRequest); // Retry original request
       } catch (refreshError) {
         console.error('Refresh token failed:', refreshError);
