@@ -96,6 +96,7 @@ const Register = () => {
         lastName: formData.lastName,
         email: formData.email,
         password: formData.password,
+        role: 'surveyor',
       });
       // Redirect will be handled by useAuth hook upon successful registration
     } catch (err) {
