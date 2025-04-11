@@ -460,9 +460,9 @@ const Register = () => {
                     <li className="flex items-center">
                       <span className="mr-1">✓</span> Cloud storage for projects
                     </li>
-                    <li className="flex items-center">
+                    {/* <li className="flex items-center">
                       <span className="mr-1">✓</span> Team collaboration
-                    </li>
+                    </li> */}
                   </ul>
                 </div>
               </motion.div>

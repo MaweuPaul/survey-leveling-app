@@ -31,7 +31,7 @@ export const useAuth = () => {
     try {
       const response = await register(formData);
       const processedResponse = handleAuthResponse(response);
-      navigate('/dashboard');
+      navigate('/instrument-details');
       return processedResponse;
     } catch (err) {
       if (err.errors) {
