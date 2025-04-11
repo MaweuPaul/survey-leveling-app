@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2 } from 'lucide-react';
+import { EyeClosedIcon, EyeOffIcon, Loader2 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
 
@@ -11,13 +11,26 @@ import image1 from '../../../public/image1.png';
 
 const Register = () => {
   const [formData, setFormData] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
     email: '',
     password: '',
     confirmPassword: '',
   });
   const [formErrors, setFormErrors] = useState({});
   const { registerUser, error, loading } = useAuth();
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  const togglePassword = () => {
+    setShowPassword(!showPassword);
+  };
+
+  const toggleConfirmPassword = () => {
+    setShowConfirmPassword(!showConfirmPassword);
+  };
+
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -28,8 +41,24 @@ const Register = () => {
   const validateForm = () => {
     const errors = {};
 
-    if (!formData.name.trim()) {
-      errors.name = 'Name is required';
+    // First name validation
+    if (!formData.firstName.trim()) {
+      errors.firstName = 'First name is required';
+    } else if (
+      formData.firstName.trim().length < 2 ||
+      formData.firstName.trim().length > 50
+    ) {
+      errors.firstName = 'First name must be between 2 and 50 characters';
+    }
+
+    // Last name validation
+    if (!formData.lastName.trim()) {
+      errors.lastName = 'Last name is required';
+    } else if (
+      formData.lastName.trim().length < 2 ||
+      formData.lastName.trim().length > 50
+    ) {
+      errors.lastName = 'Last name must be between 2 and 50 characters';
     }
 
     if (!formData.email) {
@@ -48,6 +77,10 @@ const Register = () => {
       errors.confirmPassword = 'Passwords do not match';
     }
 
+    if (!termsAccepted) {
+      errors.terms = 'You must accept the terms and privacy policy';
+    }
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -59,7 +92,8 @@ const Register = () => {
 
     try {
       await registerUser({
-        name: formData.name,
+        firstName: formData.firstName,
+        lastName: formData.lastName,
         email: formData.email,
         password: formData.password,
       });
@@ -117,13 +151,18 @@ const Register = () => {
             </p>
           </motion.div>
 
-          {error && (
-            <motion.div
-              className="bg-red-100 text-red-700 p-3 rounded mb-4"
-              variants={itemVariants}
-            >
-              {error}
-            </motion.div>
+          {Array.isArray(error) ? (
+            <motion.ul className="bg-red-100 text-red-700 p-3 rounded mb-4">
+              {error.map((err, i) => (
+                <li key={i}>• {err.message}</li>
+              ))}
+            </motion.ul>
+          ) : (
+            error && (
+              <motion.p className="bg-red-100 text-red-700 p-3 rounded mb-4">
+                {error}
+              </motion.p>
+            )
           )}
 
           <motion.form
@@ -131,21 +170,50 @@ const Register = () => {
             className="space-y-5"
             variants={containerVariants}
           >
-            <motion.div variants={itemVariants}>
-              <label className="block text-sm text-gray-500 mb-1">
-                Full Name
-              </label>
-              <Input
-                type="text"
-                name="name"
-                placeholder="John Doe"
-                value={formData.name}
-                onChange={handleChange}
-                className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
-              />
-              {formErrors.name && (
-                <p className="text-sm text-red-500 mt-1">• {formErrors.name}</p>
-              )}
+            {/* First Name and Last Name in a row */}
+            <motion.div
+              className="grid grid-cols-1 md:grid-cols-2 gap-4"
+              variants={itemVariants}
+            >
+              {/* First Name */}
+              <div>
+                <label className="block text-sm text-gray-500 mb-1">
+                  First Name
+                </label>
+                <Input
+                  type="text"
+                  name="firstName"
+                  placeholder="John"
+                  value={formData.firstName}
+                  onChange={handleChange}
+                  className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                />
+                {formErrors.firstName && (
+                  <p className="text-sm text-red-500 mt-1">
+                    • {formErrors.firstName}
+                  </p>
+                )}
+              </div>
+
+              {/* Last Name */}
+              <div>
+                <label className="block text-sm text-gray-500 mb-1">
+                  Last Name
+                </label>
+                <Input
+                  type="text"
+                  name="lastName"
+                  placeholder="Doe"
+                  value={formData.lastName}
+                  onChange={handleChange}
+                  className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                />
+                {formErrors.lastName && (
+                  <p className="text-sm text-red-500 mt-1">
+                    • {formErrors.lastName}
+                  </p>
+                )}
+              </div>
             </motion.div>
 
             <motion.div variants={itemVariants}>
@@ -169,14 +237,27 @@ const Register = () => {
               <label className="block text-sm text-gray-500 mb-1">
                 Password
               </label>
-              <Input
-                type="password"
-                name="password"
-                placeholder="••••••••••••••••••"
-                value={formData.password}
-                onChange={handleChange}
-                className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  placeholder="••••••••••••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-yellow-500 h-12 px-4 w-full pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={togglePassword}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500"
+                >
+                  {showPassword ? (
+                    <EyeOffIcon size={20} />
+                  ) : (
+                    <EyeClosedIcon size={20} />
+                  )}
+                </button>
+              </div>
               {formErrors.password && (
                 <p className="text-sm text-red-500 mt-1">
                   • {formErrors.password}
@@ -188,14 +269,27 @@ const Register = () => {
               <label className="block text-sm text-gray-500 mb-1">
                 Confirm Password
               </label>
-              <Input
-                type="password"
-                name="confirmPassword"
-                placeholder="••••••••••••••••••"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
-              />
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  name="confirmPassword"
+                  placeholder="••••••••••••••••••"
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  className="rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-yellow-500 h-12 px-4 w-full pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={toggleConfirmPassword}
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOffIcon size={20} />
+                  ) : (
+                    <EyeClosedIcon size={20} />
+                  )}
+                </button>
+              </div>
               {formErrors.confirmPassword && (
                 <p className="text-sm text-red-500 mt-1">
                   • {formErrors.confirmPassword}
@@ -207,6 +301,8 @@ const Register = () => {
               <input
                 type="checkbox"
                 id="terms"
+                checked={termsAccepted}
+                onChange={() => setTermsAccepted(!termsAccepted)}
                 className="h-4 w-4 rounded border-gray-300 text-yellow-500 focus:ring-yellow-500"
               />
               <label
@@ -223,6 +319,14 @@ const Register = () => {
                 </a>
               </label>
             </motion.div>
+            {formErrors.terms && (
+              <motion.p
+                className="text-sm text-red-500 mt-1"
+                variants={itemVariants}
+              >
+                • {formErrors.terms}
+              </motion.p>
+            )}
 
             <motion.div variants={itemVariants}>
               <Button
