@@ -15,7 +15,6 @@ export const useAuth = () => {
     if (response.data) {
       // Store access token in memory (short-lived)
       setAccessToken(response.data._token);
-
       // Store user data in state (from response)
       if (response.data.user) {
         setUser(response.data.user);
@@ -35,7 +34,11 @@ export const useAuth = () => {
       navigate('/dashboard');
       return processedResponse;
     } catch (err) {
-      setError(err.message || 'Registration failed');
+      if (err.errors) {
+        setError(err.errors);
+      } else {
+        setError(err.error || err.message || 'Registration failed');
+      }
       throw err;
     } finally {
       setLoading(false);
