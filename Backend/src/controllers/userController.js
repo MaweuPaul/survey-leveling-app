@@ -22,7 +22,7 @@ const COOKIE_OPTIONS = {
   path: '/',
 };
 // Helper function to generate tokens
-const generateTokens = async (userId, role) => {
+const generateTokens = async (userId, role, res) => {
   try {
     const accessToken = jwt.sign(
       { userId, role },
@@ -44,6 +44,9 @@ const generateTokens = async (userId, role) => {
       { refreshToken },
       { upsert: true, new: true }
     );
+
+    // ✅ Now this works since `res` is passed in
+    res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
 
     return { accessToken, refreshToken };
   } catch (error) {
@@ -90,7 +93,8 @@ export const userController = {
       // Generate tokens
       const { accessToken, refreshToken } = await generateTokens(
         savedUser._id,
-        savedUser.role
+        savedUser.role,
+        res
       );
 
       // Store refresh token in database
@@ -100,9 +104,6 @@ export const userController = {
         userAgent: req.headers['user-agent'],
         ipAddress: req.ip,
       });
-
-      // Set only refresh token in HTTP-only cookie
-      res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
 
       res.status(201).json({
         success: true,
@@ -160,7 +161,8 @@ export const userController = {
         // Generate new tokens
         const { accessToken, refreshToken } = await generateTokens(
           user._id,
-          user.role
+          user.role,
+          res
         );
 
         // Create new token
