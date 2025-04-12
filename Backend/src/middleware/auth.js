@@ -62,62 +62,62 @@ export const auth = async (req, res, next) => {
     });
   }
 };
-export const refreshTokenAuth = async (req, res, next) => {
-  try {
-    const { refreshToken } = req.body;
+// export const refreshTokenAuth = async (req, res, next) => {
+//   try {
+//     const refreshToken = req.cookies.refreshToken;
 
-    if (!refreshToken) {
-      return res
-        .status(401)
-        .json({ success: false, message: 'Refresh token required' });
-    }
+//     if (!refreshToken) {
+//       return res
+//         .status(401)
+//         .json({ success: false, message: 'Refresh token required' });
+//     }
 
-    // Verify JWT
-    let decoded;
-    try {
-      decoded = jwt.verify(refreshToken, JWT_CONFIG.refreshToken.secret);
-    } catch (jwtError) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid refresh token format',
-        error:
-          process.env.NODE_ENV === 'development' ? jwtError.message : undefined,
-      });
-    }
+//     // Verify JWT
+//     let decoded;
+//     try {
+//       decoded = jwt.verify(refreshToken, JWT_CONFIG.refreshToken.secret);
+//     } catch (jwtError) {
+//       return res.status(401).json({
+//         success: false,
+//         message: 'Invalid refresh token format',
+//         error:
+//           process.env.NODE_ENV === 'development' ? jwtError.message : undefined,
+//       });
+//     }
 
-    // Find token in database
-    const tokenDoc = await Token.findOne({
-      userId: decoded.userId,
-      refreshToken,
-      isRevoked: false,
-    });
+//     // Find token in database
+//     const tokenDoc = await Token.findOne({
+//       userId: decoded.userId,
+//       refreshToken,
+//       isRevoked: false,
+//     });
 
-    if (!tokenDoc) {
-      // Check if token exists but is revoked
-      const revokedToken = await Token.findOne({
-        userId: decoded.userId,
-        refreshToken,
-      });
+//     if (!tokenDoc) {
+//       // Check if token exists but is revoked
+//       const revokedToken = await Token.findOne({
+//         userId: decoded.userId,
+//         refreshToken,
+//       });
 
-      return res.status(401).json({
-        success: false,
-        message: revokedToken
-          ? 'Token has been revoked'
-          : 'Invalid refresh token',
-      });
-    }
+//       return res.status(401).json({
+//         success: false,
+//         message: revokedToken
+//           ? 'Token has been revoked'
+//           : 'Invalid refresh token',
+//       });
+//     }
 
-    // Token is valid, attach to request
-    req.userId = decoded.userId;
-    req.refreshToken = refreshToken;
-    req.tokenDoc = tokenDoc;
+//     // Token is valid, attach to request
+//     req.userId = decoded.userId;
+//     req.refreshToken = refreshToken;
+//     req.tokenDoc = tokenDoc;
 
-    next();
-  } catch (error) {
-    res.status(401).json({
-      success: false,
-      message: 'Refresh token validation failed',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
-    });
-  }
-};
+//     next();
+//   } catch (error) {
+//     res.status(401).json({
+//       success: false,
+//       message: 'Refresh token validation failed',
+//       error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+//     });
+//   }
+// };
