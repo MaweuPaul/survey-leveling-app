@@ -1,8 +1,21 @@
-import { body, cookie, validationResult } from 'express-validator';
+import {
+  body,
+  cookie,
+  param,
+  query,
+  validationResult,
+} from 'express-validator';
 import { User } from '../models/user.js';
+
+import mongoose from 'mongoose';
+import { InstrumentDetails } from '../models/instrumentDetails.js';
+
+// Helper to check if ObjectId is valid
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 // Validation rules for different requests
 export const validationRules = {
+  // USER VALIDATION RULES
   register: [
     body('firstName')
       .trim()
@@ -112,6 +125,7 @@ export const validationRules = {
       .exists()
       .withMessage('Role cannot be updated through this endpoint'),
   ],
+
   refreshToken: [
     cookie('refreshToken')
       .notEmpty()
@@ -119,6 +133,7 @@ export const validationRules = {
       .isString()
       .withMessage('Invalid refresh token format'),
   ],
+
   logout: [
     body('refreshToken')
       .notEmpty()
@@ -126,7 +141,10 @@ export const validationRules = {
       .isString()
       .withMessage('Refresh token must be a string'),
   ],
+
   logoutAll: [],
+
+  // LEVEL VALIDATION RULES
   createLevel: [
     body('projectName')
       .trim()
@@ -278,6 +296,270 @@ export const validationRules = {
       }),
   ],
 
+  // INSTRUMENT VALIDATION RULES
+  createInstrument: [
+    body('type')
+      .trim()
+      .notEmpty()
+      .withMessage('Instrument type is required')
+      .isIn(['DIGITAL_LEVEL', 'AUTO_LEVEL', 'LASER_LEVEL', 'OTHER'])
+      .withMessage('Invalid instrument type'),
+
+    body('manufacturer')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Manufacturer name must not exceed 100 characters'),
+
+    body('model')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Model must not exceed 100 characters'),
+
+    body('serialNumber')
+      .trim()
+      .notEmpty()
+      .withMessage('Serial number is required')
+      .isLength({ max: 50 })
+      .withMessage('Serial number must not exceed 50 characters')
+      .custom(async (value) => {
+        const existingInstrument = await InstrumentDetails.findOne({
+          serialNumber: value,
+        });
+        if (existingInstrument) {
+          throw new Error(
+            'An instrument with this serial number already exists'
+          );
+        }
+        return true;
+      }),
+
+    body('lastCalibrationDate')
+      .optional()
+      .isISO8601()
+      .withMessage('Last calibration date must be a valid date')
+      .toDate(),
+
+    body('nextCalibrationDate')
+      .optional()
+      .isISO8601()
+      .withMessage('Next calibration date must be a valid date')
+      .toDate()
+      .custom((value, { req }) => {
+        const lastCalDate = req.body.lastCalibrationDate;
+        if (lastCalDate && value && new Date(value) < new Date(lastCalDate)) {
+          throw new Error(
+            'Next calibration date must be after the last calibration date'
+          );
+        }
+        return true;
+      }),
+
+    body('calibrationCertificate.number')
+      .optional()
+      .trim()
+      .isLength({ max: 50 })
+      .withMessage('Certificate number must not exceed 50 characters'),
+
+    body('calibrationCertificate.issuedBy')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Certificate issuer must not exceed 100 characters'),
+
+    body('calibrationCertificate.document')
+      .optional()
+      .trim()
+      .isString()
+      .withMessage('Document must be a string'),
+
+    body('status')
+      .optional()
+      .isIn(['ACTIVE', 'MAINTENANCE', 'RETIRED'])
+      .withMessage('Invalid status. Must be ACTIVE, MAINTENANCE, or RETIRED'),
+
+    body('company')
+      .trim()
+      .notEmpty()
+      .withMessage('Company name is required')
+      .isLength({ max: 100 })
+      .withMessage('Company name must not exceed 100 characters'),
+
+    body('notes')
+      .optional()
+      .trim()
+      .isLength({ max: 1000 })
+      .withMessage('Notes must not exceed 1000 characters'),
+  ],
+
+  updateInstrument: [
+    // Parameter validation
+    param('id')
+      .notEmpty()
+      .withMessage('Instrument ID is required')
+      .custom((value) => {
+        if (!isValidObjectId(value)) {
+          throw new Error('Invalid instrument ID format');
+        }
+        return true;
+      }),
+
+    body('type')
+      .optional()
+      .trim()
+      .isIn(['DIGITAL_LEVEL', 'AUTO_LEVEL', 'LASER_LEVEL', 'OTHER'])
+      .withMessage('Invalid instrument type'),
+
+    body('manufacturer')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Manufacturer name must not exceed 100 characters'),
+
+    body('model')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Model must not exceed 100 characters'),
+
+    body('serialNumber')
+      .optional()
+      .trim()
+      .isLength({ max: 50 })
+      .withMessage('Serial number must not exceed 50 characters')
+      .custom(async (value, { req }) => {
+        const existingInstrument = await InstrumentDetails.findOne({
+          serialNumber: value,
+          _id: { $ne: req.params.id }, // Exclude current instrument
+        });
+        if (existingInstrument) {
+          throw new Error(
+            'An instrument with this serial number already exists'
+          );
+        }
+        return true;
+      }),
+
+    body('lastCalibrationDate')
+      .optional()
+      .isISO8601()
+      .withMessage('Last calibration date must be a valid date')
+      .toDate(),
+
+    body('nextCalibrationDate')
+      .optional()
+      .isISO8601()
+      .withMessage('Next calibration date must be a valid date')
+      .toDate()
+      .custom(async (value, { req }) => {
+        // Get the last calibration date from body or from database
+        let lastCalDate = req.body.lastCalibrationDate;
+
+        if (!lastCalDate) {
+          const instrument = await InstrumentDetails.findById(req.params.id);
+          if (instrument && instrument.lastCalibrationDate) {
+            lastCalDate = instrument.lastCalibrationDate;
+          }
+        }
+
+        if (lastCalDate && value && new Date(value) < new Date(lastCalDate)) {
+          throw new Error(
+            'Next calibration date must be after the last calibration date'
+          );
+        }
+        return true;
+      }),
+
+    body('calibrationCertificate.number')
+      .optional()
+      .trim()
+      .isLength({ max: 50 })
+      .withMessage('Certificate number must not exceed 50 characters'),
+
+    body('calibrationCertificate.issuedBy')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Certificate issuer must not exceed 100 characters'),
+
+    body('calibrationCertificate.document')
+      .optional()
+      .trim()
+      .isString()
+      .withMessage('Document must be a string'),
+
+    body('status')
+      .optional()
+      .isIn(['ACTIVE', 'MAINTENANCE', 'RETIRED'])
+      .withMessage('Invalid status. Must be ACTIVE, MAINTENANCE, or RETIRED'),
+
+    body('company')
+      .optional()
+      .trim()
+      .isLength({ max: 100 })
+      .withMessage('Company name must not exceed 100 characters'),
+
+    body('notes')
+      .optional()
+      .trim()
+      .isLength({ max: 1000 })
+      .withMessage('Notes must not exceed 1000 characters'),
+
+    // Prevent modification of createdBy field
+    body('createdBy')
+      .not()
+      .exists()
+      .withMessage('Created by field cannot be modified'),
+  ],
+
+  getInstrument: [
+    param('id')
+      .notEmpty()
+      .withMessage('Instrument ID is required')
+      .custom((value) => {
+        if (!isValidObjectId(value)) {
+          throw new Error('Invalid instrument ID format');
+        }
+        return true;
+      }),
+  ],
+
+  deleteInstrument: [
+    param('id')
+      .notEmpty()
+      .withMessage('Instrument ID is required')
+      .custom((value) => {
+        if (!isValidObjectId(value)) {
+          throw new Error('Invalid instrument ID format');
+        }
+        return true;
+      }),
+  ],
+
+  getAllInstruments: [
+    query('type')
+      .optional()
+      .isIn(['DIGITAL_LEVEL', 'AUTO_LEVEL', 'LASER_LEVEL', 'OTHER'])
+      .withMessage('Invalid instrument type filter'),
+
+    query('status')
+      .optional()
+      .isIn(['ACTIVE', 'MAINTENANCE', 'RETIRED'])
+      .withMessage('Invalid status filter'),
+
+    query('page')
+      .optional()
+      .isInt({ min: 1 })
+      .withMessage('Page must be a positive integer'),
+
+    query('limit')
+      .optional()
+      .isInt({ min: 1, max: 100 })
+      .withMessage('Limit must be between 1 and 100'),
+  ],
+
+  // Sanitization middlewares
   sanitizeUser: (req, res, next) => {
     if (req.body.firstName) {
       req.body.firstName = req.body.firstName
@@ -307,7 +589,49 @@ export const validationRules = {
     next();
   },
 
-  // Custom error formatter
+  sanitizeInstrument: (req, res, next) => {
+    if (req.body.manufacturer) {
+      req.body.manufacturer = req.body.manufacturer.trim().replace(/\s+/g, ' ');
+    }
+
+    if (req.body.model) {
+      req.body.model = req.body.model.trim().replace(/\s+/g, ' ');
+    }
+
+    if (req.body.serialNumber) {
+      req.body.serialNumber = req.body.serialNumber
+        .trim()
+        .replace(/\s+/g, '')
+        .toUpperCase(); // Common practice for serial numbers
+    }
+
+    if (req.body.company) {
+      req.body.company = req.body.company.trim().replace(/\s+/g, ' ');
+    }
+
+    if (req.body.notes) {
+      req.body.notes = req.body.notes.trim().replace(/\s+/g, ' ');
+    }
+
+    if (req.body.calibrationCertificate) {
+      if (req.body.calibrationCertificate.number) {
+        req.body.calibrationCertificate.number =
+          req.body.calibrationCertificate.number
+            .trim()
+            .replace(/\s+/g, '')
+            .toUpperCase();
+      }
+
+      if (req.body.calibrationCertificate.issuedBy) {
+        req.body.calibrationCertificate.issuedBy =
+          req.body.calibrationCertificate.issuedBy.trim().replace(/\s+/g, ' ');
+      }
+    }
+
+    next();
+  },
+
+  // Error formatting
   formatErrors: (req, res, next) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
