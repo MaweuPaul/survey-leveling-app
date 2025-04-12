@@ -23,7 +23,7 @@ export const instance = axios.create({
 instance.interceptors.request.use(
   (config) => {
     if (accessToken) {
-      config.headers.usersorization = `Bearer ${accessToken}`;
+      config.headers.Authorization = `Bearer ${accessToken}`;
     }
     return config;
   },
