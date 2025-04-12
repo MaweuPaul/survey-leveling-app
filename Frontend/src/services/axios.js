@@ -1,5 +1,6 @@
 // services/api.js
 import axios from 'axios';
+
 // In-memory token storage
 let accessToken = null;
 
@@ -9,11 +10,11 @@ export const setAccessToken = (token) => {
 
 export const getAccessToken = () => accessToken;
 
-// Axios instance
 export const instance = axios.create({
   baseURL: 'http://localhost:4000/api',
   headers: {
     Accept: 'application/json',
+    'Content-Type': 'application/json',
   },
   timeout: 5000,
   timeoutErrorMessage: 'timeout error',
@@ -30,7 +31,7 @@ instance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-//interceptor — handle 401 and refresh
+// Interceptor — handle 401 and refresh
 instance.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -45,20 +46,15 @@ instance.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        const res = await axios.get(
-          'http://localhost:4000/api/users/refresh-token',
-          {
-            withCredentials: true,
-          }
-        );
-
-        const newToken = res.data._token;
+        const res = await instance.post('/users/refresh-token');
+        const newToken = res.data._token || res.data.data._token;
         setAccessToken(newToken);
-
-        originalRequest.headers.usersorization = `Bearer ${newToken}`;
-        return instance(originalRequest); // Retry original request
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return instance(originalRequest);
       } catch (refreshError) {
         console.error('Refresh token failed:', refreshError);
+
+        // window.location.href = '/login'; // Optional: redirect to login
         return Promise.reject(refreshError);
       }
     }
