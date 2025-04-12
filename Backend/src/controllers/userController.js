@@ -45,7 +45,6 @@ const generateTokens = async (userId, role, res) => {
       { upsert: true, new: true }
     );
 
-    // ✅ Now this works since `res` is passed in
     res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
 
     return { accessToken, refreshToken };
@@ -254,9 +253,9 @@ export const userController = {
         });
       }
 
-      // Generate new tokens
+      // Generate new tokens - PASS RES HERE
       const { accessToken, refreshToken: newRefreshToken } =
-        await generateTokens(user._id, user.role);
+        await generateTokens(user._id, user.role, res); // Pass res here
 
       // Update token in database
       await Token.findOneAndUpdate(
@@ -271,8 +270,8 @@ export const userController = {
         { new: true }
       );
 
-      // Set new refresh token in cookie
-      res.cookie('refreshToken', newRefreshToken, COOKIE_OPTIONS);
+      // Set new refresh token in cookie is now handled by generateTokens
+      // res.cookie('refreshToken', newRefreshToken, COOKIE_OPTIONS);
 
       return res.json({
         success: true,
