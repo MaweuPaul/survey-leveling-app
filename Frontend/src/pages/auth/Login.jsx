@@ -19,7 +19,7 @@ const Login = () => {
   const location = useLocation();
 
   // Get the return URL from location state, or default to dashboard
-  const from = location.state?.from || '/survey';
+  const from = location.state?.from || '/level';
 
   const validateForm = () => {
     const errors = {};
