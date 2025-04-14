@@ -133,7 +133,7 @@ const ViewSurveyContent = () => {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -143,19 +143,19 @@ const ViewSurveyContent = () => {
           >
             <ArrowLeft size={16} className="mr-2" /> Back
           </Button>
-          <h1 className="text-2xl font-semibold text-gray-800">
+          <h1 className="text-lg sm:text-2xl font-semibold text-gray-800 truncate">
             {surveyData.projectName}
           </h1>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" className="border-gray-300">
+        <div className="flex gap-2 w-full sm:w-auto justify-end">
+          <Button variant="outline" className="border-gray-300 hidden sm:flex">
             <Printer size={16} className="mr-2" /> Print
           </Button>
-          <Button variant="outline" className="border-gray-300">
+          <Button variant="outline" className="border-gray-300 hidden sm:flex">
             <Download size={16} className="mr-2" /> Export
           </Button>
           <Button
-            className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600"
+            className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 w-full sm:w-auto"
             onClick={() => navigate(`/level/edit/${surveyData._id}`)}
           >
             <Edit size={16} className="mr-2" /> Edit
@@ -163,11 +163,10 @@ const ViewSurveyContent = () => {
         </div>
       </div>
 
-      {/* Survey Info Card */}
-      <Card className="bg-white overflow-hidden border border-gray-300 shadow-sm">
-        <CardHeader className="bg-gray-50 border-b border-gray-200 pb-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-4">
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+            <div className="flex items-center gap-2">
               <Badge
                 variant="outline"
                 className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-300 font-medium"
@@ -199,7 +198,7 @@ const ViewSurveyContent = () => {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-6 space-y-8">
+        <CardContent className="p-4 sm:p-6 space-y-8">
           {/* Survey metadata */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-4">
@@ -309,77 +308,150 @@ const ViewSurveyContent = () => {
               Survey Points
             </h3>
             <div className="rounded-lg border border-gray-300 shadow-sm overflow-hidden">
-              <Table>
-                <TableHeader className="bg-gray-100">
-                  <TableRow className="border-b border-gray-300">
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Point
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Station
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      BS (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      FS (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      RL (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Rise (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Fall (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Distance (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700">
-                      Remarks
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {surveyData.surveyPoints.map((point, index) => (
-                    <TableRow
-                      key={point._id}
-                      className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}
-                    >
-                      <TableCell className="border-r border-gray-300">
-                        {point.pointId}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300">
-                        {point.stationName}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300">
-                        {point.backSight !== null
-                          ? point.backSight.toFixed(3)
-                          : '-'}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300">
-                        {point.foreSight !== null
-                          ? point.foreSight.toFixed(3)
-                          : '-'}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300 font-medium">
-                        {point.reducedLevel.toFixed(3)}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300 text-green-600">
-                        {point.rise !== null ? point.rise.toFixed(3) : '-'}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300 text-red-600">
-                        {point.fall !== null ? point.fall.toFixed(3) : '-'}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300">
-                        {point.interval}
-                      </TableCell>
-                      <TableCell>{point.remarks}</TableCell>
+              {/* Desktop table */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader className="bg-gray-100">
+                    <TableRow className="border-b border-gray-300">
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        Point
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        Station
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        BS (m)
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        FS (m)
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        RL (m)
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        Rise (m)
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        Fall (m)
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                        Distance (m)
+                      </TableHead>
+                      <TableHead className="font-medium text-gray-700">
+                        Remarks
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {surveyData.surveyPoints.map((point, index) => (
+                      <TableRow
+                        key={point._id}
+                        className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}
+                      >
+                        <TableCell className="border-r border-gray-300">
+                          {point.pointId}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300">
+                          {point.stationName}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300">
+                          {point.backSight !== null
+                            ? point.backSight.toFixed(3)
+                            : '-'}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300">
+                          {point.foreSight !== null
+                            ? point.foreSight.toFixed(3)
+                            : '-'}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300 font-medium">
+                          {point.reducedLevel.toFixed(3)}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300 text-green-600">
+                          {point.rise !== null ? point.rise.toFixed(3) : '-'}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300 text-red-600">
+                          {point.fall !== null ? point.fall.toFixed(3) : '-'}
+                        </TableCell>
+                        <TableCell className="border-r border-gray-300">
+                          {point.interval}
+                        </TableCell>
+                        <TableCell>{point.remarks}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile card view for survey points */}
+              <div className="md:hidden space-y-4 p-4">
+                {surveyData.surveyPoints.map((point, index) => (
+                  <div
+                    key={point._id}
+                    className={`p-4 rounded-lg border border-gray-200 ${
+                      index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-medium">
+                          {point.pointId}
+                        </span>
+                        <span className="font-medium">{point.stationName}</span>
+                      </div>
+                      <span className="text-xs text-gray-500">
+                        {point.remarks}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 mt-3">
+                      <div>
+                        <div className="text-xs text-gray-500">BS (m)</div>
+                        <div className="font-medium">
+                          {point.backSight !== null
+                            ? point.backSight.toFixed(3)
+                            : '-'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-gray-500">FS (m)</div>
+                        <div className="font-medium">
+                          {point.foreSight !== null
+                            ? point.foreSight.toFixed(3)
+                            : '-'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-gray-500">RL (m)</div>
+                        <div className="font-medium">
+                          {point.reducedLevel.toFixed(3)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-gray-500">
+                          Distance (m)
+                        </div>
+                        <div className="font-medium">{point.interval}</div>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-between mt-3">
+                      {point.rise !== null && (
+                        <div className="text-green-600 flex items-center">
+                          <ChevronUp size={14} className="mr-1" />
+                          Rise: {point.rise.toFixed(3)} m
+                        </div>
+                      )}
+                      {point.fall !== null && (
+                        <div className="text-red-600 flex items-center">
+                          <ChevronDown size={14} className="mr-1" />
+                          Fall: {point.fall.toFixed(3)} m
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
