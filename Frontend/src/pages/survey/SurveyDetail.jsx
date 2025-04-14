@@ -48,7 +48,6 @@ const SurveyDetailContent = () => {
     const fetchSurvey = async () => {
       setLoading(true);
       try {
-        // In a production environment, you'd only use getSurveyById
         // Here we're using the test service as fallback for development
         let response;
         try {
@@ -82,7 +81,6 @@ const SurveyDetailContent = () => {
 
         setSurvey(response.data);
       } catch (error) {
-        console.error('Error fetching survey:', error);
         setError(error.message || 'Failed to load survey');
         toast({
           title: 'Error',
