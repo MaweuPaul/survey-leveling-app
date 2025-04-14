@@ -61,6 +61,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
+import { useQuery } from '@tanstack/react-query';
+import { queryClient } from '@/lib/react-query';
 
 const LevelSurveyList = () => {
   const [surveys, setSurveys] = useState([]);
@@ -78,13 +80,27 @@ const LevelSurveyList = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchSurveys();
-  }, []);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['surveys'],
+    queryFn: async () => {
+      const data = await getSurveys();
+      return data.data?.surveys || [];
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    cacheTime: 10 * 60 * 1000, // 10 minutes
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to fetch level surveys',
+        variant: 'destructive',
+      });
+    },
+  });
 
-  // Apply filters and sorting whenever surveys, search query, or filters change
+  const surveysData = data || [];
+
   useEffect(() => {
-    let result = [...surveys];
+    let result = [...surveysData];
 
     // Apply search filter
     if (searchQuery) {
@@ -133,24 +149,9 @@ const LevelSurveyList = () => {
       return 0;
     });
 
+    setSurveys(result);
     setFilteredSurveys(result);
-  }, [surveys, searchQuery, statusFilter, sortConfig]);
-
-  const fetchSurveys = async () => {
-    try {
-      setLoading(true);
-      const data = await getSurveys();
-      setSurveys(data.data?.surveys || []);
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: error.message || 'Failed to fetch level surveys',
-        variant: 'destructive',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [surveysData, searchQuery, statusFilter, sortConfig]);
 
   const handleViewSurvey = (surveyId) => {
     navigate(`/level/${surveyId}`);
@@ -172,7 +173,7 @@ const LevelSurveyList = () => {
         title: 'Success',
         description: 'Level survey deleted successfully',
       });
-      fetchSurveys();
+      queryClient.invalidateQueries(['surveys']);
     } catch (error) {
       toast({
         title: 'Error',
@@ -213,7 +214,7 @@ const LevelSurveyList = () => {
     });
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex justify-center items-center h-48">
         <Loader2 className="h-8 w-8 animate-spin text-yellow-500" />
