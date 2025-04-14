@@ -196,7 +196,10 @@ const ViewSurveyContent = () => {
           </div>
           <CardDescription className="text-gray-600 mt-1">
             ID: {surveyData.surveyId} •{' '}
-            {format(new Date(surveyData.surveyDate), 'PPP')}
+            {surveyData.surveyDate &&
+            !isNaN(new Date(surveyData.surveyDate).getTime())
+              ? format(new Date(surveyData.surveyDate), 'PPP')
+              : 'No date available'}
           </CardDescription>
         </CardHeader>
 
