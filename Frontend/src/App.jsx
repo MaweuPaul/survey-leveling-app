@@ -1,28 +1,42 @@
 import { Routes, Route } from 'react-router-dom';
-
 import { lazy, Suspense } from 'react';
-import Home from './pages/home';
-import InstrumentDetails from './pages/auth/instrumentDetails';
-import LevelingSurveyForm from './pages/survey/levellingForm';
-import ViewSurvey from './pages/survey/ViewSurvey';
-import LevelSurveyList from './pages/survey/SurveyList';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
-import ErrorPage from './pages/ErrorPage';
-import Error404 from './pages/Error404';
 
+// Loading spinner component for Suspense fallback
+const LoadingSpinner = () => (
+  <div className="flex items-center justify-center h-screen">
+    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>
+  </div>
+);
+
+// Lazy load all components
+const Home = lazy(() => import('./pages/home'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
+const InstrumentDetails = lazy(() => import('./pages/auth/instrumentDetails'));
+const LevelingSurveyForm = lazy(() => import('./pages/survey/levellingForm'));
+const ViewSurvey = lazy(() => import('./pages/survey/ViewSurvey'));
+const LevelSurveyList = lazy(() => import('./pages/survey/SurveyList'));
+const ErrorPage = lazy(() => import('./pages/ErrorPage'));
+const Error404 = lazy(() => import('./pages/Error404'));
 
 function App() {
   return (
     <>
       <Routes>
-        <Route index element={<Home />} />
+        <Route
+          index
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <Home />
+            </Suspense>
+          }
+        />
         <Route
           path="/login"
           element={
-            <Suspense fallback={<div>Loading...</div>}>
+            <Suspense fallback={<LoadingSpinner />}>
               <Login />
             </Suspense>
           }
@@ -30,7 +44,7 @@ function App() {
         <Route
           path="/register"
           element={
-            <Suspense fallback={<div>Loading...</div>}>
+            <Suspense fallback={<LoadingSpinner />}>
               <Register />
             </Suspense>
           }
@@ -39,7 +53,9 @@ function App() {
           path="/instrument-details"
           element={
             <ProtectedRoute>
-              <InstrumentDetails />
+              <Suspense fallback={<LoadingSpinner />}>
+                <InstrumentDetails />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -49,7 +65,9 @@ function App() {
           path="/level/edit/:surveyId"
           element={
             <ProtectedRoute>
-              <LevelingSurveyForm />
+              <Suspense fallback={<LoadingSpinner />}>
+                <LevelingSurveyForm />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -57,7 +75,9 @@ function App() {
           path="/level/new"
           element={
             <ProtectedRoute>
-              <LevelingSurveyForm />
+              <Suspense fallback={<LoadingSpinner />}>
+                <LevelingSurveyForm />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -65,7 +85,9 @@ function App() {
           path="/level/:surveyId"
           element={
             <ProtectedRoute>
-              <ViewSurvey />
+              <Suspense fallback={<LoadingSpinner />}>
+                <ViewSurvey />
+              </Suspense>
             </ProtectedRoute>
           }
         />
@@ -73,17 +95,40 @@ function App() {
           path="/level"
           element={
             <ProtectedRoute>
-              <LevelSurveyList />
+              <Suspense fallback={<LoadingSpinner />}>
+                <LevelSurveyList />
+              </Suspense>
             </ProtectedRoute>
           }
         />
 
         {/* Error Routes */}
-        <Route path="/404" element={<Error404 />} />
-        <Route path="/error" element={<ErrorPage />} />
+        <Route
+          path="/404"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <Error404 />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/error"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <ErrorPage />
+            </Suspense>
+          }
+        />
 
         {/* Catch All Route - 404 */}
-        <Route path="*" element={<Error404 />} />
+        <Route
+          path="*"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <Error404 />
+            </Suspense>
+          }
+        />
       </Routes>
       <Toaster />
     </>
