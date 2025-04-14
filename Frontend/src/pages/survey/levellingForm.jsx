@@ -813,15 +813,6 @@ const SurveyFormContent = () => {
                   ? 'Update Survey'
                   : 'Save Survey'}
               </Button>
-              {!isEditMode && (
-                <Button
-                  type="button"
-                  onClick={() => testSurveyService()}
-                  className="bg-blue-500 hover:bg-blue-600 text-white border border-blue-600 px-4 py-2 rounded shadow-sm w-full md:w-auto"
-                >
-                  Test Service
-                </Button>
-              )}
             </div>
           </CardFooter>
         </Card>
