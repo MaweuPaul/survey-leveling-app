@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home,
-  ClipboardList,
-  Ruler,
   Map,
   BarChart2,
   Users,
   Settings,
   LogOut,
+  LineChart,
+  ChevronDown,
+  Plus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/Hooks/useAuth';
@@ -17,11 +18,17 @@ const DashboardLayout = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const [activeSidebarItem, setActiveSidebarItem] = useState(() => {
-    // Extract the first part of the path to determine active item
-    const path = location.pathname.split('/')[1] || 'dashboard';
-    return path === 'survey' ? 'survey-form' : path;
+  const [expandedItems, setExpandedItems] = useState({
+    levels: location.pathname.includes('/levels'),
   });
+
+  const toggleExpand = (itemId, e) => {
+    e.stopPropagation();
+    setExpandedItems((prev) => ({
+      ...prev,
+      [itemId]: !prev[itemId],
+    }));
+  };
 
   const sidebarItems = [
     {
@@ -31,16 +38,25 @@ const DashboardLayout = ({ children }) => {
       path: '/dashboard',
     },
     {
-      id: 'surveys',
-      icon: <ClipboardList size={20} />,
-      label: 'Surveys',
-      path: '/surveys',
-    },
-    {
-      id: 'survey-form',
-      icon: <Ruler size={20} />,
-      label: 'New Survey',
-      path: '/survey',
+      id: 'levels',
+      icon: <LineChart size={18} />,
+      label: 'Level Surveys',
+      path: '/level',
+      hasChildren: true,
+      children: [
+        {
+          id: 'view-all',
+          icon: <LineChart size={16} />,
+          label: 'View All',
+          path: '/level',
+        },
+        {
+          id: 'new-survey',
+          icon: <Plus size={16} />,
+          label: 'New Survey',
+          path: '/level/new',
+        },
+      ],
     },
     { id: 'map', icon: <Map size={20} />, label: 'Map View', path: '/map' },
     {
@@ -49,7 +65,7 @@ const DashboardLayout = ({ children }) => {
       label: 'Analytics',
       path: '/analytics',
     },
-    { id: 'team', icon: <Users size={20} />, label: 'Team', path: '/team' },
+
     {
       id: 'settings',
       icon: <Settings size={20} />,
@@ -75,28 +91,78 @@ const DashboardLayout = ({ children }) => {
         <nav className="flex-1 overflow-y-auto p-2">
           <ul className="space-y-1">
             {sidebarItems.map((item) => (
-              <li key={item.id}>
-                <NavLink
-                  to={item.path}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                      {
-                        'bg-yellow-50 text-yellow-700':
-                          item.id === activeSidebarItem || isActive,
-                        'text-gray-700 hover:bg-gray-100':
-                          item.id !== activeSidebarItem && !isActive,
-                      }
-                    )
-                  }
-                  onClick={() => setActiveSidebarItem(item.id)}
-                >
-                  {item.icon}
-                  {item.label}
-                  {item.id === activeSidebarItem && (
-                    <div className="ml-auto w-1.5 h-5 bg-yellow-500 rounded-full" />
-                  )}
-                </NavLink>
+              <li key={item.id} className="space-y-1">
+                {item.hasChildren ? (
+                  <>
+                    <div
+                      className={cn(
+                        'flex items-center justify-between w-full gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                        {
+                          'bg-yellow-50 text-yellow-700':
+                            location.pathname.includes(item.path),
+                          'text-gray-700 hover:bg-gray-100':
+                            !location.pathname.includes(item.path),
+                        }
+                      )}
+                    >
+                      <div
+                        className="flex items-center gap-3 cursor-pointer"
+                        onClick={() => navigate(item.path)}
+                      >
+                        {item.icon}
+                        {item.label}
+                      </div>
+                      <ChevronDown
+                        size={16}
+                        className={cn('transition-transform cursor-pointer', {
+                          'transform rotate-180': expandedItems[item.id],
+                        })}
+                        onClick={(e) => toggleExpand(item.id, e)}
+                      />
+                    </div>
+
+                    {expandedItems[item.id] && (
+                      <ul className="pl-8 space-y-1 mt-1">
+                        {item.children.map((child) => (
+                          <li key={child.id}>
+                            <NavLink
+                              to={child.path}
+                              className={({ isActive }) =>
+                                cn(
+                                  'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                                  {
+                                    'bg-yellow-50 text-yellow-700': isActive,
+                                    'text-gray-600 hover:bg-gray-100':
+                                      !isActive,
+                                  }
+                                )
+                              }
+                            >
+                              {child.icon}
+                              {child.label}
+                            </NavLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  <NavLink
+                    to={item.path}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                        {
+                          'bg-yellow-50 text-yellow-700': isActive,
+                          'text-gray-700 hover:bg-gray-100': !isActive,
+                        }
+                      )
+                    }
+                  >
+                    {item.icon}
+                    {item.label}
+                  </NavLink>
+                )}
               </li>
             ))}
           </ul>
