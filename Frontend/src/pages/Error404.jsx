@@ -53,10 +53,10 @@ const Error404Content = () => {
       >
         <Button
           className="w-full bg-yellow-500 hover:bg-yellow-600 text-white"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/level')}
         >
           <Home className="mr-2 h-4 w-4" />
-          Back to Home
+          Go to Dashboard
         </Button>
 
         <Button
@@ -72,6 +72,7 @@ const Error404Content = () => {
   );
 };
 
+// This component is used for routes within the dashboard area
 const Error404 = () => {
   return (
     <DashboardLayout>
