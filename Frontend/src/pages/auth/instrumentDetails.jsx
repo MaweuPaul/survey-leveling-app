@@ -171,7 +171,7 @@ const InstrumentDetails = ({ onComplete, onSkip }) => {
       if (onComplete) {
         onComplete(submitData);
       } else {
-        navigate('/dashboard');
+        navigate('/level');
       }
     } catch (error) {
       console.error('Error saving instrument details:', error);
