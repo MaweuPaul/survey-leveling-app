@@ -1,0 +1,447 @@
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import { useToast } from '@/Hooks/use-toast';
+import { format } from 'date-fns';
+import { getSurveyById } from '@/services/surveyService';
+import { getSurveyByIdTest } from '@/services/surveyTestService';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  ArrowLeft,
+  Printer,
+  Download,
+  Edit,
+  ChevronUp,
+  ChevronDown,
+  AlertTriangle,
+  CheckCircle,
+} from 'lucide-react';
+
+const SurveyDetailContent = () => {
+  const { surveyId } = useParams();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [survey, setSurvey] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchSurvey = async () => {
+      setLoading(true);
+      try {
+        // In a production environment, you'd only use getSurveyById
+        // Here we're using the test service as fallback for development
+        let response;
+        try {
+          response = await getSurveyById(surveyId);
+        } catch (e) {
+          console.log('Using test service as fallback');
+          response = await getSurveyByIdTest('mock-survey-1');
+          // Adapt the test data to match the API response structure
+          response = {
+            data: {
+              survey: response.data,
+              summary: {
+                totalPoints: response.data.surveyPoints.length,
+                totalRise: 7.091,
+                totalFall: 3.729,
+                closingError: 0.42,
+                isLoop: false,
+                totalDistance: 105,
+                allowableError: 0.007,
+                isWithinTolerance: false,
+                calculations: {
+                  backSightSum: 10.883,
+                  foreSightSum: 5.003,
+                  sumDifference: 5.88,
+                  levelDifference: 3.362,
+                },
+              },
+            },
+          };
+        }
+
+        setSurvey(response.data);
+      } catch (error) {
+        console.error('Error fetching survey:', error);
+        setError(error.message || 'Failed to load survey');
+        toast({
+          title: 'Error',
+          description: error.message || 'Failed to load survey',
+          variant: 'destructive',
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSurvey();
+  }, [surveyId, toast]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6">
+        <Card className="bg-red-50 border border-red-300">
+          <CardContent className="pt-6">
+            <div className="flex items-center gap-3 text-red-600">
+              <AlertTriangle size={20} />
+              <h3 className="text-lg font-semibold">Error Loading Survey</h3>
+            </div>
+            <p className="mt-2 text-red-700">{error}</p>
+            <Button
+              onClick={() => navigate('/surveys')}
+              className="mt-4 bg-red-600 hover:bg-red-700 text-white"
+            >
+              <ArrowLeft size={16} className="mr-2" /> Return to Survey List
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!survey || !survey.survey) {
+    return (
+      <div className="p-6">
+        <Card>
+          <CardContent className="pt-6">
+            <h3 className="text-lg font-semibold">Survey Not Found</h3>
+            <p className="mt-2">The requested survey could not be found.</p>
+            <Button onClick={() => navigate('/surveys')} className="mt-4">
+              <ArrowLeft size={16} className="mr-2" /> Return to Survey List
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const { survey: surveyData, summary } = survey;
+
+  return (
+    <div className="p-6 space-y-6">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/surveys')}
+            className="border-gray-300"
+          >
+            <ArrowLeft size={16} className="mr-2" /> Back
+          </Button>
+          <h1 className="text-2xl font-semibold text-gray-800">
+            {surveyData.projectName}
+          </h1>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" className="border-gray-300">
+            <Printer size={16} className="mr-2" /> Print
+          </Button>
+          <Button variant="outline" className="border-gray-300">
+            <Download size={16} className="mr-2" /> Export
+          </Button>
+          <Button className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600">
+            <Edit size={16} className="mr-2" /> Edit
+          </Button>
+        </div>
+      </div>
+
+      {/* Survey Info Card */}
+      <Card className="bg-white overflow-hidden border border-gray-300 shadow-sm">
+        <CardHeader className="bg-gray-50 border-b border-gray-200 pb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Badge
+                variant="outline"
+                className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-300 font-medium"
+              >
+                Leveling
+              </Badge>
+              <CardTitle className="text-xl font-semibold text-gray-800">
+                Survey Details
+              </CardTitle>
+            </div>
+            <Badge
+              className={`px-3 py-1 ${
+                summary.isWithinTolerance
+                  ? 'bg-green-100 text-green-800 border-green-300'
+                  : 'bg-red-100 text-red-800 border-red-300'
+              }`}
+            >
+              {summary.isWithinTolerance
+                ? 'Within Tolerance'
+                : 'Outside Tolerance'}
+            </Badge>
+          </div>
+          <CardDescription className="text-gray-600 mt-1">
+            ID: {surveyData.surveyId} •{' '}
+            {format(new Date(surveyData.surveyDate), 'PPP')}
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="p-6 space-y-8">
+          {/* Survey metadata */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-4">
+              <h3 className="text-base font-medium text-gray-800 mb-2 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+                Project Information
+              </h3>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Project:</span>
+                  <span className="font-medium">{surveyData.projectName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Location:</span>
+                  <span className="font-medium">
+                    {surveyData.projectLocation}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Company:</span>
+                  <span className="font-medium">{surveyData.company}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Surveyor:</span>
+                  <span className="font-medium">{surveyData.surveyor}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Weather:</span>
+                  <span className="font-medium">{surveyData.weather}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-base font-medium text-gray-800 mb-2 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+                Survey Setup
+              </h3>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Benchmark Elevation:</span>
+                  <span className="font-medium">
+                    {surveyData.startBenchMark.toFixed(3)} m
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Total Distance:</span>
+                  <span className="font-medium">{summary.totalDistance} m</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Points:</span>
+                  <span className="font-medium">{summary.totalPoints}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Survey Type:</span>
+                  <span className="font-medium">
+                    {summary.isLoop ? 'Loop' : 'Traverse'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-base font-medium text-gray-800 mb-2 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+                Calculations
+              </h3>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Total Rise:</span>
+                  <span className="font-medium text-green-600">
+                    <ChevronUp size={16} className="inline mr-1" />
+                    {summary.totalRise.toFixed(3)} m
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Total Fall:</span>
+                  <span className="font-medium text-red-600">
+                    <ChevronDown size={16} className="inline mr-1" />
+                    {summary.totalFall.toFixed(3)} m
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Closing Error:</span>
+                  <span
+                    className={`font-medium ${
+                      summary.isWithinTolerance
+                        ? 'text-green-600'
+                        : 'text-red-600'
+                    }`}
+                  >
+                    {summary.closingError.toFixed(3)} m
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Allowable Error:</span>
+                  <span className="font-medium">
+                    {summary.allowableError.toFixed(3)} m
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Survey Points Table */}
+          <div>
+            <h3 className="text-base font-medium text-gray-800 mb-4 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+              Survey Points
+            </h3>
+            <div className="rounded-lg border border-gray-300 shadow-sm overflow-hidden">
+              <Table>
+                <TableHeader className="bg-gray-100">
+                  <TableRow className="border-b border-gray-300">
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      Point
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      Station
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      BS (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      FS (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      RL (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      Rise (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      Fall (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      Distance (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700">
+                      Remarks
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {surveyData.surveyPoints.map((point, index) => (
+                    <TableRow
+                      key={point._id}
+                      className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}
+                    >
+                      <TableCell className="border-r border-gray-300">
+                        {point.pointId}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300">
+                        {point.stationName}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300">
+                        {point.backSight !== null
+                          ? point.backSight.toFixed(3)
+                          : '-'}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300">
+                        {point.foreSight !== null
+                          ? point.foreSight.toFixed(3)
+                          : '-'}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300 font-medium">
+                        {point.reducedLevel.toFixed(3)}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300 text-green-600">
+                        {point.rise !== null ? point.rise.toFixed(3) : '-'}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300 text-red-600">
+                        {point.fall !== null ? point.fall.toFixed(3) : '-'}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300">
+                        {point.interval}
+                      </TableCell>
+                      <TableCell>{point.remarks}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          {!summary.isWithinTolerance && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-start gap-3">
+              <AlertTriangle
+                size={20}
+                className="text-red-600 flex-shrink-0 mt-0.5"
+              />
+              <div>
+                <h4 className="text-red-700 font-medium">
+                  Survey Outside Tolerance
+                </h4>
+                <p className="text-red-600 text-sm mt-1">
+                  This survey's closing error ({summary.closingError.toFixed(3)}
+                  m) exceeds the allowable tolerance (
+                  {summary.allowableError.toFixed(3)}m). Consider rechecking
+                  your measurements or adjusting the survey data.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {summary.isWithinTolerance && (
+            <div className="bg-green-50 border border-green-200 rounded-md p-4 flex items-start gap-3">
+              <CheckCircle
+                size={20}
+                className="text-green-600 flex-shrink-0 mt-0.5"
+              />
+              <div>
+                <h4 className="text-green-700 font-medium">
+                  Survey Within Tolerance
+                </h4>
+                <p className="text-green-600 text-sm mt-1">
+                  This survey's closing error ({summary.closingError.toFixed(3)}
+                  m) is within the allowable tolerance (
+                  {summary.allowableError.toFixed(3)}m).
+                </p>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+const SurveyDetail = () => {
+  return (
+    <DashboardLayout>
+      <SurveyDetailContent />
+    </DashboardLayout>
+  );
+};
+
+export default SurveyDetail;

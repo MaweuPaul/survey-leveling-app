@@ -7,6 +7,7 @@ import { useToast } from '@/Hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import DashboardLayout from '@/components/layout/DashboardLayout';
 import {
   Card,
   CardContent,
@@ -55,17 +56,85 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import 'react-datepicker/dist/react-datepicker.css';
+import SurveyPointsTable from '@/components/survey/SurveyPointsTable';
+import BorderedInput from '@/components/survey/BorderedInput';
+import BorderedSelect from '@/components/survey/BorderedSelect';
+import BorderedButton from '@/components/survey/BorderedButton';
+import { testSurveyService } from '@/services/surveyTestService';
 
-const LevelingSurveyForm = () => {
+// Test data for quick loading
+const testData = {
+  projectName: 'Levelling Survey',
+  projectLocation: 'Site Location',
+  company: 'Survey Company',
+  surveyor: 'John Smith',
+  startBenchMark: 23.918,
+  weather: 'Sunny',
+  instrument: '65a9d4b2c8d5e9f3a2b1c0d4',
+  date: new Date(),
+  surveyPoints: [
+    {
+      pointId: 'P1',
+      stationName: 'BM',
+      backSight: 4.212,
+      intermediateSight: null,
+      foreSight: null,
+      interval: 30,
+      remarks: 'Starting Benchmark',
+    },
+    {
+      pointId: 'P2',
+      stationName: 'CP1',
+      backSight: 4.153,
+      intermediateSight: null,
+      foreSight: 0.718,
+      interval: 35,
+      remarks: 'Change Point 1',
+    },
+    {
+      pointId: 'P3',
+      stationName: 'CP2',
+      backSight: 2.518,
+      intermediateSight: null,
+      foreSight: 0.556,
+      interval: 40,
+      remarks: 'Change Point 2',
+    },
+    {
+      pointId: 'P4',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: null,
+      foreSight: 3.729,
+      interval: 0,
+      remarks: 'Closing Point',
+    },
+  ],
+};
+
+const SurveyFormContent = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
   const [instruments, setInstruments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [pointToDelete, setPointToDelete] = useState(null);
 
   const defaultValues = {
     projectName: '',
@@ -81,6 +150,7 @@ const LevelingSurveyForm = () => {
         pointId: 'P1',
         stationName: 'BM',
         backSight: '',
+        intermediateSight: null,
         foreSight: null,
         interval: 0,
         remarks: 'Starting Benchmark',
@@ -145,12 +215,48 @@ const LevelingSurveyForm = () => {
         setValue(`surveyPoints.${lastIndex}.foreSight`, null);
       }
 
-      // Last point can only have FS
-      setValue(
-        `surveyPoints.${lastIndex}.backSight`,
-        lastIndex === 0 ? surveyPoints[lastIndex].backSight : null
-      );
+      // Last point can only have FS - but allow BS for middle points
+      if (lastIndex > 0) {
+        // Only apply this to the last point, not to middle points
+        if (surveyPoints.length > 1 && lastIndex === surveyPoints.length - 1) {
+          setValue(`surveyPoints.${lastIndex}.backSight`, null);
+        }
+      }
     }
+  }, [surveyPoints.length, setValue]);
+
+  // Update remarks based on point position and values
+  useEffect(() => {
+    surveyPoints.forEach((point, index) => {
+      // First point is always Starting Benchmark
+      if (index === 0) {
+        setValue(`surveyPoints.${index}.remarks`, 'Starting Benchmark');
+      }
+      // For last point, only set if not manually edited
+      else if (
+        index === surveyPoints.length - 1 &&
+        (!point.remarks ||
+          point.remarks === 'Closing Point' ||
+          point.remarks === 'Change Point')
+      ) {
+        setValue(`surveyPoints.${index}.remarks`, 'Closing Point');
+      }
+      // For middle points, set CP only if both BS and FS exist and not manually edited
+      else if (
+        point.backSight &&
+        point.foreSight &&
+        (!point.remarks ||
+          point.remarks === 'CP' ||
+          point.remarks === 'Change Point')
+      ) {
+        setValue(`surveyPoints.${index}.remarks`, 'CP');
+      }
+      // For new points with no remarks, set default
+      else if (!point.remarks) {
+        setValue(`surveyPoints.${index}.remarks`, 'Change Point');
+      }
+      // Otherwise keep user-edited remarks
+    });
   }, [surveyPoints.length, setValue]);
 
   const addNewPoint = () => {
@@ -158,13 +264,9 @@ const LevelingSurveyForm = () => {
 
     const newPoint = {
       pointId: `P${pointCount}`,
-      stationName:
-        pointCount === 1
-          ? 'BM'
-          : pointCount === 2
-          ? 'CP1'
-          : `CP${pointCount - 1}`,
+      stationName: '',
       backSight: '',
+      intermediateSight: null,
       foreSight: '',
       interval: 0,
       remarks:
@@ -172,12 +274,29 @@ const LevelingSurveyForm = () => {
           ? 'Starting Benchmark'
           : pointCount === 2
           ? 'Change Point'
-          : pointCount === fields.length + 1
+          : pointCount === fields.length - 1
           ? 'Closing Point'
           : 'Change Point',
     };
 
     append(newPoint);
+  };
+
+  const handleDeletePoint = (index) => {
+    if (index === 0) {
+      setPointToDelete(index);
+      setShowDeleteDialog(true);
+    } else {
+      remove(index);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (pointToDelete !== null) {
+      remove(pointToDelete);
+      setPointToDelete(null);
+    }
+    setShowDeleteDialog(false);
   };
 
   const onSubmit = async (data) => {
@@ -201,12 +320,12 @@ const LevelingSurveyForm = () => {
       return;
     }
 
-    // Last point should only have FS
+    // Last point should have FS (backSight optional)
     const lastIdx = data.surveyPoints.length - 1;
-    if (data.surveyPoints[lastIdx].backSight) {
+    if (!data.surveyPoints[lastIdx].foreSight) {
       toast({
         title: 'Validation Error',
-        description: 'Last point must have only foreSight.',
+        description: 'Last point must have foreSight.',
         variant: 'destructive',
       });
       return;
@@ -229,6 +348,9 @@ const LevelingSurveyForm = () => {
     data.surveyPoints = data.surveyPoints.map((point) => ({
       ...point,
       backSight: point.backSight ? parseFloat(point.backSight) : null,
+      intermediateSight: point.intermediateSight
+        ? parseFloat(point.intermediateSight)
+        : null,
       foreSight: point.foreSight ? parseFloat(point.foreSight) : null,
       interval: point.interval ? parseFloat(point.interval) : 0,
     }));
@@ -241,7 +363,22 @@ const LevelingSurveyForm = () => {
         title: 'Success',
         description: 'Survey saved successfully!',
       });
-      navigate(`/surveys/${response.data._id}`);
+
+      // Updated redirect to use the correct path from the API response
+      if (response.data && response.data.survey) {
+        // Use surveyId which is the human-readable ID
+        navigate(`/surveys/${response.data.survey.surveyId}`);
+
+        // Log the response for debugging
+        console.log('Survey created:', response.data);
+      } else {
+        console.error('Unexpected API response structure:', response);
+        toast({
+          title: 'Warning',
+          description: 'Survey was saved but response format was unexpected',
+          variant: 'warning',
+        });
+      }
     } catch (error) {
       toast({
         title: 'Error',
@@ -253,468 +390,408 @@ const LevelingSurveyForm = () => {
     }
   };
 
+  // Function to load test data into the form
+  const loadTestData = () => {
+    // Instead of manipulating fields directly, use form.reset with complete data
+    form.reset({
+      ...testData,
+      // Ensure date is correctly handled
+      date: new Date(testData.date),
+      // Make a deep copy of survey points to prevent reference issues
+      surveyPoints: JSON.parse(JSON.stringify(testData.surveyPoints)),
+    });
+
+    toast({
+      title: 'Test Data Loaded',
+      description: 'Survey form has been populated with test data',
+    });
+  };
+
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl">
-      <Form {...form}>
-        <form onSubmit={handleSubmit(onSubmit)}>
-          <Card className="bg-white shadow-md rounded-xl overflow-hidden border-0">
-            <CardHeader className="bg-gradient-to-r from-yellow-50 to-amber-50 border-b border-yellow-100 pb-8">
-              <div className="flex items-center space-x-2">
-                <Badge
-                  variant="outline"
-                  className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-200"
-                >
-                  Leveling
-                </Badge>
-                <CardTitle className="text-2xl font-bold text-gray-800">
-                  Create Survey
-                </CardTitle>
-              </div>
-              <CardDescription className="text-gray-600">
-                Enter survey details and add leveling points below
-              </CardDescription>
-            </CardHeader>
+    <Form {...form}>
+      <form onSubmit={handleSubmit(onSubmit)} className="p-6">
+        <Card className="bg-white rounded-lg overflow-hidden border border-gray-300 shadow-sm w-full">
+          <CardHeader className="bg-gray-50 border-b border-gray-200 pb-6">
+            <div className="flex items-center space-x-2">
+              <Badge
+                variant="outline"
+                className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-300 font-medium"
+              >
+                Leveling
+              </Badge>
+              <CardTitle className="text-xl font-semibold text-gray-800">
+                Create Survey
+              </CardTitle>
+            </div>
+            <CardDescription className="text-gray-600 mt-1">
+              Enter survey details and add leveling points below
+            </CardDescription>
+          </CardHeader>
 
-            <CardContent className="p-6 space-y-8">
-              {/* Survey metadata section */}
-              <section>
-                <h3 className="text-base font-medium text-gray-900 mb-4">
-                  Survey Details
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <FormField
-                    control={control}
-                    name="projectName"
-                    rules={{ required: 'Project name is required' }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Project Name</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="e.g. Downtown Elevation Survey"
-                            className="rounded-md"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+          <CardContent className="p-6 space-y-8">
+            {/* Survey metadata section */}
+            <section>
+              <h3 className="text-base font-medium text-gray-800 mb-4 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+                Survey Details
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                  control={control}
+                  name="projectName"
+                  rules={{ required: 'Project name is required' }}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Project Name
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Name or title of the survey project
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedInput
+                          {...field}
+                          placeholder="e.g. Downtown Elevation Survey"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                  <FormField
-                    control={control}
-                    name="projectLocation"
-                    rules={{ required: 'Project location is required' }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Project Location</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="e.g. Main Street, City"
-                            className="rounded-md"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <FormField
+                  control={control}
+                  name="projectLocation"
+                  rules={{ required: 'Project location is required' }}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Project Location
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Physical location where the survey is being
+                            conducted
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedInput
+                          {...field}
+                          placeholder="e.g. Main Street, City"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                  <FormField
-                    control={control}
-                    name="company"
-                    rules={{ required: 'Company is required' }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Company</FormLabel>
-                        <FormControl>
-                          <Input {...field} className="rounded-md" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <FormField
+                  control={control}
+                  name="company"
+                  rules={{ required: 'Company is required' }}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Company
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Organization conducting the survey
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedInput {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                  <FormField
-                    control={control}
-                    name="surveyor"
-                    rules={{ required: 'Surveyor name is required' }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Surveyor</FormLabel>
-                        <FormControl>
-                          <Input {...field} className="rounded-md" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <FormField
+                  control={control}
+                  name="surveyor"
+                  rules={{ required: 'Surveyor name is required' }}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Surveyor
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Name of the person conducting the survey
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedInput {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                  <FormField
-                    control={control}
-                    name="startBenchMark"
-                    rules={{
-                      required: 'Benchmark elevation is required',
-                      pattern: {
-                        value: /^-?\d*\.?\d*$/,
-                        message: 'Please enter a valid number',
-                      },
-                    }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Start Benchmark Elevation (m)</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            type="number"
-                            step="0.001"
-                            placeholder="e.g. 23.918"
-                            className="rounded-md"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <FormField
+                  control={control}
+                  name="startBenchMark"
+                  rules={{
+                    required: 'Benchmark elevation is required',
+                    pattern: {
+                      value: /^-?\d*\.?\d*$/,
+                      message: 'Please enter a valid number',
+                    },
+                  }}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Benchmark Elevation
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Reference elevation point for the survey
+                            measurements
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedInput
+                          {...field}
+                          type="number"
+                          step="0.001"
+                          placeholder="e.g. 23.918"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                  <FormField
-                    control={control}
-                    name="weather"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Weather</FormLabel>
-                        <FormControl>
-                          <Select {...field} className="rounded-md h-10">
-                            <option value="Sunny">Sunny</option>
-                            <option value="Cloudy">Cloudy</option>
-                            <option value="Rainy">Rainy</option>
-                            <option value="Windy">Windy</option>
-                            <option value="Snowy">Snowy</option>
-                          </Select>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                <FormField
+                  control={control}
+                  name="weather"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Weather
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Weather conditions during the survey
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedSelect {...field}>
+                          <option value="Sunny">Sunny</option>
+                          <option value="Cloudy">Cloudy</option>
+                          <option value="Rainy">Rainy</option>
+                          <option value="Windy">Windy</option>
+                          <option value="Snowy">Snowy</option>
+                        </BorderedSelect>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                  <FormField
-                    control={control}
-                    name="date"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Survey Date</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant="outline"
-                                className={cn(
-                                  'w-full pl-3 text-left font-normal',
-                                  !field.value && 'text-muted-foreground'
-                                )}
-                              >
-                                {field.value ? (
-                                  format(field.value, 'PPPP')
-                                ) : (
-                                  <span>Pick a date</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <DatePicker
-                              selected={field.value}
-                              onChange={(date) => field.onChange(date)}
-                              inline
-                            />
-                          </PopoverContent>
-                        </Popover>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={control}
-                    name="instrument"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Instrument</FormLabel>
-                        <FormControl>
-                          <Select
-                            {...field}
-                            disabled={loading || instruments.length === 0}
-                            className="rounded-md h-10"
-                          >
-                            <option value="">Select an instrument</option>
-                            {Array.isArray(instruments) &&
-                            instruments.length > 0 ? (
-                              instruments.map((instrument) => (
-                                <option
-                                  key={instrument._id}
-                                  value={instrument._id}
-                                >
-                                  {instrument.type} - {instrument.manufacturer}{' '}
-                                  {instrument.model} (SN:{' '}
-                                  {instrument.serialNumber})
-                                </option>
-                              ))
-                            ) : (
-                              <option value="" disabled>
-                                {loading
-                                  ? 'Loading instruments...'
-                                  : 'No instruments available'}
-                              </option>
-                            )}
-                          </Select>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </section>
-
-              <Separator className="my-6" />
-
-              {/* Survey points section */}
-              <section>
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-base font-medium text-gray-900">
-                    Survey Points
-                  </h3>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          onClick={addNewPoint}
-                          size="sm"
-                          className="bg-yellow-500 hover:bg-yellow-600 text-white"
-                        >
-                          <Plus size={16} className="mr-1" /> Add Point
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p>Add a new survey point</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </div>
-
-                <div className="rounded-lg border overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-gray-50">
-                      <TableRow>
-                        <TableHead className="w-[8%]">Point ID</TableHead>
-                        <TableHead className="w-[12%]">Station</TableHead>
-                        <TableHead className="w-[15%]">BS (m)</TableHead>
-                        <TableHead className="w-[15%]">FS (m)</TableHead>
-                        <TableHead className="w-[15%]">Interval (m)</TableHead>
-                        <TableHead className="w-[25%]">Remarks</TableHead>
-                        <TableHead className="w-[10%] text-right"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {fields.length > 0 ? (
-                        fields.map((field, index) => {
-                          const isFirstPoint = index === 0;
-                          const isLastPoint = index === fields.length - 1;
-                          const isMiddlePoint = !isFirstPoint && !isLastPoint;
-
-                          return (
-                            <TableRow
-                              key={field.id}
+                <FormField
+                  control={control}
+                  name="date"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Survey Date
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Date when the survey was conducted
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <BorderedButton
+                              variant="outline"
                               className={
-                                index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                                !field.value && 'text-muted-foreground'
                               }
                             >
-                              <TableCell>
-                                <Controller
-                                  name={`surveyPoints.${index}.pointId`}
-                                  control={control}
-                                  render={({ field }) => (
-                                    <Input
-                                      {...field}
-                                      className="w-full h-9 text-sm"
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Controller
-                                  name={`surveyPoints.${index}.stationName`}
-                                  control={control}
-                                  render={({ field }) => (
-                                    <Input
-                                      {...field}
-                                      className="w-full h-9 text-sm"
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Controller
-                                  name={`surveyPoints.${index}.backSight`}
-                                  control={control}
-                                  render={({ field }) => (
-                                    <Input
-                                      {...field}
-                                      type="number"
-                                      step="0.001"
-                                      className="w-full h-9 text-sm"
-                                      value={
-                                        field.value === null ? '' : field.value
-                                      }
-                                      onChange={(e) => {
-                                        field.onChange(
-                                          e.target.value === ''
-                                            ? null
-                                            : e.target.value
-                                        );
-                                      }}
-                                      disabled={isLastPoint}
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Controller
-                                  name={`surveyPoints.${index}.foreSight`}
-                                  control={control}
-                                  render={({ field }) => (
-                                    <Input
-                                      {...field}
-                                      type="number"
-                                      step="0.001"
-                                      className="w-full h-9 text-sm"
-                                      value={
-                                        field.value === null ? '' : field.value
-                                      }
-                                      onChange={(e) => {
-                                        field.onChange(
-                                          e.target.value === ''
-                                            ? null
-                                            : e.target.value
-                                        );
-                                      }}
-                                      disabled={isFirstPoint}
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Controller
-                                  name={`surveyPoints.${index}.interval`}
-                                  control={control}
-                                  render={({ field }) => (
-                                    <Input
-                                      {...field}
-                                      type="number"
-                                      step="0.001"
-                                      className="w-full h-9 text-sm"
-                                      value={
-                                        field.value === null ? '' : field.value
-                                      }
-                                      onChange={(e) => {
-                                        field.onChange(
-                                          e.target.value === ''
-                                            ? null
-                                            : e.target.value
-                                        );
-                                      }}
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <Controller
-                                  name={`surveyPoints.${index}.remarks`}
-                                  control={control}
-                                  render={({ field }) => (
-                                    <Input
-                                      {...field}
-                                      className="w-full h-9 text-sm"
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {fields.length > 1 && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50"
-                                    onClick={() => remove(index)}
-                                  >
-                                    <Trash2 size={16} />
-                                  </Button>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })
-                      ) : (
-                        <TableRow>
-                          <TableCell
-                            colSpan={7}
-                            className="h-24 text-center text-muted-foreground"
-                          >
-                            No survey points. Click "Add Point" to begin.
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                              {field.value ? (
+                                format(field.value, 'PPP')
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </BorderedButton>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <DatePicker
+                            selected={field.value}
+                            onChange={(date) => field.onChange(date)}
+                            inline
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                {fields.length > 1 && (
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    <ul className="list-disc pl-5 space-y-1">
-                      <li>First point should only have backSight (BS)</li>
-                      <li>Last point should only have foreSight (FS)</li>
-                      <li>Middle points should have both BS and FS</li>
-                    </ul>
-                  </div>
-                )}
-              </section>
-            </CardContent>
+                <FormField
+                  control={control}
+                  name="instrument"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Instrument
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Survey equipment used for taking measurements
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedSelect
+                          {...field}
+                          disabled={loading || instruments.length === 0}
+                        >
+                          <option value="">Select an instrument</option>
+                          {Array.isArray(instruments) &&
+                          instruments.length > 0 ? (
+                            instruments.map((instrument) => (
+                              <option
+                                key={instrument._id}
+                                value={instrument._id}
+                              >
+                                {instrument.type} - {instrument.manufacturer}{' '}
+                                {instrument.model} (SN:{' '}
+                                {instrument.serialNumber})
+                              </option>
+                            ))
+                          ) : (
+                            <option value="" disabled>
+                              {loading
+                                ? 'Loading instruments...'
+                                : 'No instruments available'}
+                            </option>
+                          )}
+                        </BorderedSelect>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </section>
 
-            <CardFooter className="bg-gray-50 py-4 px-6 flex justify-end space-x-4 border-t">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate('/surveys')}
-                disabled={isSubmitting}
-                className="rounded-md"
-              >
-                <CornerDownLeft className="mr-2 h-4 w-4" />
-                Cancel
-              </Button>
+            <Separator className="my-6" />
+
+            {/* Survey points section */}
+            <section>
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-base font-medium text-gray-800 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+                  Survey Points
+                </h3>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        onClick={addNewPoint}
+                        size="sm"
+                        className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-3 py-1 h-8 rounded"
+                      >
+                        <Plus size={15} className="mr-1" /> Add Point
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Add a new survey point</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+
+              <SurveyPointsTable
+                fields={fields}
+                control={control}
+                handleDeletePoint={handleDeletePoint}
+              />
+            </section>
+          </CardContent>
+
+          <CardFooter className="flex justify-between space-x-4 p-4 bg-gray-50 border-t border-gray-200">
+            <Button
+              type="button"
+              onClick={loadTestData}
+              className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm"
+            >
+              Load Test Data
+            </Button>
+            <div className="flex space-x-4">
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="bg-yellow-500 hover:bg-yellow-600 text-white rounded-md"
+                className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-4 py-2 rounded shadow-sm"
               >
                 {isSubmitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
-                  <>
-                    <Save className="mr-2 h-4 w-4" />
-                    Save Survey
-                  </>
+                  <Save size={15} className="mr-2" />
                 )}
+                {isSubmitting ? 'Saving...' : 'Save Survey'}
               </Button>
-            </CardFooter>
-          </Card>
-        </form>
-      </Form>
-    </div>
+              <Button
+                type="button"
+                onClick={() => testSurveyService()}
+                className="bg-blue-500 hover:bg-blue-600 text-white border border-blue-600 px-4 py-2 rounded shadow-sm"
+              >
+                Test Service
+              </Button>
+            </div>
+          </CardFooter>
+        </Card>
+      </form>
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Benchmark Point?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The first point is your benchmark and serves as the reference for
+              all survey calculations. Deleting it will significantly change
+              your survey data and results. It is recommended to keep the
+              benchmark point.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPointToDelete(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-red-500 hover:bg-red-600 text-white"
+            >
+              Delete Anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Form>
+  );
+};
+
+const LevelingSurveyForm = () => {
+  return (
+    <DashboardLayout>
+      <SurveyFormContent />
+    </DashboardLayout>
   );
 };
 

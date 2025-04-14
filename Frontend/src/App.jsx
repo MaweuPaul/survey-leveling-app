@@ -4,8 +4,12 @@ import { lazy, Suspense } from 'react';
 import Home from './pages/home';
 import InstrumentDetails from './pages/auth/instrumentDetails';
 import LevelingSurveyForm from './pages/survey/levellingForm';
+import ViewSurvey from './pages/survey/ViewSurvey';
+import SurveyList from './pages/survey/SurveyList';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorPage from './pages/ErrorPage';
+import Error404 from './pages/Error404';
 
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
@@ -47,6 +51,29 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/surveys"
+          element={
+            <ProtectedRoute>
+              <SurveyList />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/surveys/:surveyId"
+          element={
+            <ProtectedRoute>
+              <ViewSurvey />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Error Routes */}
+        <Route path="/404" element={<Error404 />} />
+        <Route path="/error" element={<ErrorPage />} />
+
+        {/* Catch All Route - 404 */}
+        <Route path="*" element={<Error404 />} />
       </Routes>
       <Toaster />
     </>
