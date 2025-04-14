@@ -530,8 +530,7 @@ export const userController = {
         );
         return res.status(200).json({
           success: true,
-          message:
-            'If your email is registered, you will receive a password reset link',
+          message: 'Password reset instructions have been sent to your email',
         });
       }
 
@@ -638,13 +637,14 @@ export const userController = {
 
       return res.status(200).json({
         success: true,
-        message: 'Password has been reset successfully',
+        message:
+          'Your password has been reset successfully. You can now log in with your new password.',
       });
     } catch (error) {
       console.error('Reset password error:', error);
       return res.status(500).json({
         success: false,
-        message: 'An error occurred during password reset',
+        message: 'An error occurred during password reset. Please try again.',
         error:
           process.env.NODE_ENV === 'development' ? error.message : undefined,
       });
