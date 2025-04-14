@@ -52,3 +52,56 @@ export const login = async (data) => {
     throw { message: handleApiError(error) };
   }
 };
+
+export const forgotPassword = async (email) => {
+  try {
+    const response = await instance.post('/users/forgot-password', { email });
+    return response.data;
+  } catch (error) {
+    if (
+      error.response?.data?.message === 'Validation failed' &&
+      Array.isArray(error.response.data.errors)
+    ) {
+      throw {
+        message: 'Validation failed',
+        errors: error.response.data.errors,
+      };
+    }
+    if (error.response?.data?.message) {
+      throw {
+        message: error.response.data.message,
+        error: error.response.data.error || null,
+      };
+    }
+
+    throw { message: handleApiError(error) };
+  }
+};
+
+export const resetPassword = async (token, newPassword) => {
+  try {
+    const response = await instance.post('/users/reset-password', {
+      token,
+      password: newPassword,
+    });
+    return response.data;
+  } catch (error) {
+    if (
+      error.response?.data?.message === 'Validation failed' &&
+      Array.isArray(error.response.data.errors)
+    ) {
+      throw {
+        message: 'Validation failed',
+        errors: error.response.data.errors,
+      };
+    }
+    if (error.response?.data?.message) {
+      throw {
+        message: error.response.data.message,
+        error: error.response.data.error || null,
+      };
+    }
+
+    throw { message: handleApiError(error) };
+  }
+};

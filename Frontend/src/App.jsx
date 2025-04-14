@@ -14,6 +14,8 @@ const LoadingSpinner = () => (
 const Home = lazy(() => import('./pages/home'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
+const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const InstrumentDetails = lazy(() => import('./pages/auth/instrumentDetails'));
 const LevelingSurveyForm = lazy(() => import('./pages/survey/levellingForm'));
 const ViewSurvey = lazy(() => import('./pages/survey/ViewSurvey'));
@@ -46,6 +48,22 @@ function App() {
           element={
             <Suspense fallback={<LoadingSpinner />}>
               <Register />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <ForgotPassword />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/reset-password/:token"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <ResetPassword />
             </Suspense>
           }
         />

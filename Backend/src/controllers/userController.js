@@ -563,13 +563,13 @@ export const userController = {
 
         return res.status(200).json({
           success: true,
-          message:
-            'If your email is registered, you will receive a password reset link',
+          message: 'Password reset instructions have been sent to your email',
           // Include the preview URL only in development for testing
           previewUrl:
             process.env.NODE_ENV !== 'production'
               ? emailResult.previewUrl
               : undefined,
+          realEmail: emailResult.realEmail || false,
         });
       } catch (emailError) {
         console.error('Error sending password reset email:', emailError);
@@ -578,8 +578,7 @@ export const userController = {
         // Don't expose the error to the client, but log it server-side
         return res.status(200).json({
           success: true,
-          message:
-            'If your email is registered, you will receive a password reset link',
+          message: 'Password reset instructions have been sent to your email',
         });
       }
     } catch (error) {

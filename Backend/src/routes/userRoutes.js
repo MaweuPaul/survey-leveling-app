@@ -46,4 +46,19 @@ router.put(
 
 router.post('/logout-all', logoutLimiter, auth, userController.logoutAll);
 
+// Password reset routes
+router.post(
+  '/forgot-password',
+  validate(validationRules.forgotPassword),
+  apiLimiter,
+  userController.forgotPassword
+);
+
+router.post(
+  '/reset-password',
+  validate(validationRules.resetPassword),
+  apiLimiter,
+  userController.resetPassword
+);
+
 export default router;
