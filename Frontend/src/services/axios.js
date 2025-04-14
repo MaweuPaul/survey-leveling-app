@@ -1,5 +1,6 @@
 // services/api.js
 import axios from 'axios';
+import Cookies from 'js-cookie';
 
 // In-memory token storage
 let accessToken = null;
@@ -8,7 +9,20 @@ export const setAccessToken = (token) => {
   accessToken = token;
 };
 
-export const getAccessToken = () => accessToken;
+export const getAccessToken = () => {
+  // Return in-memory token if available
+  if (accessToken) return accessToken;
+
+  // Otherwise check for token in cookies (for "Remember Me" functionality)
+  const cookieToken = Cookies.get('accessToken');
+  if (cookieToken) {
+    // Update in-memory token
+    accessToken = cookieToken;
+    return cookieToken;
+  }
+
+  return null;
+};
 
 export const instance = axios.create({
   baseURL: 'http://localhost:4000/api',
@@ -23,8 +37,9 @@ export const instance = axios.create({
 
 instance.interceptors.request.use(
   (config) => {
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
+    const token = getAccessToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },

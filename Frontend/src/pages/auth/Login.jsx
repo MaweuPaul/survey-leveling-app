@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,8 +13,13 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [formErrors, setFormErrors] = useState({});
+  const [rememberMe, setRememberMe] = useState(false);
   const { loginUser, error, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Get the return URL from location state, or default to dashboard
+  const from = location.state?.from || '/survey';
 
   const validateForm = () => {
     const errors = {};
@@ -39,8 +44,9 @@ const Login = () => {
     if (!validateForm()) return;
 
     try {
-      await loginUser({ email, password });
-      // Redirect handled by useAuth after successful login
+      await loginUser({ email, password, rememberMe });
+      // Redirect to the page user was trying to access
+      navigate(from, { replace: true });
     } catch (err) {
       // Error handling is already done in useAuth
     }
@@ -150,6 +156,8 @@ const Login = () => {
                 <input
                   type="checkbox"
                   id="remember"
+                  checked={rememberMe}
+                  onChange={() => setRememberMe(!rememberMe)}
                   className="h-4 w-4 rounded border-gray-300 text-yellow-500 focus:ring-yellow-500"
                 />
                 <label

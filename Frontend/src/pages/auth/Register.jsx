@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +32,10 @@ const Register = () => {
   };
 
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Get the return URL from location state, or default to instrument-details
+  const from = location.state?.from || '/instrument-details';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -98,7 +102,8 @@ const Register = () => {
         password: formData.password,
         role: 'surveyor',
       });
-      // Redirect will be handled by useAuth hook upon successful registration
+      // Navigate to instrument details page after successful registration
+      navigate(from, { replace: true });
     } catch (err) {
       // Error handling is done in useAuth hook
     }

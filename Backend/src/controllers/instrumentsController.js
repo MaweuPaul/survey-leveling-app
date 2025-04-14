@@ -89,22 +89,55 @@ export const instrumentController = {
     try {
       const { type, status, company, search, page = 1, limit = 10 } = req.query;
 
+      // Debug request
+      console.log('GET /instruments query params:', req.query);
+
       // Build filter object
       const filter = {};
 
-      // Only show instruments created by the current user or users from the same company
+      // Debug user info
+      console.log('User making request:', {
+        id: req.user.id,
+        role: req.user.role,
+        company: req.user.company,
+      });
+
       if (req.user.role !== 'admin') {
         if (req.user.role === 'surveyor') {
-          filter.company = req.user.company;
+          if (req.user.company) {
+            filter.company = new RegExp('^' + req.user.company + '$', 'i');
+            console.log(
+              'Applying surveyor filter by company (case-insensitive):',
+              req.user.company
+            );
+          }
         } else {
-          filter.createdBy = req.user.id;
+          try {
+            filter.createdBy = mongoose.Types.ObjectId(req.user.id);
+            console.log(
+              'Applying filter by creator ID (as ObjectId):',
+              req.user.id
+            );
+          } catch (e) {
+            // If conversion fails, use the string as is
+            filter.createdBy = req.user.id;
+            console.log(
+              'Applying filter by creator ID (as string):',
+              req.user.id
+            );
+          }
         }
+      } else {
+        console.log('Admin user - no filters applied');
       }
 
       // Add filters if provided
       if (type) filter.type = type;
       if (status) filter.status = status;
-      if (company) filter.company = company;
+      if (company) {
+        // Use case-insensitive matching for company filter parameter
+        filter.company = new RegExp('^' + company + '$', 'i');
+      }
 
       // Search functionality
       if (search) {
@@ -117,6 +150,12 @@ export const instrumentController = {
         ];
       }
 
+      console.log('Final filter:', JSON.stringify(filter, null, 2));
+
+      // Check if there are any instruments in the collection at all
+      const totalInDb = await InstrumentDetails.countDocuments({});
+      console.log('Total instruments in DB (no filters):', totalInDb);
+
       // Calculate pagination
       const skip = (page - 1) * limit;
 
@@ -126,6 +165,49 @@ export const instrumentController = {
         .skip(skip)
         .limit(parseInt(limit))
         .populate('createdBy', 'firstName lastName email');
+
+      console.log('Found instruments count:', instruments.length);
+
+      // If no instruments found, let's check the first few instruments to see why they don't match
+      if (instruments.length === 0 && totalInDb > 0) {
+        const sampleInstruments = await InstrumentDetails.find({})
+          .limit(3)
+          .lean();
+        console.log(
+          'Sample instruments in DB:',
+          JSON.stringify(sampleInstruments, null, 2)
+        );
+
+        // Try a more lenient query just to see what's available for this user
+        console.log('Attempting more lenient query...');
+        let lenientFilter = {};
+
+        if (req.user.role === 'surveyor' && req.user.company) {
+          // Try partial company name match
+          lenientFilter.company = new RegExp(req.user.company, 'i');
+          const lenientResults = await InstrumentDetails.find(lenientFilter)
+            .limit(3)
+            .lean();
+          console.log(
+            'Lenient company results:',
+            lenientResults.length,
+            lenientResults
+          );
+        }
+
+        if (req.user.role !== 'admin' && req.user.role !== 'surveyor') {
+          // Try string comparison instead of ObjectId
+          lenientFilter = { createdBy: req.user.id };
+          const lenientResults = await InstrumentDetails.find(lenientFilter)
+            .limit(3)
+            .lean();
+          console.log(
+            'Lenient createdBy results:',
+            lenientResults.length,
+            lenientResults
+          );
+        }
+      }
 
       // Get total count for pagination
       const total = await InstrumentDetails.countDocuments(filter);
@@ -166,15 +248,60 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
+      // Debug
+      console.log('Found instrument:', {
+        id: instrument._id,
+        createdBy: instrument.createdBy,
+        company: instrument.company,
+      });
+      console.log('User requesting access:', {
+        id: req.user.id,
+        role: req.user.role,
+        company: req.user.company,
+      });
+
       // Check if user has permission to view this instrument
-      if (
-        req.user.role !== 'admin' &&
-        req.user.role !== 'surveyor' &&
-        instrument.createdBy.toString() !== req.user.id
-      ) {
-        return next(
-          createError(403, 'You do not have permission to view this instrument')
-        );
+      if (req.user.role !== 'admin' && req.user.role !== 'surveyor') {
+        const instrumentCreatorId =
+          instrument.createdBy._id || instrument.createdBy;
+        const userIdStr = req.user.id.toString();
+        const creatorIdStr = instrumentCreatorId.toString();
+
+        console.log('Comparing IDs:', {
+          userIdStr,
+          creatorIdStr,
+          match: userIdStr === creatorIdStr,
+        });
+
+        if (userIdStr !== creatorIdStr) {
+          return next(
+            createError(
+              403,
+              'You do not have permission to view this instrument'
+            )
+          );
+        }
+      }
+
+      // For surveyors, also check if company matches
+      if (req.user.role === 'surveyor') {
+        const userCompany = (req.user.company || '').toLowerCase();
+        const instrumentCompany = (instrument.company || '').toLowerCase();
+
+        console.log('Comparing companies for surveyor:', {
+          userCompany,
+          instrumentCompany,
+          match: userCompany === instrumentCompany,
+        });
+
+        if (userCompany !== instrumentCompany) {
+          return next(
+            createError(
+              403,
+              'You do not have permission to view instruments from other companies'
+            )
+          );
+        }
       }
 
       res.status(200).json({
@@ -204,17 +331,40 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
+      // Debug
+      console.log('Updating instrument:', {
+        id: instrument._id,
+        createdBy: instrument.createdBy,
+        company: instrument.company,
+      });
+      console.log('User performing update:', {
+        id: req.user.id,
+        role: req.user.role,
+        company: req.user.company,
+      });
+
       // Check if user has permission to update this instrument
-      if (
-        req.user.role !== 'admin' &&
-        instrument.createdBy.toString() !== req.user.id
-      ) {
-        return next(
-          createError(
-            403,
-            'You do not have permission to update this instrument'
-          )
-        );
+      if (req.user.role !== 'admin') {
+        // Compare IDs carefully - MongoDB ObjectId requires special comparison
+        const instrumentCreatorId =
+          instrument.createdBy._id || instrument.createdBy;
+        const userIdStr = req.user.id.toString();
+        const creatorIdStr = instrumentCreatorId.toString();
+
+        console.log('Comparing IDs:', {
+          userIdStr,
+          creatorIdStr,
+          match: userIdStr === creatorIdStr,
+        });
+
+        if (userIdStr !== creatorIdStr) {
+          return next(
+            createError(
+              403,
+              'You do not have permission to update this instrument'
+            )
+          );
+        }
       }
 
       // Don't allow changing the createdBy field
@@ -261,17 +411,40 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
+      // Debug
+      console.log('Deleting instrument:', {
+        id: instrument._id,
+        createdBy: instrument.createdBy,
+        company: instrument.company,
+      });
+      console.log('User performing delete:', {
+        id: req.user.id,
+        role: req.user.role,
+        company: req.user.company,
+      });
+
       // Check if user has permission to delete this instrument
-      if (
-        req.user.role !== 'admin' &&
-        instrument.createdBy.toString() !== req.user.id
-      ) {
-        return next(
-          createError(
-            403,
-            'You do not have permission to delete this instrument'
-          )
-        );
+      if (req.user.role !== 'admin') {
+        // Compare IDs carefully - MongoDB ObjectId requires special comparison
+        const instrumentCreatorId =
+          instrument.createdBy._id || instrument.createdBy;
+        const userIdStr = req.user.id.toString();
+        const creatorIdStr = instrumentCreatorId.toString();
+
+        console.log('Comparing IDs:', {
+          userIdStr,
+          creatorIdStr,
+          match: userIdStr === creatorIdStr,
+        });
+
+        if (userIdStr !== creatorIdStr) {
+          return next(
+            createError(
+              403,
+              'You do not have permission to delete this instrument'
+            )
+          );
+        }
       }
 
       // Delete the instrument
