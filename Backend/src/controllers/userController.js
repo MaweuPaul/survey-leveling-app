@@ -1,6 +1,8 @@
-import { Token, User } from '../models/modelsIndex.js';
+import { Token, User, PasswordReset } from '../models/modelsIndex.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+import { sendPasswordResetEmail } from '../services/emailService.js';
 
 const JWT_CONFIG = {
   accessToken: {
@@ -507,6 +509,143 @@ export const userController = {
       res.status(500).json({
         success: false,
         message: 'Error updating profile',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
+    }
+  },
+
+  // Forgot Password
+  forgotPassword: async (req, res) => {
+    try {
+      const { email } = req.body;
+
+      // Find user by email
+      const user = await User.findOne({ email });
+
+      // For security, don't reveal if email exists or not
+      if (!user) {
+        console.log(
+          `Password reset requested for non-existent email: ${email}`
+        );
+        return res.status(200).json({
+          success: true,
+          message:
+            'If your email is registered, you will receive a password reset link',
+        });
+      }
+
+      // Generate a random token
+      const tokenBuffer = await crypto.randomBytes(32);
+      const token = tokenBuffer.toString('hex');
+
+      // Store the token in the PasswordReset collection
+      await PasswordReset.create({
+        email: user.email,
+        token: token,
+        expires: new Date(Date.now() + 3600000), // 1 hour expiration
+      });
+
+      // Create password reset URL
+      const resetUrl = `${
+        process.env.FRONTEND_URL || 'http://localhost:5173'
+      }/reset-password/${token}`;
+
+      try {
+        // Send the password reset email
+        console.log(
+          `Attempting to send password reset email to: ${user.email} with URL: ${resetUrl}`
+        );
+        const emailResult = await sendPasswordResetEmail(user.email, resetUrl);
+
+        console.log(`Password reset email sent to ${user.email}.`);
+        console.log(`Email result:`, JSON.stringify(emailResult, null, 2));
+
+        return res.status(200).json({
+          success: true,
+          message:
+            'If your email is registered, you will receive a password reset link',
+          // Include the preview URL only in development for testing
+          previewUrl:
+            process.env.NODE_ENV !== 'production'
+              ? emailResult.previewUrl
+              : undefined,
+        });
+      } catch (emailError) {
+        console.error('Error sending password reset email:', emailError);
+        console.error('Error details:', JSON.stringify(emailError, null, 2));
+
+        // Don't expose the error to the client, but log it server-side
+        return res.status(200).json({
+          success: true,
+          message:
+            'If your email is registered, you will receive a password reset link',
+        });
+      }
+    } catch (error) {
+      console.error('Forgot password error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'An error occurred during password reset request',
+        error:
+          process.env.NODE_ENV === 'development' ? error.message : undefined,
+      });
+    }
+  },
+
+  // Reset Password
+  resetPassword: async (req, res) => {
+    try {
+      const { token, password } = req.body;
+
+      // Find the token in the database
+      const passwordReset = await PasswordReset.findOne({
+        token,
+        expires: { $gt: new Date() },
+        used: false,
+      });
+
+      if (!passwordReset) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid or expired password reset token',
+        });
+      }
+
+      // Find the user by email
+      const user = await User.findOne({ email: passwordReset.email });
+
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found',
+        });
+      }
+
+      // Hash the new password
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(password, salt);
+
+      // Update user's password
+      user.password = hashedPassword;
+      await user.save();
+
+      // Mark the token as used
+      passwordReset.used = true;
+      await passwordReset.save();
+
+      // Invalidate all existing tokens for this user
+      await Token.deleteMany({ userId: user._id });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Password has been reset successfully',
+      });
+    } catch (error) {
+      console.error('Reset password error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'An error occurred during password reset',
         error:
           process.env.NODE_ENV === 'development' ? error.message : undefined,
       });
