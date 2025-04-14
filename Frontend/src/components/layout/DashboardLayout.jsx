@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   Home,
@@ -10,6 +10,8 @@ import {
   LineChart,
   ChevronDown,
   Plus,
+  Menu,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/Hooks/useAuth';
@@ -21,6 +23,36 @@ const DashboardLayout = ({ children }) => {
   const [expandedItems, setExpandedItems] = useState({
     levels: location.pathname.includes('/levels'),
   });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  // Check if screen is mobile
+  useEffect(() => {
+    const checkIfMobile = () => {
+      setIsMobile(window.innerWidth < 1024);
+    };
+
+    // Initial check
+    checkIfMobile();
+
+    // Add event listener
+    window.addEventListener('resize', checkIfMobile);
+
+    // Clean up
+    return () => window.removeEventListener('resize', checkIfMobile);
+  }, []);
+
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen);
+  };
+
+  // Close sidebar when clicking a link on mobile
+  const handleNavigation = (path) => {
+    navigate(path);
+    if (isMobile) {
+      setSidebarOpen(false);
+    }
+  };
 
   const toggleExpand = (itemId, e) => {
     e.stopPropagation();
@@ -65,7 +97,6 @@ const DashboardLayout = ({ children }) => {
       label: 'Analytics',
       path: '/analytics',
     },
-
     {
       id: 'settings',
       icon: <Settings size={20} />,
@@ -75,17 +106,60 @@ const DashboardLayout = ({ children }) => {
   ];
 
   return (
-    <div className="flex h-screen bg-gray-100">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-gray-100">
+      {/* Mobile Header */}
+      <div className="lg:hidden bg-white py-3 px-4 flex items-center justify-between border-b border-gray-200">
+        <div className="flex items-center">
+          <span className="text-xl font-bold text-gray-800">
+            <span className="text-yellow-500">S</span>urveyor
+          </span>
+        </div>
+        <button
+          onClick={toggleSidebar}
+          className="p-2 rounded-md text-gray-500 hover:bg-gray-100"
+        >
+          {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
+      </div>
+
+      {/* Overlay for mobile when sidebar is open */}
+      {isMobile && sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 z-10"
+          onClick={() => setSidebarOpen(false)}
+        ></div>
+      )}
+
       {/* Sidebar */}
-      <div className="w-64 bg-white border-r border-gray-200 flex flex-col h-full shadow-sm">
-        {/* Sidebar Header */}
-        <div className="p-4 border-b border-gray-200">
+      <div
+        className={cn(
+          'lg:w-64 bg-white border-r border-gray-200 flex flex-col shadow-sm z-20',
+          isMobile
+            ? 'fixed inset-y-0 left-0 transform transition-transform duration-300 ease-in-out w-72'
+            : 'relative',
+          isMobile && !sidebarOpen && '-translate-x-full'
+        )}
+      >
+        {/* Sidebar Header - Only shows on desktop */}
+        <div className="hidden lg:block p-4 border-b border-gray-200">
           <div className="flex items-center">
             <span className="text-xl font-bold text-gray-800">
               <span className="text-yellow-500">S</span>urveyor
             </span>
           </div>
         </div>
+
+        {/* Mobile sidebar close button */}
+        {isMobile && (
+          <div className="flex justify-end p-2">
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="p-2 text-gray-500 hover:bg-gray-100 rounded-md lg:hidden"
+            >
+              <X size={20} />
+            </button>
+          </div>
+        )}
 
         {/* Sidebar Navigation */}
         <nav className="flex-1 overflow-y-auto p-2">
@@ -107,7 +181,7 @@ const DashboardLayout = ({ children }) => {
                     >
                       <div
                         className="flex items-center gap-3 cursor-pointer"
-                        onClick={() => navigate(item.path)}
+                        onClick={() => handleNavigation(item.path)}
                       >
                         {item.icon}
                         {item.label}
@@ -127,6 +201,7 @@ const DashboardLayout = ({ children }) => {
                           <li key={child.id}>
                             <NavLink
                               to={child.path}
+                              onClick={() => isMobile && setSidebarOpen(false)}
                               className={({ isActive }) =>
                                 cn(
                                   'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors',
@@ -149,6 +224,7 @@ const DashboardLayout = ({ children }) => {
                 ) : (
                   <NavLink
                     to={item.path}
+                    onClick={() => isMobile && setSidebarOpen(false)}
                     className={({ isActive }) =>
                       cn(
                         'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
@@ -194,6 +270,15 @@ const DashboardLayout = ({ children }) => {
 
       {/* Main Content */}
       <div className="flex-1 overflow-auto">
+        {/* Mobile menu button */}
+        {isMobile && !sidebarOpen && (
+          <button
+            onClick={toggleSidebar}
+            className="fixed bottom-4 right-4 z-10 bg-yellow-500 text-white p-3 rounded-full shadow-lg hover:bg-yellow-600 lg:hidden"
+          >
+            <Menu size={24} />
+          </button>
+        )}
         <div className="w-full">{children}</div>
       </div>
     </div>
