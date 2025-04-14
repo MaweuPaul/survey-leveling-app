@@ -116,7 +116,7 @@ const SurveyDetailContent = () => {
             </div>
             <p className="mt-2 text-red-700">{error}</p>
             <Button
-              onClick={() => navigate('/surveys')}
+              onClick={() => navigate('/level')}
               className="mt-4 bg-red-600 hover:bg-red-700 text-white"
             >
               <ArrowLeft size={16} className="mr-2" /> Return to Survey List
@@ -134,7 +134,7 @@ const SurveyDetailContent = () => {
           <CardContent className="pt-6">
             <h3 className="text-lg font-semibold">Survey Not Found</h3>
             <p className="mt-2">The requested survey could not be found.</p>
-            <Button onClick={() => navigate('/surveys')} className="mt-4">
+            <Button onClick={() => navigate('/level')} className="mt-4">
               <ArrowLeft size={16} className="mr-2" /> Return to Survey List
             </Button>
           </CardContent>
@@ -153,7 +153,7 @@ const SurveyDetailContent = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate('/surveys')}
+            onClick={() => navigate('/level')}
             className="border-gray-300"
           >
             <ArrowLeft size={16} className="mr-2" /> Back
