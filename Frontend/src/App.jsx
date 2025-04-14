@@ -5,7 +5,7 @@ import Home from './pages/home';
 import InstrumentDetails from './pages/auth/instrumentDetails';
 import LevelingSurveyForm from './pages/survey/levellingForm';
 import ViewSurvey from './pages/survey/ViewSurvey';
-import SurveyList from './pages/survey/SurveyList';
+import LevelSurveyList from './pages/survey/SurveyList';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
 import ErrorPage from './pages/ErrorPage';
@@ -43,8 +43,10 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        {/* Level Survey Routes - more specific routes first */}
         <Route
-          path="/survey"
+          path="/level/edit/:surveyId"
           element={
             <ProtectedRoute>
               <LevelingSurveyForm />
@@ -52,18 +54,26 @@ function App() {
           }
         />
         <Route
-          path="/surveys"
+          path="/level/new"
           element={
             <ProtectedRoute>
-              <SurveyList />
+              <LevelingSurveyForm />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/surveys/:surveyId"
+          path="/level/:surveyId"
           element={
             <ProtectedRoute>
               <ViewSurvey />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/level"
+          element={
+            <ProtectedRoute>
+              <LevelSurveyList />
             </ProtectedRoute>
           }
         />
