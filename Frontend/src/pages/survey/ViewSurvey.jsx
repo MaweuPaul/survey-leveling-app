@@ -59,7 +59,7 @@ const ViewSurveyContent = () => {
         }
 
         console.log('Survey data:', response);
-        setSurvey(response.data);
+        setSurvey(response.data?.data || response.data);
       } catch (error) {
         console.error('Error fetching survey:', error);
         setError(error.message || 'Failed to load survey');
@@ -95,7 +95,7 @@ const ViewSurveyContent = () => {
             </div>
             <p className="mt-2 text-red-700">{error}</p>
             <Button
-              onClick={() => navigate('/surveys')}
+              onClick={() => navigate('/level')}
               className="mt-4 bg-red-600 hover:bg-red-700 text-white"
             >
               <ArrowLeft size={16} className="mr-2" /> Return to Survey List
@@ -106,14 +106,14 @@ const ViewSurveyContent = () => {
     );
   }
 
-  if (!survey || !survey.survey) {
+  if (!survey) {
     return (
       <div className="p-6">
         <Card>
           <CardContent className="pt-6">
             <h3 className="text-lg font-semibold">Survey Not Found</h3>
             <p className="mt-2">The requested survey could not be found.</p>
-            <Button onClick={() => navigate('/surveys')} className="mt-4">
+            <Button onClick={() => navigate('/level')} className="mt-4">
               <ArrowLeft size={16} className="mr-2" /> Return to Survey List
             </Button>
           </CardContent>
@@ -122,7 +122,17 @@ const ViewSurveyContent = () => {
     );
   }
 
-  const { survey: surveyData, summary } = survey;
+  const surveyData = survey;
+  const summary = {
+    totalDistance: surveyData.totalDistance || 0,
+    totalPoints: surveyData.surveyPoints?.length || 0,
+    totalRise: surveyData.calculations?.rise || 0,
+    totalFall: surveyData.calculations?.fall || 0,
+    closingError: surveyData.closingError || 0,
+    allowableError: surveyData.calculations?.allowableError || 0,
+    isWithinTolerance: surveyData.calculations?.isWithinTolerance || false,
+    isLoop: false, // Default value if not available
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -132,7 +142,7 @@ const ViewSurveyContent = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate('/surveys')}
+            onClick={() => navigate('/level')}
             className="border-gray-300"
           >
             <ArrowLeft size={16} className="mr-2" /> Back
@@ -148,7 +158,10 @@ const ViewSurveyContent = () => {
           <Button variant="outline" className="border-gray-300">
             <Download size={16} className="mr-2" /> Export
           </Button>
-          <Button className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600">
+          <Button
+            className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600"
+            onClick={() => navigate(`/level/edit/${surveyData._id}`)}
+          >
             <Edit size={16} className="mr-2" /> Edit
           </Button>
         </div>
