@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import DatePicker from 'react-datepicker';
 import { useAuth } from '@/Hooks/useAuth';
@@ -41,7 +41,11 @@ import {
   Save,
   CornerDownLeft,
 } from 'lucide-react';
-import { createSurvey } from '@/services/surveyService';
+import {
+  createSurvey,
+  getSurveyById,
+  updateSurvey,
+} from '@/services/surveyService';
 import { getInstruments } from '@/services/intruments';
 import {
   Tooltip,
@@ -128,6 +132,7 @@ const testData = {
 
 const SurveyFormContent = () => {
   const navigate = useNavigate();
+  const { surveyId } = useParams(); // Get surveyId from URL if in edit mode
   const { user } = useAuth();
   const { toast } = useToast();
   const [instruments, setInstruments] = useState([]);
@@ -135,6 +140,7 @@ const SurveyFormContent = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [pointToDelete, setPointToDelete] = useState(null);
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const defaultValues = {
     projectName: '',
@@ -164,6 +170,7 @@ const SurveyFormContent = () => {
     handleSubmit,
     watch,
     setValue,
+    reset,
     formState: { errors },
   } = form;
 
@@ -176,34 +183,103 @@ const SurveyFormContent = () => {
 
   // Load instruments on component mount
   useEffect(() => {
-    const fetchInstruments = async () => {
-      setLoading(true);
-      try {
-        const response = await getInstruments();
-        console.log('API Response:', response);
+    fetchInstruments();
+    // If surveyId is present, we're in edit mode
+    if (surveyId) {
+      setIsEditMode(true);
+      fetchSurveyData();
+    }
+  }, [surveyId]);
 
-        // Properly extract the instruments array from the response
-        if (response && response.data && response.data.instruments) {
-          setInstruments(response.data.instruments);
-        } else {
-          // Fallback if the structure is different than expected
-          setInstruments([]);
-          console.error('Unexpected API response structure:', response);
-        }
-      } catch (error) {
+  const fetchSurveyData = async () => {
+    try {
+      setLoading(true);
+      const response = await getSurveyById(surveyId);
+      const surveyData = response.data?.data || response.data;
+
+      if (!surveyData) {
         toast({
           title: 'Error',
-          description: 'Failed to load instruments. ' + error.message,
+          description: 'Could not load survey data',
           variant: 'destructive',
         });
-        setInstruments([]);
-      } finally {
-        setLoading(false);
+        return;
       }
-    };
 
-    fetchInstruments();
-  }, [toast]);
+      console.log('Survey data for editing:', surveyData);
+
+      // Process the survey points to ensure they have the right format for the form
+      const processedPoints = surveyData.surveyPoints.map((point) => ({
+        pointId: point.pointId || '',
+        stationName: point.stationName || '',
+        backSight: point.backSight !== null ? point.backSight : '',
+        intermediateSight: point.intermediateSight || null,
+        foreSight: point.foreSight !== null ? point.foreSight : '',
+        interval: point.interval !== null ? point.interval : 0,
+        remarks: point.remarks || '',
+      }));
+
+      // Format the data for the form
+      const formattedData = {
+        projectName: surveyData.projectName || '',
+        projectLocation: surveyData.projectLocation || '',
+        company: surveyData.company || '',
+        surveyor: surveyData.surveyor || '',
+        startBenchMark: surveyData.startBenchMark || '',
+        weather: surveyData.weather || 'Sunny',
+        instrument: surveyData.instrument || '',
+        date: surveyData.surveyDate
+          ? new Date(surveyData.surveyDate)
+          : new Date(),
+        surveyPoints: processedPoints,
+      };
+
+      console.log('Formatted data for form:', formattedData);
+
+      // Reset form with the loaded data
+      reset(formattedData);
+
+      toast({
+        title: 'Success',
+        description: 'Survey data loaded',
+      });
+    } catch (error) {
+      console.error('Error fetching survey data:', error);
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to load survey data',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchInstruments = async () => {
+    setLoading(true);
+    try {
+      const response = await getInstruments();
+      console.log('API Response:', response);
+
+      // Properly extract the instruments array from the response
+      if (response && response.data && response.data.instruments) {
+        setInstruments(response.data.instruments);
+      } else {
+        // Fallback if the structure is different than expected
+        setInstruments([]);
+        console.error('Unexpected API response structure:', response);
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to load instruments. ' + error.message,
+        variant: 'destructive',
+      });
+      setInstruments([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Apply leveling survey rules to the last point
   useEffect(() => {
@@ -300,57 +376,12 @@ const SurveyFormContent = () => {
   };
 
   const onSubmit = async (data) => {
-    // Validate survey structure
-    if (data.surveyPoints.length < 2) {
-      toast({
-        title: 'Validation Error',
-        description: 'A survey must have at least 2 points.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // First point should only have BS
-    if (data.surveyPoints[0].foreSight) {
-      toast({
-        title: 'Validation Error',
-        description: 'First point (Benchmark) must have only backSight.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Last point should have FS (backSight optional)
-    const lastIdx = data.surveyPoints.length - 1;
-    if (!data.surveyPoints[lastIdx].foreSight) {
-      toast({
-        title: 'Validation Error',
-        description: 'Last point must have foreSight.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    // Middle points should have both BS and FS
-    for (let i = 1; i < lastIdx; i++) {
-      if (!data.surveyPoints[i].backSight || !data.surveyPoints[i].foreSight) {
-        toast({
-          title: 'Validation Error',
-          description: `Change point ${i} must have both backSight and foreSight.`,
-          variant: 'destructive',
-        });
-        return;
-      }
-    }
-
-    // Convert numerical values
-    data.startBenchMark = parseFloat(data.startBenchMark);
-    data.surveyPoints = data.surveyPoints.map((point) => ({
-      ...point,
+    // Prepare survey points data
+    const processedPoints = data.surveyPoints.map((point) => ({
+      pointId: point.pointId,
+      stationName: point.stationName,
+      remarks: point.remarks,
       backSight: point.backSight ? parseFloat(point.backSight) : null,
-      intermediateSight: point.intermediateSight
-        ? parseFloat(point.intermediateSight)
-        : null,
       foreSight: point.foreSight ? parseFloat(point.foreSight) : null,
       interval: point.interval ? parseFloat(point.interval) : 0,
     }));
@@ -358,14 +389,54 @@ const SurveyFormContent = () => {
     setIsSubmitting(true);
 
     try {
-      const response = await createSurvey(data);
-      toast({
-        title: 'Success',
-        description: 'Survey saved successfully!',
-      });
+      let response;
 
-      // Navigate using the survey ID
-      navigate(`/level/${response.data.data.surveyId}`);
+      if (isEditMode) {
+        // Update existing survey
+        response = await updateSurvey(surveyId, {
+          ...data,
+          surveyPoints: processedPoints,
+        });
+
+        toast({
+          title: 'Success',
+          description: 'Survey updated successfully!',
+        });
+
+        // Navigate to the view page
+        navigate(`/level/${surveyId}`);
+      } else {
+        // Create new survey
+        response = await createSurvey({
+          ...data,
+          surveyPoints: processedPoints,
+        });
+
+        toast({
+          title: 'Success',
+          description: 'Survey saved successfully!',
+        });
+
+        // Check for the survey ID in the correct location in the response
+        if (
+          response &&
+          response.data &&
+          response.data.data &&
+          response.data.data.survey &&
+          response.data.data.survey._id
+        ) {
+          // Navigate using the survey ID
+          navigate(`/level/${response.data.data.survey._id}`);
+          console.log('Survey created:', response.data.data);
+        } else {
+          console.error('Unexpected API response structure:', response);
+          toast({
+            title: 'Warning',
+            description: 'Survey was saved but response format was unexpected',
+            variant: 'warning',
+          });
+        }
+      }
     } catch (error) {
       toast({
         title: 'Error',
@@ -404,11 +475,13 @@ const SurveyFormContent = () => {
                 Leveling
               </Badge>
               <CardTitle className="text-xl font-semibold text-gray-800">
-                Create Survey
+                {isEditMode ? 'Edit Survey' : 'Create Survey'}
               </CardTitle>
             </div>
             <CardDescription className="text-gray-600 mt-1">
-              Enter survey details and add leveling points below
+              {isEditMode
+                ? 'Update survey details and points'
+                : 'Enter survey details and add leveling points below'}
             </CardDescription>
           </CardHeader>
 
@@ -710,14 +783,16 @@ const SurveyFormContent = () => {
           </CardContent>
 
           <CardFooter className="flex justify-between space-x-4 p-4 bg-gray-50 border-t border-gray-200">
-            <Button
-              type="button"
-              onClick={loadTestData}
-              className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm"
-            >
-              Load Test Data
-            </Button>
-            <div className="flex space-x-4">
+            {!isEditMode && (
+              <Button
+                type="button"
+                onClick={loadTestData}
+                className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm"
+              >
+                Load Test Data
+              </Button>
+            )}
+            <div className="flex space-x-4 ml-auto">
               <Button
                 type="submit"
                 disabled={isSubmitting}
@@ -728,15 +803,23 @@ const SurveyFormContent = () => {
                 ) : (
                   <Save size={15} className="mr-2" />
                 )}
-                {isSubmitting ? 'Saving...' : 'Save Survey'}
+                {isSubmitting
+                  ? isEditMode
+                    ? 'Updating...'
+                    : 'Saving...'
+                  : isEditMode
+                  ? 'Update Survey'
+                  : 'Save Survey'}
               </Button>
-              <Button
-                type="button"
-                onClick={() => testSurveyService()}
-                className="bg-blue-500 hover:bg-blue-600 text-white border border-blue-600 px-4 py-2 rounded shadow-sm"
-              >
-                Test Service
-              </Button>
+              {!isEditMode && (
+                <Button
+                  type="button"
+                  onClick={() => testSurveyService()}
+                  className="bg-blue-500 hover:bg-blue-600 text-white border border-blue-600 px-4 py-2 rounded shadow-sm"
+                >
+                  Test Service
+                </Button>
+              )}
             </div>
           </CardFooter>
         </Card>
