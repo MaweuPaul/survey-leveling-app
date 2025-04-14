@@ -226,7 +226,7 @@ const LevelSurveyList = () => {
     <DashboardLayout>
       <div className="space-y-4 p-6">
         <div className="flex flex-col gap-4">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
             <div>
               <h1 className="text-2xl font-bold">Level Surveys</h1>
               <p className="text-gray-500 text-sm mt-1">
@@ -235,26 +235,30 @@ const LevelSurveyList = () => {
             </div>
             <Button
               onClick={handleCreateSurvey}
-              className="bg-yellow-500 hover:bg-yellow-600 text-white"
+              className="bg-yellow-500 hover:bg-yellow-600 text-white w-full md:w-auto"
             >
               <AddIcon size={18} className="mr-2" />
               New Survey
             </Button>
           </div>
 
-          <div className="flex justify-between items-center gap-4 flex-wrap">
-            <div className="relative flex-1 min-w-[280px]">
+          <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+            <div className="relative flex-1 min-w-0">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
               <Input
                 placeholder="Search surveys..."
-                className="pl-8"
+                className="pl-8 w-full"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
             <div className="flex items-center gap-2">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[150px]">
+              <Select
+                value={statusFilter}
+                onValueChange={setStatusFilter}
+                className="min-w-[150px]"
+              >
+                <SelectTrigger className="w-full md:w-[150px]">
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -385,89 +389,226 @@ const LevelSurveyList = () => {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-gray-50">
-                      <TableHead className="w-[250px]">
-                        Project / Survey ID
-                      </TableHead>
-                      <TableHead>Date / Location</TableHead>
-                      <TableHead>Company / Surveyor</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Tolerance</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredSurveys.map((survey) => (
-                      <TableRow
-                        key={survey._id}
-                        className="group hover:bg-gray-50"
-                      >
-                        <TableCell className="font-medium">
-                          <div className="flex flex-col">
-                            <span
-                              className="text-blue-600 hover:underline cursor-pointer"
-                              onClick={() => handleViewSurvey(survey._id)}
+                {/* Desktop Table View */}
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-gray-50">
+                        <TableHead className="w-[250px]">
+                          Project / Survey ID
+                        </TableHead>
+                        <TableHead>Date / Location</TableHead>
+                        <TableHead>Company / Surveyor</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Tolerance</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredSurveys.map((survey) => (
+                        <TableRow
+                          key={survey._id}
+                          className="group hover:bg-gray-50"
+                        >
+                          <TableCell className="font-medium">
+                            <div className="flex flex-col">
+                              <span
+                                className="text-blue-600 hover:underline cursor-pointer"
+                                onClick={() => handleViewSurvey(survey._id)}
+                              >
+                                {survey.projectName}
+                              </span>
+                              <span className="text-xs text-gray-500 mt-1 flex items-center">
+                                <Tag size={12} className="mr-1" />
+                                {survey.surveyId}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="flex items-center text-gray-700">
+                                <Calendar
+                                  size={14}
+                                  className="mr-1 text-gray-400"
+                                />
+                                {survey.surveyDate
+                                  ? format(new Date(survey.surveyDate), 'PPP')
+                                  : 'No date'}
+                              </span>
+                              <span className="text-xs text-gray-500 mt-1 flex items-center">
+                                <MapPin size={12} className="mr-1" />
+                                {survey.projectLocation}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span className="flex items-center text-gray-700">
+                                <Building
+                                  size={14}
+                                  className="mr-1 text-gray-400"
+                                />
+                                {survey.company}
+                              </span>
+                              <span className="text-xs text-gray-500 mt-1 flex items-center">
+                                <User size={12} className="mr-1" />
+                                {survey.surveyor}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              className={`
+                                ${
+                                  survey.status === 'completed'
+                                    ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                                    : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                                }
+                              `}
                             >
-                              {survey.projectName}
-                            </span>
-                            <span className="text-xs text-gray-500 mt-1 flex items-center">
-                              <Tag size={12} className="mr-1" />
-                              {survey.surveyId}
-                            </span>
+                              {survey.status === 'completed'
+                                ? 'Completed'
+                                : 'Draft'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {survey.calculations && (
+                              <div className="flex items-center gap-1">
+                                {survey.calculations.isWithinTolerance ? (
+                                  <CheckCircle
+                                    size={16}
+                                    className="text-green-500"
+                                  />
+                                ) : (
+                                  <AlertTriangle
+                                    size={16}
+                                    className="text-amber-500"
+                                  />
+                                )}
+                                <span
+                                  className={`text-xs ${
+                                    survey.calculations.isWithinTolerance
+                                      ? 'text-green-600'
+                                      : 'text-amber-600'
+                                  }`}
+                                >
+                                  {survey.calculations.isWithinTolerance
+                                    ? 'Within'
+                                    : 'Outside'}{' '}
+                                  tolerance
+                                </span>
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="invisible group-hover:visible flex justify-end space-x-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleViewSurvey(survey._id)}
+                                className="h-8 w-8"
+                              >
+                                <ViewIcon size={16} className="text-blue-500" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEditSurvey(survey._id)}
+                                className="h-8 w-8"
+                              >
+                                <EditIcon
+                                  size={16}
+                                  className="text-amber-500"
+                                />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteClick(survey)}
+                                className="h-8 w-8"
+                              >
+                                <DeleteIcon
+                                  size={16}
+                                  className="text-red-500"
+                                />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Mobile Card View */}
+                <div className="md:hidden">
+                  {filteredSurveys.map((survey) => (
+                    <div
+                      key={survey._id}
+                      className="border-b border-gray-200 p-4 hover:bg-gray-50"
+                      onClick={() => handleViewSurvey(survey._id)}
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <h3 className="font-medium text-blue-600">
+                            {survey.projectName}
+                          </h3>
+                          <div className="flex items-center text-xs text-gray-500 mt-1">
+                            <Tag size={12} className="mr-1" />
+                            {survey.surveyId}
                           </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="flex items-center text-gray-700">
-                              <Calendar
-                                size={14}
-                                className="mr-1 text-gray-400"
-                              />
-                              {survey.surveyDate
-                                ? format(new Date(survey.surveyDate), 'PPP')
-                                : 'No date'}
-                            </span>
-                            <span className="text-xs text-gray-500 mt-1 flex items-center">
-                              <MapPin size={12} className="mr-1" />
-                              {survey.projectLocation}
-                            </span>
+                        </div>
+                        <Badge
+                          className={`
+                            ${
+                              survey.status === 'completed'
+                                ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                                : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                            }
+                          `}
+                        >
+                          {survey.status === 'completed'
+                            ? 'Completed'
+                            : 'Draft'}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-sm mt-3">
+                        <div>
+                          <div className="flex items-center text-gray-700 mb-1">
+                            <Calendar
+                              size={14}
+                              className="mr-1 text-gray-400"
+                            />
+                            {survey.surveyDate
+                              ? format(new Date(survey.surveyDate), 'PPP')
+                              : 'No date'}
                           </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="flex items-center text-gray-700">
-                              <Building
-                                size={14}
-                                className="mr-1 text-gray-400"
-                              />
-                              {survey.company}
-                            </span>
-                            <span className="text-xs text-gray-500 mt-1 flex items-center">
-                              <User size={12} className="mr-1" />
-                              {survey.surveyor}
-                            </span>
+                          <div className="flex items-center text-gray-500">
+                            <MapPin size={12} className="mr-1" />
+                            {survey.projectLocation}
                           </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            className={`
-                              ${
-                                survey.status === 'completed'
-                                  ? 'bg-green-100 text-green-800 hover:bg-green-200'
-                                  : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
-                              }
-                            `}
-                          >
-                            {survey.status === 'completed'
-                              ? 'Completed'
-                              : 'Draft'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center text-gray-700 mb-1">
+                            <Building
+                              size={14}
+                              className="mr-1 text-gray-400"
+                            />
+                            {survey.company}
+                          </div>
+                          <div className="flex items-center text-gray-500">
+                            <User size={12} className="mr-1" />
+                            {survey.surveyor}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between items-center mt-3">
+                        <div className="flex items-center gap-1">
                           {survey.calculations && (
-                            <div className="flex items-center gap-1">
+                            <>
                               {survey.calculations.isWithinTolerance ? (
                                 <CheckCircle
                                   size={16}
@@ -491,41 +632,38 @@ const LevelSurveyList = () => {
                                   : 'Outside'}{' '}
                                 tolerance
                               </span>
-                            </div>
+                            </>
                           )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="invisible group-hover:visible flex justify-end space-x-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleViewSurvey(survey._id)}
-                              className="h-8 w-8"
-                            >
-                              <ViewIcon size={16} className="text-blue-500" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEditSurvey(survey._id)}
-                              className="h-8 w-8"
-                            >
-                              <EditIcon size={16} className="text-amber-500" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteClick(survey)}
-                              className="h-8 w-8"
-                            >
-                              <DeleteIcon size={16} className="text-red-500" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </div>
+
+                        <div className="flex space-x-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditSurvey(survey._id);
+                            }}
+                            className="h-8 w-8"
+                          >
+                            <EditIcon size={16} className="text-amber-500" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteClick(survey);
+                            }}
+                            className="h-8 w-8"
+                          >
+                            <DeleteIcon size={16} className="text-red-500" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </CardContent>
