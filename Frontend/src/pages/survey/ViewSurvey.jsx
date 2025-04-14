@@ -5,6 +5,7 @@ import { useToast } from '@/Hooks/use-toast';
 import { format } from 'date-fns';
 import { getSurveyById } from '@/services/surveyService';
 import { getSurveyByIdTest } from '@/services/surveyTestService';
+import { useQuery } from '@tanstack/react-query';
 import {
   Card,
   CardContent,
@@ -39,44 +40,39 @@ const ViewSurveyContent = () => {
   const { surveyId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [survey, setSurvey] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    const fetchSurvey = async () => {
-      setLoading(true);
+  // Use React Query for data fetching
+  const {
+    data: survey,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ['survey', surveyId],
+    queryFn: async () => {
       try {
-        let response;
-
-        try {
-          // Try to get the actual survey
-          response = await getSurveyById(surveyId);
-        } catch (e) {
-          console.log('Using test service as fallback');
-          // Use the test service as fallback for development
-          response = await getSurveyByIdTest(surveyId);
-        }
-
-        console.log('Survey data:', response);
-        setSurvey(response.data?.data || response.data);
-      } catch (error) {
-        console.error('Error fetching survey:', error);
-        setError(error.message || 'Failed to load survey');
-        toast({
-          title: 'Error',
-          description: error.message || 'Failed to load survey',
-          variant: 'destructive',
-        });
-      } finally {
-        setLoading(false);
+        // Try to get the actual survey
+        const response = await getSurveyById(surveyId);
+        return response.data?.data || response.data;
+      } catch (e) {
+        console.log('Using test service as fallback');
+        // Use the test service as fallback for development
+        const response = await getSurveyByIdTest(surveyId);
+        return response.data || response;
       }
-    };
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    cacheTime: 10 * 60 * 1000, // 10 minutes
+    onError: (error) => {
+      console.error('Error fetching survey:', error);
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to load survey',
+        variant: 'destructive',
+      });
+    },
+  });
 
-    fetchSurvey();
-  }, [surveyId, toast]);
-
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>
@@ -93,7 +89,7 @@ const ViewSurveyContent = () => {
               <AlertTriangle size={20} />
               <h3 className="text-lg font-semibold">Error Loading Survey</h3>
             </div>
-            <p className="mt-2 text-red-700">{error}</p>
+            <p className="mt-2 text-red-700">{error.message}</p>
             <Button
               onClick={() => navigate('/level')}
               className="mt-4 bg-red-600 hover:bg-red-700 text-white"
