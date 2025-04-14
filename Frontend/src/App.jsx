@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -27,6 +27,7 @@ function App() {
   return (
     <>
       <Routes>
+        {/* Public routes */}
         <Route
           index
           element={
@@ -78,57 +79,62 @@ function App() {
           }
         />
 
-        {/* Level Survey Routes - more specific routes first */}
-        <Route
-          path="/level/edit/:surveyId"
-          element={
-            <ProtectedRoute>
-              <Suspense fallback={<LoadingSpinner />}>
-                <LevelingSurveyForm />
-              </Suspense>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/level/new"
-          element={
-            <ProtectedRoute>
-              <Suspense fallback={<LoadingSpinner />}>
-                <LevelingSurveyForm />
-              </Suspense>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/level/:surveyId"
-          element={
-            <ProtectedRoute>
-              <Suspense fallback={<LoadingSpinner />}>
-                <ViewSurvey />
-              </Suspense>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/level"
-          element={
-            <ProtectedRoute>
-              <Suspense fallback={<LoadingSpinner />}>
-                <LevelSurveyList />
-              </Suspense>
-            </ProtectedRoute>
-          }
-        />
+        {/* Dashboard/Protected routes with their own 404 handling */}
+        <Route path="/level/*">
+          <Route
+            path="edit/:surveyId"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <LevelingSurveyForm />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="new"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <LevelingSurveyForm />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path=":surveyId"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <ViewSurvey />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            index
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <LevelSurveyList />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          {/* 404 within dashboard area */}
+          <Route
+            path="*"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <Error404 />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+        </Route>
 
-        {/* Error Routes */}
-        <Route
-          path="/404"
-          element={
-            <Suspense fallback={<LoadingSpinner />}>
-              <Error404 />
-            </Suspense>
-          }
-        />
+        {/* Error routes */}
         <Route
           path="/error"
           element={
@@ -138,12 +144,12 @@ function App() {
           }
         />
 
-        {/* Catch All Route - 404 */}
+        {/* Global 404 - redirect to error page for non-dashboard routes */}
         <Route
           path="*"
           element={
             <Suspense fallback={<LoadingSpinner />}>
-              <Error404 />
+              <ErrorPage />
             </Suspense>
           }
         />
