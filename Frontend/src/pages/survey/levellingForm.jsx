@@ -364,21 +364,8 @@ const SurveyFormContent = () => {
         description: 'Survey saved successfully!',
       });
 
-      // Updated redirect to use the correct path from the API response
-      if (response.data && response.data.survey) {
-        // Use surveyId which is the human-readable ID
-        navigate(`/surveys/${response.data.survey.surveyId}`);
-
-        // Log the response for debugging
-        console.log('Survey created:', response.data);
-      } else {
-        console.error('Unexpected API response structure:', response);
-        toast({
-          title: 'Warning',
-          description: 'Survey was saved but response format was unexpected',
-          variant: 'warning',
-        });
-      }
+      // Navigate using the survey ID
+      navigate(`/level/${response.data.data.surveyId}`);
     } catch (error) {
       toast({
         title: 'Error',
@@ -392,12 +379,9 @@ const SurveyFormContent = () => {
 
   // Function to load test data into the form
   const loadTestData = () => {
-    // Instead of manipulating fields directly, use form.reset with complete data
     form.reset({
       ...testData,
-      // Ensure date is correctly handled
       date: new Date(testData.date),
-      // Make a deep copy of survey points to prevent reference issues
       surveyPoints: JSON.parse(JSON.stringify(testData.surveyPoints)),
     });
 
