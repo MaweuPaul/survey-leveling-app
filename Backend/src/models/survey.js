@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import SurveyPointSchema from './SurveyPoint.js';
+import SurveyPointSchema from './surveyPoint.js';
 import { surveyPreSave } from '../services/surveySchema.presave.js';
 
 const SurveySchema = new mongoose.Schema(
