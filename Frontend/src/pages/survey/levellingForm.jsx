@@ -464,9 +464,9 @@ const SurveyFormContent = () => {
 
   return (
     <Form {...form}>
-      <form onSubmit={handleSubmit(onSubmit)} className="p-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="p-4 md:p-6">
         <Card className="bg-white rounded-lg overflow-hidden border border-gray-300 shadow-sm w-full">
-          <CardHeader className="bg-gray-50 border-b border-gray-200 pb-6">
+          <CardHeader className="bg-gray-50 border-b border-gray-200 pb-4 md:pb-6">
             <div className="flex items-center space-x-2">
               <Badge
                 variant="outline"
@@ -474,7 +474,7 @@ const SurveyFormContent = () => {
               >
                 Leveling
               </Badge>
-              <CardTitle className="text-xl font-semibold text-gray-800">
+              <CardTitle className="text-lg md:text-xl font-semibold text-gray-800">
                 {isEditMode ? 'Edit Survey' : 'Create Survey'}
               </CardTitle>
             </div>
@@ -485,13 +485,13 @@ const SurveyFormContent = () => {
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="p-6 space-y-8">
+          <CardContent className="p-4 md:p-6 space-y-6 md:space-y-8">
             {/* Survey metadata section */}
             <section>
               <h3 className="text-base font-medium text-gray-800 mb-4 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
                 Survey Details
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                 <FormField
                   control={control}
                   name="projectName"
@@ -747,12 +747,12 @@ const SurveyFormContent = () => {
               </div>
             </section>
 
-            <Separator className="my-6" />
+            <Separator className="my-4 md:my-6" />
 
             {/* Survey points section */}
             <section>
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-base font-medium text-gray-800 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+              <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 mb-4">
+                <h3 className="text-base font-medium text-gray-800 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md w-full md:w-auto">
                   Survey Points
                 </h3>
                 <TooltipProvider>
@@ -762,7 +762,7 @@ const SurveyFormContent = () => {
                         type="button"
                         onClick={addNewPoint}
                         size="sm"
-                        className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-3 py-1 h-8 rounded"
+                        className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-3 py-1 h-8 rounded w-full md:w-auto"
                       >
                         <Plus size={15} className="mr-1" /> Add Point
                       </Button>
@@ -774,29 +774,31 @@ const SurveyFormContent = () => {
                 </TooltipProvider>
               </div>
 
-              <SurveyPointsTable
-                fields={fields}
-                control={control}
-                handleDeletePoint={handleDeletePoint}
-              />
+              <div className="overflow-x-auto">
+                <SurveyPointsTable
+                  fields={fields}
+                  control={control}
+                  handleDeletePoint={handleDeletePoint}
+                />
+              </div>
             </section>
           </CardContent>
 
-          <CardFooter className="flex justify-between space-x-4 p-4 bg-gray-50 border-t border-gray-200">
+          <CardFooter className="flex flex-col-reverse md:flex-row md:justify-between p-4 bg-gray-50 border-t border-gray-200 space-y-4 space-y-reverse md:space-y-0 md:space-x-4">
             {!isEditMode && (
               <Button
                 type="button"
                 onClick={loadTestData}
-                className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm"
+                className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm w-full md:w-auto mt-4 md:mt-0"
               >
                 Load Test Data
               </Button>
             )}
-            <div className="flex space-x-4 ml-auto">
+            <div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-4 w-full md:w-auto md:ml-auto">
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-4 py-2 rounded shadow-sm"
+                className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-4 py-2 rounded shadow-sm w-full md:w-auto"
               >
                 {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -815,7 +817,7 @@ const SurveyFormContent = () => {
                 <Button
                   type="button"
                   onClick={() => testSurveyService()}
-                  className="bg-blue-500 hover:bg-blue-600 text-white border border-blue-600 px-4 py-2 rounded shadow-sm"
+                  className="bg-blue-500 hover:bg-blue-600 text-white border border-blue-600 px-4 py-2 rounded shadow-sm w-full md:w-auto"
                 >
                   Test Service
                 </Button>
