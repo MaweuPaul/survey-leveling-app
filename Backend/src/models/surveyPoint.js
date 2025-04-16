@@ -61,6 +61,10 @@ const SurveyPointSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    heightDifference: {
+      type: Number,
+      default: null,
+    },
     // Coordinates for location reference
     coordinates: {
       latitude: {
