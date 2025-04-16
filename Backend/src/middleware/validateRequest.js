@@ -177,48 +177,201 @@ export const validationRules = {
     body('projectName')
       .trim()
       .notEmpty()
-      .withMessage('Project name is required'),
+      .withMessage('Project name is required')
+      .isLength({ min: 2, max: 100 })
+      .withMessage('Project name must be between 2 and 100 characters'),
 
     body('projectLocation')
       .trim()
       .notEmpty()
-      .withMessage('Project location is required'),
+      .withMessage('Project location is required')
+      .isLength({ min: 2, max: 100 })
+      .withMessage('Project location must be between 2 and 100 characters'),
 
-    body('surveyor').trim().notEmpty().withMessage('Surveyor name is required'),
+    body('surveyor')
+      .trim()
+      .notEmpty()
+      .withMessage('Surveyor name is required')
+      .isLength({ min: 2, max: 100 })
+      .withMessage('Surveyor name must be between 2 and 100 characters'),
 
-    body('company').trim().notEmpty().withMessage('Company name is required'),
+    body('company')
+      .trim()
+      .optional()
+      .isLength({ max: 100 })
+      .withMessage('Company name must not exceed 100 characters'),
 
+    body('benchmarkElevation')
+      .optional()
+      .isFloat()
+      .withMessage('Benchmark elevation must be a number'),
+
+    // For backward compatibility
     body('startBenchMark')
-      .notEmpty()
-      .withMessage('Start bench mark is required')
+      .optional()
       .isFloat()
-      .withMessage('Start bench mark must be a number'),
+      .withMessage('Start bench mark must be a number')
+      .custom((value, { req }) => {
+        // Ensure either benchmarkElevation or startBenchMark is provided
+        if (!value && !req.body.benchmarkElevation) {
+          throw new Error(
+            'Either benchmarkElevation or startBenchMark must be provided'
+          );
+        }
+        return true;
+      }),
 
-    body('surveyPoints')
-      .isArray()
-      .withMessage('Survey points must be an array')
-      .notEmpty()
-      .withMessage('At least one survey point is required'),
-
-    body('surveyPoints.*.pointId')
+    body('weather')
+      .optional()
       .trim()
-      .notEmpty()
-      .withMessage('Point ID is required'),
+      .isLength({ max: 100 })
+      .withMessage('Weather description must not exceed 100 characters'),
 
-    body('surveyPoints.*.stationName')
+    body('instrumentId')
+      .optional()
+      .custom((value) => {
+        if (value && !isValidObjectId(value)) {
+          throw new Error('Invalid instrument ID format');
+        }
+        return true;
+      }),
+
+    // For backward compatibility - instrument field
+    body('instrument')
+      .optional()
+      .custom((value) => {
+        if (value && !isValidObjectId(value)) {
+          throw new Error('Invalid instrument ID format');
+        }
+        return true;
+      }),
+
+    // Points validation with support for both fields
+    body(['points', 'surveyPoints']).custom((points, { req }) => {
+      // Get points from either field
+      const surveyPoints = points || req.body.points || req.body.surveyPoints;
+
+      if (
+        !surveyPoints ||
+        !Array.isArray(surveyPoints) ||
+        surveyPoints.length === 0
+      ) {
+        throw new Error('At least one survey point is required');
+      }
+
+      // Check for first point with backSight
+      const hasFirstBS =
+        surveyPoints[0] &&
+        surveyPoints[0].backSight !== undefined &&
+        surveyPoints[0].backSight !== null;
+
+      if (!hasFirstBS) {
+        throw new Error('First point must have a back sight reading');
+      }
+
+      // Check for at least one reading of any type on other points
+      for (let i = 1; i < surveyPoints.length; i++) {
+        const point = surveyPoints[i];
+        if (!point.backSight && !point.intermediateSight && !point.foreSight) {
+          throw new Error(
+            `Point ${
+              point.pointId || i + 1
+            } must have at least one sight reading`
+          );
+        }
+      }
+
+      // Ensure point IDs are unique
+      const pointIds = surveyPoints.map((p) => p.pointId);
+      const uniquePointIds = new Set(pointIds);
+      if (pointIds.length !== uniquePointIds.size) {
+        throw new Error('Point IDs must be unique within a survey');
+      }
+
+      return true;
+    }),
+
+    // Validate each point in the array for both fields
+    body(['points.*.pointId', 'surveyPoints.*.pointId'])
+      .optional()
+      .notEmpty()
+      .withMessage('Point ID is required')
+      .trim(),
+
+    body(['points.*.stationName', 'surveyPoints.*.stationName'])
+      .optional()
+      .notEmpty()
+      .withMessage('Station name is required')
+      .trim(),
+
+    body(['points.*.backSight', 'surveyPoints.*.backSight'])
+      .optional({ nullable: true })
+      .isFloat({ min: 0 })
+      .withMessage('Back sight must be a positive number'),
+
+    body(['points.*.intermediateSight', 'surveyPoints.*.intermediateSight'])
+      .optional({ nullable: true })
+      .isFloat({ min: 0 })
+      .withMessage('Intermediate sight must be a positive number'),
+
+    body(['points.*.foreSight', 'surveyPoints.*.foreSight'])
+      .optional({ nullable: true })
+      .isFloat({ min: 0 })
+      .withMessage('Fore sight must be a positive number'),
+
+    body(['points.*.interval', 'surveyPoints.*.interval'])
+      .optional()
+      .isFloat({ min: 0 })
+      .withMessage('Interval must be a positive number')
+      .default(0),
+
+    // Configuration validation
+    body('configuration.units')
+      .optional()
+      .isIn(['meters', 'feet', 'yards'])
+      .withMessage('Units must be one of: meters, feet, yards'),
+
+    body('configuration.precision')
+      .optional()
+      .isInt({ min: 0, max: 6 })
+      .withMessage('Precision must be between 0 and 6 decimal places'),
+
+    body('configuration.allowableErrorPerKm')
+      .optional()
+      .isFloat({ min: 0.001 })
+      .withMessage('Allowable error must be a positive number'),
+
+    body('configuration.autoCalculate')
+      .optional()
+      .isBoolean()
+      .withMessage('Auto calculate must be true or false'),
+
+    // Project info validation
+    body('projectInfo.clientName')
+      .optional()
       .trim()
-      .notEmpty()
-      .withMessage('Station name is required'),
+      .isLength({ max: 100 })
+      .withMessage('Client name must not exceed 100 characters'),
 
-    body('surveyPoints.*.backSight')
-      .optional({ nullable: true })
-      .isFloat()
-      .withMessage('Back sight must be a number'),
+    body('projectInfo.projectNumber')
+      .optional()
+      .trim()
+      .isLength({ max: 50 })
+      .withMessage('Project number must not exceed 50 characters'),
 
-    body('surveyPoints.*.foreSight')
-      .optional({ nullable: true })
-      .isFloat()
-      .withMessage('Fore sight must be a number'),
+    body('projectInfo.projectDescription')
+      .optional()
+      .trim()
+      .isLength({ max: 500 })
+      .withMessage('Project description must not exceed 500 characters'),
+
+    // Date validation
+    body('date').optional().isISO8601().withMessage('Invalid date format'),
+
+    body('surveyDate')
+      .optional()
+      .isISO8601()
+      .withMessage('Invalid survey date format'),
   ],
 
   updateSurvey: [
@@ -308,6 +461,17 @@ export const validationRules = {
       .custom((value) => {
         if (value && value <= 0) {
           throw new Error('Back sight must be greater than 0');
+        }
+        return true;
+      }),
+
+    body('surveyPoints.*.intermediateSight')
+      .optional({ nullable: true })
+      .isFloat()
+      .withMessage('Intermediate sight must be a number')
+      .custom((value) => {
+        if (value && value <= 0) {
+          throw new Error('Intermediate sight must be greater than 0');
         }
         return true;
       }),

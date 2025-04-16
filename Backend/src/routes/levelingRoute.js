@@ -2,11 +2,11 @@ import express from 'express';
 import { auth } from '../middleware/auth.js';
 import {
   createSurvey,
-  getSurveys,
+  getAllSurveys,
   getSurveyById,
   updateSurvey,
   deleteSurvey,
-} from '../controllers/surveyController.js';
+} from '../controllers/levelingSurveyController.js';
 import { validate, validationRules } from '../middleware/validateRequest.js';
 
 const router = express.Router();
@@ -18,7 +18,7 @@ router.post(
   createSurvey
 );
 
-router.get('/list', auth, getSurveys);
+router.get('/list', auth, getAllSurveys);
 router.get('/:id', auth, getSurveyById);
 
 router.put('/:id', auth, validate(validationRules.updateSurvey), updateSurvey);

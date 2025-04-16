@@ -4,313 +4,222 @@ export const calculateSurveyData = (points, startBenchMark) => {
   let totalDistance = 0;
   let riseSum = 0;
   let fallSum = 0;
+  let currentHOC = null; // Height of Collimation / Height of Instrument
 
-  // First pass: Calculate reduced levels
   const calculatedPoints = [];
 
   points.forEach((point, index) => {
-    // Create calculated point with all original data
+    // Create calculated point with all original data + intermediateSight
     const calculatedPoint = {
       pointId: point.pointId,
       stationName: point.stationName,
       backSight: point.backSight,
+      intermediateSight: point.intermediateSight, // Added IS field
       foreSight: point.foreSight,
       interval: point.interval,
       remarks: point.remarks,
       _id: point._id,
+      reducedLevel: null,
+      rise: null,
+      fall: null,
+      movementType: null,
+      hoc: null, // Store HOC for reference if needed
     };
-
-    // Add to BS/FS sums if values exist
-    if (point.backSight) backSightSum += point.backSight;
-    if (point.foreSight) foreSightSum += point.foreSight;
 
     // Add to distance sum
     totalDistance += point.interval || 0;
 
-    if (index === 0) {
-      // First point (Benchmark)
-      calculatedPoint.movementType = 'benchmark';
-      calculatedPoint.reducedLevel = startBenchMark;
+    // --- RL Calculation using HOC Method ---
+
+    if (point.backSight !== null && point.backSight !== undefined) {
+      // Backsight reading: Establishes a new HOC
+      backSightSum += point.backSight;
+
+      if (index === 0) {
+        // First point (Benchmark)
+        calculatedPoint.reducedLevel = startBenchMark;
+        calculatedPoint.movementType = 'benchmark';
+      } else {
+        // Must be a Change Point (BS reading after an FS)
+        // Its RL should have been determined by the previous FS reading
+        const prevCalculatedPoint = calculatedPoints[index - 1];
+        if (prevCalculatedPoint?.reducedLevel === null) {
+          console.error(
+            "Error: Backsight found but previous point's RL is unknown.",
+            point
+          );
+          // Handle error appropriately - throw, or set error state
+          calculatedPoint.reducedLevel = NaN; // Indicate error
+        } else {
+          calculatedPoint.reducedLevel = prevCalculatedPoint.reducedLevel;
+        }
+        // Rise/Fall for the BS row itself is typically zero or null
+      }
+
+      if (!isNaN(calculatedPoint.reducedLevel)) {
+        currentHOC = Number(
+          (calculatedPoint.reducedLevel + point.backSight).toFixed(3)
+        );
+        calculatedPoint.hoc = currentHOC;
+      } else {
+        currentHOC = null; // Cannot calculate HOC if RL is unknown
+      }
       calculatedPoint.rise = null;
       calculatedPoint.fall = null;
-    } else {
-      const prevPoint = calculatedPoints[index - 1];
-
-      // Calculate reduced level using previous point's data
-      if (point.backSight !== null && point.foreSight !== null) {
-        // Standard change point calculation (this is the CP to CP case)
-        calculatedPoint.reducedLevel = Number(
-          (
-            prevPoint.reducedLevel +
-            prevPoint.backSight -
-            point.foreSight
-          ).toFixed(3)
-        );
-      } else if (point.backSight === null && point.foreSight !== null) {
-        // Last point with only foresight (typical closing point)
-        calculatedPoint.reducedLevel = Number(
-          (prevPoint.reducedLevel - point.foreSight).toFixed(3)
-        );
-      } else if (point.backSight !== null && point.foreSight === null) {
-        // Point with only backsight
-        calculatedPoint.reducedLevel = Number(
-          (prevPoint.reducedLevel + point.backSight).toFixed(3)
-        );
-      } else {
-        // Neither backsight nor foresight (unusual case)
-        calculatedPoint.reducedLevel = prevPoint.reducedLevel;
-      }
-
-      // Calculate rise or fall based on difference from previous point
-      const difference = Number(
-        (calculatedPoint.reducedLevel - prevPoint.reducedLevel).toFixed(3)
-      );
-
-      if (difference > 0) {
-        calculatedPoint.movementType = 'rise';
-        calculatedPoint.rise = difference;
-        calculatedPoint.fall = null;
-        riseSum += difference;
-      } else if (difference < 0) {
-        calculatedPoint.movementType = 'fall';
-        calculatedPoint.fall = Math.abs(difference);
-        calculatedPoint.rise = null;
-        fallSum += Math.abs(difference);
-      } else {
-        calculatedPoint.movementType = 'level';
-        calculatedPoint.rise = null;
-        calculatedPoint.fall = null;
-      }
-    }
-
-    calculatedPoints.push(calculatedPoint);
-  });
-
-  // Round sums to 3 decimal places
-  riseSum = Number(riseSum.toFixed(3));
-  fallSum = Number(fallSum.toFixed(3));
-  backSightSum = Number(backSightSum.toFixed(3));
-  foreSightSum = Number(foreSightSum.toFixed(3));
-
-  const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
-  const isLoop =
-    points[0]?.stationName === points[points.length - 1]?.stationName;
-
-  const levelDifference = Number(
-    (
-      calculatedPoints[calculatedPoints.length - 1].reducedLevel -
-      startBenchMark
-    ).toFixed(3)
-  );
-
-  const closingError = isLoop
-    ? Math.abs(levelDifference)
-    : Math.abs(sumDifference);
-  const allowableError = Number(
-    (0.024 * Math.sqrt(totalDistance / 1000)).toFixed(3)
-  );
-  const isWithinTolerance = closingError <= allowableError;
-
-  return {
-    points: calculatedPoints,
-    summary: {
-      totalPoints: points.length,
-      totalRise: riseSum,
-      totalFall: fallSum,
-      closingError,
-      isLoop,
-      totalDistance,
-      allowableError,
-      isWithinTolerance,
-      calculations: {
-        backSightSum,
-        foreSightSum,
-        sumDifference,
-        levelDifference,
-      },
-    },
-  };
-};
-
-export const calculateHeightOfCollimation = (points, startBenchMark) => {
-  let backSightSum = 0;
-  let foreSightSum = 0;
-  let totalDistance = 0;
-  let currentInstrumentSetup = null;
-  let heightOfCollimations = [];
-
-  const calculatedPoints = [];
-
-  points.forEach((point, index) => {
-    // Create calculated point with all original data
-    const calculatedPoint = {
-      pointId: point.pointId,
-      stationName: point.stationName,
-      backSight: point.backSight,
-      foreSight: point.foreSight,
-      interval: point.interval,
-      remarks: point.remarks,
-      _id: point._id,
-    };
-
-    // Add to BS/FS sums if values exist
-    if (point.backSight) backSightSum += point.backSight;
-    if (point.foreSight) foreSightSum += point.foreSight;
-
-    // Add to distance sum
-    totalDistance += point.interval || 0;
-
-    // Determine if this is a new instrument setup
-    if (
-      point.backSight &&
-      (index === 0 ||
-        (points[index - 1].foreSight && !points[index - 1].backSight))
+    } else if (
+      point.intermediateSight !== null &&
+      point.intermediateSight !== undefined
     ) {
-      // This is a new instrument setup (first point or after a foresight-only point)
-      let referenceRL =
-        index === 0 ? startBenchMark : calculatedPoints[index - 1].reducedLevel;
-      currentInstrumentSetup = {
-        setupIndex: heightOfCollimations.length,
-        heightOfCollimation: Number((referenceRL + point.backSight).toFixed(3)),
-        pointIndices: [index],
-      };
-      heightOfCollimations.push(currentInstrumentSetup);
-    } else if (point.backSight) {
-      // Additional backsight at existing setup
-      currentInstrumentSetup.pointIndices.push(index);
+      // Intermediate Sight reading
+      if (currentHOC === null) {
+        console.error(
+          'Error: Intermediate sight found without a preceding backsight/HOC.',
+          point
+        );
+        calculatedPoint.reducedLevel = NaN; // Indicate error
+      } else {
+        calculatedPoint.reducedLevel = Number(
+          (currentHOC - point.intermediateSight).toFixed(3)
+        );
+      }
+      calculatedPoint.movementType = 'intermediate';
+    } else if (point.foreSight !== null && point.foreSight !== undefined) {
+      // Foresight reading: Closes the current instrument setup
+      foreSightSum += point.foreSight;
+      if (currentHOC === null) {
+        console.error(
+          'Error: Foresight found without a preceding backsight/HOC.',
+          point
+        );
+        calculatedPoint.reducedLevel = NaN; // Indicate error
+      } else {
+        calculatedPoint.reducedLevel = Number(
+          (currentHOC - point.foreSight).toFixed(3)
+        );
+        calculatedPoint.hoc = currentHOC; // Store the HOC used for this FS calc
+        // After an FS, the HOC is no longer valid for subsequent points until a new BS
+        // We don't strictly need to set currentHOC = null here,
+        // as the logic relies on finding a BS to set it again.
+      }
+      calculatedPoint.movementType = 'foresight';
+    } else {
+      // Point with no reading (e.g., just distance/remarks)
+      // Inherit RL from previous point? Or treat as error?
+      // Inheriting might be problematic if it's meant to be a CP setup.
+      // For now, let's assume points without readings don't change RL.
+      if (index > 0) {
+        calculatedPoint.reducedLevel = calculatedPoints[index - 1].reducedLevel;
+      } else {
+        calculatedPoint.reducedLevel = startBenchMark; // Should not happen if first point is BM
+      }
+      calculatedPoint.movementType = 'no_reading';
     }
 
-    // Calculate reduced level
-    if (index === 0) {
-      // First point (Benchmark)
-      calculatedPoint.movementType = 'benchmark';
-      calculatedPoint.reducedLevel = startBenchMark;
-      calculatedPoint.heightOfInstrument =
-        currentInstrumentSetup.heightOfCollimation;
-      calculatedPoint.heightOfCollimationIndex =
-        currentInstrumentSetup.setupIndex;
-    } else if (point.foreSight) {
-      // Calculate RL using height of collimation
-      const associatedHOC =
-        currentInstrumentSetup?.heightOfCollimation ||
-        heightOfCollimations[heightOfCollimations.length - 1]
-          .heightOfCollimation;
+    // --- Rise/Fall Calculation (as a check, based on consecutive RLs) ---
+    if (
+      index > 0 &&
+      calculatedPoints[index - 1].reducedLevel !== null &&
+      calculatedPoint.reducedLevel !== null &&
+      !isNaN(calculatedPoint.reducedLevel) &&
+      !isNaN(calculatedPoints[index - 1].reducedLevel)
+    ) {
+      const prevRL = calculatedPoints[index - 1].reducedLevel;
+      const currentRL = calculatedPoint.reducedLevel;
+      const difference = Number((currentRL - prevRL).toFixed(3));
 
-      calculatedPoint.reducedLevel = Number(
-        (associatedHOC - point.foreSight).toFixed(3)
-      );
-      calculatedPoint.heightOfInstrument = associatedHOC;
-      calculatedPoint.heightOfCollimationIndex =
-        currentInstrumentSetup?.setupIndex || heightOfCollimations.length - 1;
-
-      // Determine if rise or fall compared to previous point
-      const prevPoint = calculatedPoints[index - 1];
-      const difference = Number(
-        (calculatedPoint.reducedLevel - prevPoint.reducedLevel).toFixed(3)
-      );
-
-      if (difference > 0) {
-        calculatedPoint.movementType = 'rise';
-        calculatedPoint.rise = difference;
-        calculatedPoint.fall = null;
-      } else if (difference < 0) {
-        calculatedPoint.movementType = 'fall';
-        calculatedPoint.fall = Math.abs(difference);
-        calculatedPoint.rise = null;
-      } else {
-        calculatedPoint.movementType = 'level';
-        calculatedPoint.rise = null;
-        calculatedPoint.fall = null;
-      }
-    } else if (point.backSight) {
-      // This is a backsight without foresight (e.g., midpoint of a traverse)
-      calculatedPoint.reducedLevel = Number(
-        (currentInstrumentSetup.heightOfCollimation - point.backSight).toFixed(
-          3
+      // Assign rise/fall unless it's the BS row of a CP (which has no rise/fall itself)
+      if (
+        !(
+          point.backSight !== null &&
+          point.backSight !== undefined &&
+          index > 0
         )
-      );
-      calculatedPoint.heightOfInstrument =
-        currentInstrumentSetup.heightOfCollimation;
-      calculatedPoint.heightOfCollimationIndex =
-        currentInstrumentSetup.setupIndex;
-
-      // Determine if rise or fall compared to previous point
-      const prevPoint = calculatedPoints[index - 1];
-      const difference = Number(
-        (calculatedPoint.reducedLevel - prevPoint.reducedLevel).toFixed(3)
-      );
-
-      if (difference > 0) {
-        calculatedPoint.movementType = 'rise';
-        calculatedPoint.rise = difference;
-        calculatedPoint.fall = null;
-      } else if (difference < 0) {
-        calculatedPoint.movementType = 'fall';
-        calculatedPoint.fall = Math.abs(difference);
-        calculatedPoint.rise = null;
-      } else {
-        calculatedPoint.movementType = 'level';
-        calculatedPoint.rise = null;
-        calculatedPoint.fall = null;
+      ) {
+        if (difference > 0) {
+          calculatedPoint.rise = difference;
+          calculatedPoint.fall = null;
+          if (calculatedPoint.movementType !== 'benchmark')
+            riseSum += difference; // Don't add rise/fall relative to benchmark row itself if using HOC? Check convention. Let's add for now.
+          if (!calculatedPoint.movementType)
+            calculatedPoint.movementType = 'rise'; // Overwrite if not set
+        } else if (difference < 0) {
+          calculatedPoint.fall = Math.abs(difference);
+          calculatedPoint.rise = null;
+          if (calculatedPoint.movementType !== 'benchmark')
+            fallSum += Math.abs(difference);
+          if (!calculatedPoint.movementType)
+            calculatedPoint.movementType = 'fall'; // Overwrite if not set
+        } else {
+          calculatedPoint.rise = null;
+          calculatedPoint.fall = null;
+          if (!calculatedPoint.movementType)
+            calculatedPoint.movementType = 'level';
+        }
       }
+    } else if (index === 0) {
+      // First point has no rise/fall relative to anything before it
+      calculatedPoint.rise = null;
+      calculatedPoint.fall = null;
     }
 
     calculatedPoints.push(calculatedPoint);
   });
 
-  // Calculate sums of rises and falls
-  let riseSum = 0;
-  let fallSum = 0;
-  calculatedPoints.forEach((point) => {
-    if (point.rise) riseSum += point.rise;
-    if (point.fall) fallSum += point.fall;
-  });
-
-  // Round sums to 3 decimal places
+  // Final Checks and Summary
   riseSum = Number(riseSum.toFixed(3));
   fallSum = Number(fallSum.toFixed(3));
   backSightSum = Number(backSightSum.toFixed(3));
   foreSightSum = Number(foreSightSum.toFixed(3));
 
-  const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
+  // Check 1: ΣBS - ΣFS = ΣRise - ΣFall
+  const check1_LHS = Number((backSightSum - foreSightSum).toFixed(3));
+  const check1_RHS = Number((riseSum - fallSum).toFixed(3));
+  const arithmeticCheckOk = Math.abs(check1_LHS - check1_RHS) < 0.0001; // Allow for minor float precision issues
+
+  // Check 2: ΣBS - ΣFS = Last RL - First RL
+  const firstRL = calculatedPoints[0]?.reducedLevel ?? NaN;
+  const lastRL =
+    calculatedPoints[calculatedPoints.length - 1]?.reducedLevel ?? NaN;
+  const check2_RHS = Number((lastRL - firstRL).toFixed(3));
+  const levelDifferenceCheckOk = Math.abs(check1_LHS - check2_RHS) < 0.0001;
+
+  // Closing Error Calculation (similar logic, but ensure lastRL is valid)
   const isLoop =
+    points.length > 1 &&
     points[0]?.stationName === points[points.length - 1]?.stationName;
+  const closingError =
+    isNaN(lastRL) || isNaN(firstRL)
+      ? NaN
+      : Number((lastRL - firstRL).toFixed(3));
 
-  const levelDifference = Number(
-    (
-      calculatedPoints[calculatedPoints.length - 1].reducedLevel -
-      startBenchMark
-    ).toFixed(3)
-  );
-
-  const closingError = isLoop
-    ? Math.abs(levelDifference)
-    : Math.abs(sumDifference);
-  const allowableError = Number(
-    (0.024 * Math.sqrt(totalDistance / 1000)).toFixed(3)
-  );
-  const isWithinTolerance = closingError <= allowableError;
+  const allowableError = isNaN(totalDistance)
+    ? NaN
+    : Number(
+        (0.024 * Math.sqrt(Math.max(0, totalDistance) / 1000)).toFixed(3) // Use Math.max to prevent sqrt of negative
+      );
+  const isWithinTolerance =
+    !isNaN(closingError) &&
+    !isNaN(allowableError) &&
+    Math.abs(closingError) <= allowableError;
 
   return {
     points: calculatedPoints,
-    heightOfCollimations: heightOfCollimations,
     summary: {
       totalPoints: points.length,
       totalRise: riseSum,
       totalFall: fallSum,
-      closingError,
+      closingError: closingError, // Can be positive or negative
       isLoop,
       totalDistance,
       allowableError,
       isWithinTolerance,
+      arithmeticCheckOk, // Added check result
+      levelDifferenceCheckOk, // Added check result
       calculations: {
         backSightSum,
         foreSightSum,
-        sumDifference,
-        levelDifference,
-        heightOfCollimations: heightOfCollimations.map(
-          (hoc) => hoc.heightOfCollimation
-        ),
+        sumDifference: check1_LHS, // ΣBS - ΣFS
+        levelDifference: check2_RHS, // Last RL - First RL
       },
     },
   };

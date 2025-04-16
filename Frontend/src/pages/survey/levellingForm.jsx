@@ -382,6 +382,9 @@ const SurveyFormContent = () => {
       stationName: point.stationName,
       remarks: point.remarks,
       backSight: point.backSight ? parseFloat(point.backSight) : null,
+      intermediateSight: point.intermediateSight
+        ? parseFloat(point.intermediateSight)
+        : null,
       foreSight: point.foreSight ? parseFloat(point.foreSight) : null,
       interval: point.interval ? parseFloat(point.interval) : 0,
     }));
