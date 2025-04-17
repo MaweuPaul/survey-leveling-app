@@ -158,23 +158,23 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     isValid: Math.abs(sumDifference - levelDifference) < 0.01,
   };
 
-  const isLoop =
-    points[0]?.stationName === points[points.length - 1]?.stationName;
-  const closingError = backSightSum - foreSightSum;
-  const allowableError = Number(
-    (0.024 * Math.sqrt(totalDistance / 1000)).toFixed(3)
-  );
-  const isWithinTolerance = Math.abs(closingError) <= allowableError;
+  // const isLoop =
+  //   points[0]?.stationName === points[points.length - 1]?.stationName;
+  // const closingError = backSightSum - foreSightSum;
+  // const allowableError = Number(
+  //   (0.024 * Math.sqrt(totalDistance / 1000)).toFixed(3)
+  // );
+  // const isWithinTolerance = Math.abs(closingError) <= allowableError;
 
   return {
     points: calculatedPoints,
     summary: {
       totalPoints: points.length,
-      closingError,
-      isLoop,
+      // closingError,
+      // isLoop,
+      // allowableError,
+      // isWithinTolerance,
       totalDistance,
-      allowableError,
-      isWithinTolerance,
       arithmeticCheck,
       calculations: {
         backSightSum,
