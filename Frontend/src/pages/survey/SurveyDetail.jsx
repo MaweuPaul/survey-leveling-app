@@ -34,6 +34,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
+import { printSurvey, exportToCsv } from '@/utils/exportUtils';
 
 const SurveyDetailContent = () => {
   const { surveyId } = useParams();
@@ -216,13 +217,24 @@ const SurveyDetailContent = () => {
           </h1>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="border-gray-300">
+          <Button
+            variant="outline"
+            className="border-gray-300"
+            onClick={() => printSurvey(surveyData)}
+          >
             <Printer size={16} className="mr-2" /> Print
           </Button>
-          <Button variant="outline" className="border-gray-300">
+          <Button
+            variant="outline"
+            className="border-gray-300"
+            onClick={() => exportToCsv(surveyData)}
+          >
             <Download size={16} className="mr-2" /> Export
           </Button>
-          <Button className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600">
+          <Button
+            className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600"
+            onClick={() => navigate(`/level/edit/${surveyId}`)}
+          >
             <Edit size={16} className="mr-2" /> Edit
           </Button>
         </div>

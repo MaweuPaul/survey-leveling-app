@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
 import { queryClient } from '@/lib/react-query';
+import { printSurvey, exportToCsv } from '@/utils/exportUtils';
 
 // Helper functions for formatting and displaying data
 const formatValue = (value, decimals = 3) => {
@@ -455,11 +456,19 @@ const ViewSurveyContent = () => {
           <h1 className="text-2xl font-bold">Levelling Survey</h1>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" title="Print Survey">
+          <Button
+            variant="outline"
+            title="Print Survey"
+            onClick={() => printSurvey(surveyData)}
+          >
             <Printer size={18} className="mr-2" />
             Print
           </Button>
-          <Button variant="outline" title="Export Survey">
+          <Button
+            variant="outline"
+            title="Export Survey"
+            onClick={() => exportToCsv(surveyData)}
+          >
             <Download size={18} className="mr-2" />
             Export
           </Button>
