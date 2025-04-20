@@ -10,12 +10,15 @@ import {
   Users,
   BarChart3,
   ChevronDown,
+  Menu,
+  X,
 } from 'lucide-react';
 import HeroSection from '@/components/hero';
 import SurveyorLogo from '@/components/logo';
 
 const LandingPage = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const { scrollYProgress } = useScroll();
   const opacity = useTransform(scrollYProgress, [0, 0.05], [1, 0]);
   const scale = useTransform(scrollYProgress, [0, 0.05], [1, 0.98]);
@@ -38,38 +41,56 @@ const LandingPage = () => {
     return () => observer.unobserve(ref);
   }, [ref]);
 
+  // Track scroll position for navbar appearance
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollPosition = window.scrollY;
+      setIsScrolled(scrollPosition > 10);
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   return (
     <div className="bg-gray-50 min-h-screen">
       {/* Navigation */}
-      <header className="bg-white sticky top-0 z-50 shadow-sm">
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+          isScrolled ? 'bg-white shadow-md py-3' : 'bg-transparent py-5'
+        }`}
+      >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-4">
+          <div className="flex justify-between items-center">
             <div className="flex items-center">
               <div className="flex-shrink-0">
-                <span className="text-xl font-bold text-gray-800">
+                <span className="text-xl font-bold text-gray-900">
                   <span className="text-yellow-500">S</span>urveyor
                 </span>
               </div>
               <nav className="hidden md:ml-10 md:flex space-x-8">
                 <a
                   href="#features"
-                  className="text-gray-600 hover:text-gray-900"
+                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
                 >
                   Features
                 </a>
                 <a
                   href="#testimonials"
-                  className="text-gray-600 hover:text-gray-900"
+                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
                 >
                   Testimonials
                 </a>
                 <a
                   href="#pricing"
-                  className="text-gray-600 hover:text-gray-900"
+                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
                 >
                   Pricing
                 </a>
-                <a href="#faq" className="text-gray-600 hover:text-gray-900">
+                <a
+                  href="#faq"
+                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
+                >
                   FAQ
                 </a>
               </nav>
@@ -77,12 +98,12 @@ const LandingPage = () => {
             <div className="hidden md:flex items-center space-x-4">
               <NavLink
                 to="/login"
-                className="text-gray-600 hover:text-gray-900"
+                className="text-gray-700 hover:text-yellow-600 font-medium transition-colors"
               >
                 Log in
               </NavLink>
               <NavLink to="/register">
-                <Button className="bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl">
+                <Button className="bg-yellow-500 hover:bg-yellow-600 text-black font-medium rounded-xl shadow-md shadow-yellow-500/10 hover:shadow-lg hover:shadow-yellow-500/20 transition-all">
                   Sign up free
                 </Button>
               </NavLink>
@@ -90,27 +111,14 @@ const LandingPage = () => {
             <div className="-mr-2 flex md:hidden">
               <button
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
-                className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none"
+                className="inline-flex items-center justify-center p-2 rounded-md text-gray-700 hover:text-yellow-500 hover:bg-gray-100 focus:outline-none transition-colors"
               >
                 <span className="sr-only">Open main menu</span>
-                <svg
-                  className="h-6 w-6"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d={
-                      isMenuOpen
-                        ? 'M6 18L18 6M6 6l12 12'
-                        : 'M4 6h16M4 12h16M4 18h16'
-                    }
-                  />
-                </svg>
+                {isMenuOpen ? (
+                  <X className="h-6 w-6" />
+                ) : (
+                  <Menu className="h-6 w-6" />
+                )}
               </button>
             </div>
           </div>
@@ -118,51 +126,69 @@ const LandingPage = () => {
 
         {/* Mobile menu */}
         {isMenuOpen && (
-          <div className="md:hidden">
+          <motion.div
+            className="md:hidden bg-white shadow-lg"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+          >
             <div className="pt-2 pb-3 space-y-1 px-4 sm:px-6">
               <a
                 href="#features"
-                className="block py-2 text-gray-600 hover:text-gray-900"
+                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
+                onClick={() => setIsMenuOpen(false)}
               >
                 Features
               </a>
               <a
                 href="#testimonials"
-                className="block py-2 text-gray-600 hover:text-gray-900"
+                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
+                onClick={() => setIsMenuOpen(false)}
               >
                 Testimonials
               </a>
               <a
                 href="#pricing"
-                className="block py-2 text-gray-600 hover:text-gray-900"
+                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
+                onClick={() => setIsMenuOpen(false)}
               >
                 Pricing
               </a>
               <a
                 href="#faq"
-                className="block py-2 text-gray-600 hover:text-gray-900"
+                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
+                onClick={() => setIsMenuOpen(false)}
               >
                 FAQ
               </a>
             </div>
-            <div className="pt-4 pb-3 border-t border-gray-200">
-              <div className="flex items-center px-4 sm:px-6">
+            <div className="pt-4 pb-3 border-t border-gray-200 px-4 sm:px-6">
+              <div className="flex items-center space-x-3">
                 <NavLink
                   to="/login"
-                  className="block w-full text-center px-4 py-2 text-gray-600 hover:text-gray-900"
+                  className="block w-full text-center px-4 py-2 text-gray-700 hover:text-yellow-600 font-medium transition-colors"
+                  onClick={() => setIsMenuOpen(false)}
                 >
                   Log in
                 </NavLink>
-                <NavLink to="/register" className="block w-full">
-                  <Button className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl">
+                <NavLink
+                  to="/register"
+                  className="block w-full"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-medium rounded-xl">
                     Sign up free
                   </Button>
                 </NavLink>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
       </header>
+
+      {/* Empty space to push content below fixed header */}
+      <div className="h-20"></div>
 
       {/* Hero Section */}
       <motion.section style={{ scale }}>
@@ -177,26 +203,39 @@ const LandingPage = () => {
       </svg> */}
 
       {/* Trusted by Section */}
-      <section className="py-10 bg-white">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="py-14 bg-white relative">
+        <div className="absolute inset-0 bg-yellow-50 opacity-50 h-1/2 bottom-0"></div>
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="text-center">
-            <h2 className="text-gray-500 text-sm uppercase tracking-wider font-medium">
-              Trusted by surveyors nationwide
-            </h2>
-            <div className="mt-8 flex flex-wrap justify-center gap-x-12 gap-y-8">
+            <motion.h2
+              className="text-gray-700 text-sm uppercase tracking-widest font-medium"
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.5 }}
+            >
+              Trusted by survey professionals nationwide
+            </motion.h2>
+            <div className="mt-10 flex flex-wrap justify-center gap-x-12 gap-y-8">
               {[
-                'Company 1',
-                'Company 2',
-                'Company 3',
-                'Company 4',
-                'Company 5',
+                'Acme Surveying',
+                'GeoTech Ltd',
+                'Precision Mapping',
+                'SurveyPro Inc',
+                'Landmark Survey',
               ].map((company, index) => (
-                <div
+                <motion.div
                   key={index}
-                  className="h-8 w-32 bg-gray-200 rounded flex items-center justify-center"
+                  className="h-12 flex items-center justify-center"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.1 }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
                 >
-                  <span className="text-gray-500 font-medium">{company}</span>
-                </div>
+                  <div className="bg-white shadow-md rounded-lg px-6 py-3 flex items-center border border-gray-100">
+                    <span className="text-gray-800 font-medium">{company}</span>
+                  </div>
+                </motion.div>
               ))}
             </div>
           </div>
@@ -204,9 +243,18 @@ const LandingPage = () => {
       </section>
 
       {/* Features Section */}
-      <section id="features" className="py-16 bg-gray-50">
+      <section id="features" className="py-20 bg-gray-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
+            <motion.span
+              className="inline-block bg-yellow-100 text-yellow-800 rounded-full px-3 py-1 text-sm font-medium mb-4"
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.5 }}
+            >
+              Features
+            </motion.span>
             <motion.h2
               className="text-3xl md:text-4xl font-bold text-gray-900"
               ref={setRef}
@@ -256,15 +304,16 @@ const LandingPage = () => {
             ].map((feature, index) => (
               <motion.div
                 key={index}
-                className="bg-white rounded-xl p-6 shadow-md"
+                className="bg-white rounded-xl p-8 shadow-lg border border-gray-100 hover:shadow-xl transition-all hover:-translate-y-1"
                 initial={{ opacity: 0, y: 20 }}
-                animate={isVisible ? { opacity: 1, y: 0 } : {}}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
                 transition={{ duration: 0.5, delay: 0.2 + index * 0.1 }}
               >
-                <div className="bg-yellow-100 p-3 rounded-lg inline-block mb-4">
+                <div className="bg-yellow-100 p-4 rounded-lg inline-block mb-5">
                   {feature.icon}
                 </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                <h3 className="text-xl font-semibold text-gray-900 mb-3">
                   {feature.title}
                 </h3>
                 <p className="text-gray-600">{feature.description}</p>
@@ -275,9 +324,18 @@ const LandingPage = () => {
       </section>
 
       {/* How It Works */}
-      <section className="py-16 bg-white">
+      <section className="py-20 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
+            <motion.span
+              className="inline-block bg-yellow-100 text-yellow-800 rounded-full px-3 py-1 text-sm font-medium mb-4"
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.5 }}
+            >
+              Process
+            </motion.span>
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
               How Surveyor Works
             </h2>
@@ -319,17 +377,17 @@ const LandingPage = () => {
                 key={index}
                 className={`flex flex-col ${
                   index % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'
-                } items-center mb-16 last:mb-0`}
+                } items-center mb-20 last:mb-0`}
               >
                 <div className="lg:w-1/2 lg:px-16">
                   <motion.div
-                    className="bg-yellow-50 rounded-xl p-8 shadow-md relative"
+                    className="bg-yellow-50 rounded-xl p-8 shadow-lg relative border border-yellow-100"
                     initial={{ opacity: 0, x: index % 2 === 0 ? -50 : 50 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true, amount: 0.5 }}
                     transition={{ duration: 0.5 }}
                   >
-                    <div className="bg-yellow-400 text-black text-xl font-bold h-12 w-12 rounded-full flex items-center justify-center absolute -top-6 left-8">
+                    <div className="bg-yellow-400 text-black text-xl font-bold h-14 w-14 rounded-full flex items-center justify-center absolute -top-7 left-8 shadow-lg">
                       {item.step}
                     </div>
                     <h3 className="text-xl font-semibold text-gray-900 mb-4 mt-2">
@@ -340,7 +398,7 @@ const LandingPage = () => {
                 </div>
                 <div className="lg:w-1/2 mb-8 lg:mb-0 flex justify-center">
                   <motion.div
-                    className="bg-gray-200 rounded-xl h-64 w-full max-w-md flex items-center justify-center"
+                    className="bg-gray-100 rounded-xl h-64 w-full max-w-md flex items-center justify-center shadow-inner"
                     initial={{ opacity: 0, x: index % 2 === 0 ? 50 : -50 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true, amount: 0.5 }}
@@ -592,27 +650,30 @@ const LandingPage = () => {
       </section>
 
       {/* CTA Section */}
-      <section className="py-16 bg-yellow-50">
+      <section className="py-20 bg-yellow-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
             <div className="flex flex-col md:flex-row">
-              <div className="md:w-1/2 bg-yellow-400 p-12 flex items-center justify-center">
+              <div className="md:w-1/2 bg-gradient-to-br from-yellow-400 to-yellow-500 p-12 flex items-center justify-center">
                 <div className="text-center md:text-left">
-                  <h2 className="text-3xl font-bold text-black mb-4">
+                  <h2 className="text-3xl font-bold text-white mb-4">
                     Ready to transform your surveying workflow?
                   </h2>
-                  <p className="text-black opacity-80 mb-6">
+                  <p className="text-white text-opacity-90 mb-6">
                     Join thousands of surveyors who are saving time and
                     improving accuracy with Surveyor.
                   </p>
                 </div>
               </div>
               <div className="md:w-1/2 p-12 flex flex-col justify-center items-center md:items-start">
+                <div className="bg-yellow-100 rounded-full px-3 py-1 text-sm font-medium text-yellow-800 mb-6">
+                  Limited Time Offer
+                </div>
                 <h3 className="text-xl font-semibold text-gray-900 mb-6">
                   Start your free 14-day trial today
                 </h3>
                 <NavLink to="/register" className="w-full">
-                  <Button className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl h-12">
+                  <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-medium rounded-xl h-12 shadow-lg shadow-yellow-500/20 transition-all hover:shadow-xl hover:shadow-yellow-500/30">
                     Get Started Free
                     <ArrowRight className="ml-2 h-5 w-5" />
                   </Button>
@@ -626,192 +687,202 @@ const LandingPage = () => {
         </div>
       </section>
       {/* Footer */}
-      <footer className="bg-gray-900 text-white py-12">
+      <footer className="bg-gray-900 text-white py-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-12 mb-12">
+            <div className="md:col-span-2">
+              <div className="mb-6">
+                <span className="text-2xl font-bold text-white">
+                  <span className="text-yellow-400">S</span>urveyor
+                </span>
+              </div>
+              <p className="text-gray-400 mb-6 max-w-md">
+                Comprehensive digital solution for land surveying professionals.
+                Our platform helps you manage projects, calculate surveys, and
+                collaborate with your team.
+              </p>
+              <div className="flex space-x-4">
+                {[
+                  { icon: 'facebook', url: '#' },
+                  { icon: 'twitter', url: '#' },
+                  { icon: 'instagram', url: '#' },
+                  { icon: 'linkedin', url: '#' },
+                ].map((social, index) => (
+                  <a
+                    key={index}
+                    href={social.url}
+                    className="bg-gray-800 hover:bg-yellow-500 text-white hover:text-black rounded-full w-10 h-10 flex items-center justify-center transition-colors"
+                  >
+                    <i className={`fab fa-${social.icon}`}></i>
+                  </a>
+                ))}
+              </div>
+            </div>
             <div>
-              <h3 className="text-lg font-semibold mb-4">Product</h3>
-              <ul className="space-y-2">
+              <h3 className="text-lg font-semibold mb-4 text-yellow-400">
+                Product
+              </h3>
+              <ul className="space-y-3">
                 <li>
                   <a
                     href="#features"
-                    className="text-gray-400 hover:text-white"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
                   >
                     Features
                   </a>
                 </li>
                 <li>
-                  <a href="#pricing" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#pricing"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Pricing
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Integrations
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Updates
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Roadmap
                   </a>
                 </li>
               </ul>
             </div>
             <div>
-              <h3 className="text-lg font-semibold mb-4">Resources</h3>
-              <ul className="space-y-2">
+              <h3 className="text-lg font-semibold mb-4 text-yellow-400">
+                Resources
+              </h3>
+              <ul className="space-y-3">
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Documentation
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Tutorials
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Blog
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Help Center
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Community
                   </a>
                 </li>
               </ul>
             </div>
             <div>
-              <h3 className="text-lg font-semibold mb-4">Company</h3>
-              <ul className="space-y-2">
+              <h3 className="text-lg font-semibold mb-4 text-yellow-400">
+                Company
+              </h3>
+              <ul className="space-y-3">
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     About Us
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Careers
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Contact
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
                     Partners
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
-                    Press
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4">Legal</h3>
-              <ul className="space-y-2">
-                <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
-                    Privacy
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
-                    Terms
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
-                    Security
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
-                    GDPR
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="text-gray-400 hover:text-white">
-                    Compliance
+                  <a
+                    href="#"
+                    className="text-gray-400 hover:text-yellow-400 transition-colors"
+                  >
+                    Legal
                   </a>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="pt-8 border-t border-gray-800 flex flex-col md:flex-row justify-between items-center">
-            <div className="flex items-center mb-4 md:mb-0">
-              <span className="text-xl font-bold">
-                <SurveyorLogo />
-              </span>
-              <span className="text-gray-400 ml-4 text-sm">
-                © {new Date().getFullYear()} Surveyor Inc. All rights reserved.
-              </span>
-            </div>
-
+          <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center">
+            <p className="text-gray-500 text-sm mb-4 md:mb-0">
+              © {new Date().getFullYear()} Surveyor. All rights reserved.
+            </p>
             <div className="flex space-x-6">
-              <a href="#" className="text-gray-400 hover:text-white">
-                <span className="sr-only">Facebook</span>
-                <svg
-                  className="h-6 w-6"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+              <a
+                href="#"
+                className="text-gray-500 hover:text-yellow-400 text-sm transition-colors"
+              >
+                Privacy Policy
               </a>
-              <a href="#" className="text-gray-400 hover:text-white">
-                <span className="sr-only">Twitter</span>
-                <svg
-                  className="h-6 w-6"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M8.29 20.251c7.547 0 11.675-6.253 11.675-11.675 0-.178 0-.355-.012-.53A8.348 8.348 0 0022 5.92a8.19 8.19 0 01-2.357.646 4.118 4.118 0 001.804-2.27 8.224 8.224 0 01-2.605.996 4.107 4.107 0 00-6.993 3.743 11.65 11.65 0 01-8.457-4.287 4.106 4.106 0 001.27 5.477A4.072 4.072 0 012.8 9.713v.052a4.105 4.105 0 003.292 4.022 4.095 4.095 0 01-1.853.07 4.108 4.108 0 003.834 2.85A8.233 8.233 0 012 18.407a11.616 11.616 0 006.29 1.84" />
-                </svg>
+              <a
+                href="#"
+                className="text-gray-500 hover:text-yellow-400 text-sm transition-colors"
+              >
+                Terms of Service
               </a>
-              <a href="#" className="text-gray-400 hover:text-white">
-                <span className="sr-only">LinkedIn</span>
-                <svg
-                  className="h-6 w-6"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
-                </svg>
-              </a>
-              <a href="#" className="text-gray-400 hover:text-white">
-                <span className="sr-only">YouTube</span>
-                <svg
-                  className="h-6 w-6"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M19.812 5.418c.861.23 1.538.907 1.768 1.768C21.998 8.746 22 12 22 12s0 3.255-.418 4.814a2.504 2.504 0 0 1-1.768 1.768c-1.56.419-7.814.419-7.814.419s-6.255 0-7.814-.419a2.505 2.505 0 0 1-1.768-1.768C2 15.255 2 12 2 12s0-3.255.417-4.814a2.507 2.507 0 0 1 1.768-1.768C5.744 5 11.998 5 11.998 5s6.255 0 7.814.418ZM15.194 12 10 15V9l5.194 3Z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+              <a
+                href="#"
+                className="text-gray-500 hover:text-yellow-400 text-sm transition-colors"
+              >
+                Cookie Policy
               </a>
             </div>
           </div>
