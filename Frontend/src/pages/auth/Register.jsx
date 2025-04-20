@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,10 +18,19 @@ const Register = () => {
     confirmPassword: '',
   });
   const [formErrors, setFormErrors] = useState({});
-  const { registerUser, error, loading } = useAuth();
+  const { registerUser, error, loading, isAuthenticated } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Redirect if already authenticated
+  if (isAuthenticated) {
+    // Navigate to the dashboard
+    return <Navigate to="/level" replace />;
+  }
 
   const togglePassword = () => {
     setShowPassword(!showPassword);
@@ -30,9 +39,6 @@ const Register = () => {
   const toggleConfirmPassword = () => {
     setShowConfirmPassword(!showConfirmPassword);
   };
-
-  const navigate = useNavigate();
-  const location = useLocation();
 
   // Get the return URL from location state, or default to instrument-details
   const from = location.state?.from || '/instrument-details';

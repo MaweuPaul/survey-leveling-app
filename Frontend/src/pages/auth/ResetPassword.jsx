@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams, NavLink } from 'react-router-dom';
+import { useNavigate, useParams, NavLink, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import {
 import SurveyorLogo from '@/components/logo';
 import { resetPassword } from '@/services/auth';
 import { useToast } from '@/Hooks/use-toast';
+import { useAuth } from '@/Hooks/useAuth';
 
 const ResetPassword = () => {
   const [password, setPassword] = useState('');
@@ -29,6 +30,13 @@ const ResetPassword = () => {
   const navigate = useNavigate();
   const { token } = useParams();
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
+
+  // Redirect if already authenticated
+  if (isAuthenticated) {
+    // Navigate to the dashboard
+    return <Navigate to="/level" replace />;
+  }
 
   // Check if token exists
   useEffect(() => {

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,12 +21,18 @@ const Login = () => {
   const [formErrors, setFormErrors] = useState({});
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const { loginUser, error, loading } = useAuth();
+  const { loginUser, error, loading, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // toggle password
+  // Redirect if already authenticated
+  if (isAuthenticated) {
+    // Navigate to the return URL or default to the dashboard
+    const from = location.state?.from || '/level';
+    return <Navigate to={from} replace />;
+  }
 
+  // toggle password
   const togglePassword = () => {
     setShowPassword(!showPassword);
   };

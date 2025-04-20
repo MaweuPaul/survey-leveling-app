@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
+import { useAuth } from './Hooks/useAuth';
 
 // Loading spinner component for Suspense fallback
 const LoadingSpinner = () => (
@@ -24,18 +25,24 @@ const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 
 function App() {
+  const { isAuthenticated } = useAuth();
+
   return (
     <>
       <Routes>
-        {/* Public routes */}
+        {/* Root route - redirect based on authentication status */}
         <Route
           index
           element={
-            <Suspense fallback={<LoadingSpinner />}>
-              <Home />
-            </Suspense>
+            isAuthenticated ? (
+              <Navigate to="/level" replace />
+            ) : (
+              <Navigate to="/login" replace />
+            )
           }
         />
+
+        {/* Public/Auth routes */}
         <Route
           path="/login"
           element={
@@ -68,6 +75,20 @@ function App() {
             </Suspense>
           }
         />
+
+        {/* Protected Home route if needed */}
+        <Route
+          path="/home"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <Home />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Protected Instrument Details route */}
         <Route
           path="/instrument-details"
           element={
@@ -134,13 +155,15 @@ function App() {
           />
         </Route>
 
-        {/* Error routes */}
+        {/* Error routes - also protect them */}
         <Route
           path="/error"
           element={
-            <Suspense fallback={<LoadingSpinner />}>
-              <ErrorPage />
-            </Suspense>
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <ErrorPage />
+              </Suspense>
+            </ProtectedRoute>
           }
         />
 
@@ -149,7 +172,7 @@ function App() {
           path="*"
           element={
             <Suspense fallback={<LoadingSpinner />}>
-              <ErrorPage />
+              <Error404 />
             </Suspense>
           }
         />

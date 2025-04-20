@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,7 @@ import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
 import SurveyorLogo from '@/components/logo';
 import { forgotPassword } from '@/services/auth';
 import { useToast } from '@/Hooks/use-toast';
+import { useAuth } from '@/Hooks/useAuth';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
@@ -15,6 +16,13 @@ const ForgotPassword = () => {
   const [emailSent, setEmailSent] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
+
+  // Redirect if already authenticated
+  if (isAuthenticated) {
+    // Navigate to the dashboard
+    return <Navigate to="/level" replace />;
+  }
 
   const validateForm = () => {
     const errors = {};
