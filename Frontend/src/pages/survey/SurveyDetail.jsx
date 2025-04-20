@@ -44,7 +44,11 @@ const SurveyDetailContent = () => {
   const [survey, setSurvey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Track both selected (in dropdown) and active (used for calculations) method separately
   const [selectedCalculationMethod, setSelectedCalculationMethod] =
+    useState('riseAndFall');
+  const [activeCalculationMethod, setActiveCalculationMethod] =
     useState('riseAndFall');
   const [isRecalculating, setIsRecalculating] = useState(false);
 
@@ -52,13 +56,14 @@ const SurveyDetailContent = () => {
     fetchSurvey();
   }, [surveyId]);
 
+  // Initial fetch should use the active calculation method
   const fetchSurvey = async () => {
     setLoading(true);
     try {
       let response;
       try {
         response = await getSurveyById(surveyId, {
-          calculationType: selectedCalculationMethod,
+          calculationType: activeCalculationMethod, // Use active method, not selected
         });
       } catch (e) {
         console.log('Using test service as fallback');
@@ -87,6 +92,13 @@ const SurveyDetailContent = () => {
       }
 
       setSurvey(response.data);
+
+      // On initial load, sync the selected method with what's returned from API
+      if (response.data?.survey?.calculations?.calculationType) {
+        const apiMethod = response.data.survey.calculations.calculationType;
+        setSelectedCalculationMethod(apiMethod);
+        setActiveCalculationMethod(apiMethod);
+      }
     } catch (error) {
       setError(error.message || 'Failed to load survey');
       toast({
@@ -100,6 +112,7 @@ const SurveyDetailContent = () => {
   };
 
   const handleCalculationMethodChange = (method) => {
+    // Only update the selected method in dropdown, not the active one
     if (method !== selectedCalculationMethod) {
       setSelectedCalculationMethod(method);
     }
@@ -111,6 +124,10 @@ const SurveyDetailContent = () => {
       const calculationMethod = method || selectedCalculationMethod;
 
       await recalculateSurvey(surveyId, calculationMethod);
+
+      // Update the active method after successful recalculation
+      setActiveCalculationMethod(calculationMethod);
+
       await fetchSurvey();
 
       toast({
@@ -180,7 +197,8 @@ const SurveyDetailContent = () => {
 
   const { survey: surveyData, summary } = survey;
   const isHeightOfCollimation =
-    surveyData.calculations?.calculationType === 'heightOfCollimation';
+    activeCalculationMethod === 'heightOfCollimation' || // Use active method, not surveyData.calculations
+    activeCalculationMethod === 'hoc';
 
   return (
     <div className="p-6 space-y-6">
@@ -246,13 +264,13 @@ const SurveyDetailContent = () => {
         </CardHeader>
 
         <CardContent className="p-6 space-y-8">
-          {/* Calculation Method Selector */}
           <CalculationMethodSelector
             currentMethod={selectedCalculationMethod}
             onMethodChange={handleCalculationMethodChange}
             onRecalculate={handleRecalculate}
             isLoading={isRecalculating}
             hasCalculationResults={!!survey?.summary}
+            activeMethod={activeCalculationMethod}
           />
 
           {/* Survey metadata */}
@@ -326,14 +344,14 @@ const SurveyDetailContent = () => {
                       <span className="text-gray-500">Total Rise:</span>
                       <span className="font-medium text-green-600">
                         <ChevronUp size={16} className="inline mr-1" />
-                        {summary.totalRise.toFixed(3)} m
+                        {summary.riseSum.toFixed(3)} m
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500">Total Fall:</span>
                       <span className="font-medium text-red-600">
                         <ChevronDown size={16} className="inline mr-1" />
-                        {summary.totalFall.toFixed(3)} m
+                        {summary.fallSum.toFixed(3)} m
                       </span>
                     </div>
                   </>
@@ -394,31 +412,40 @@ const SurveyDetailContent = () => {
                     <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                       FS (m)
                     </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      RL (m)
-                    </TableHead>
                     {isHeightOfCollimation ? (
                       <>
                         <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                           HoC (m)
                         </TableHead>
                         <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                          Height Diff. (m)
+                          Distance (m)
+                        </TableHead>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          RL (m)
+                        </TableHead>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          Movement
                         </TableHead>
                       </>
                     ) : (
                       <>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          RL (m)
+                        </TableHead>
                         <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                           Rise (m)
                         </TableHead>
                         <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                           Fall (m)
                         </TableHead>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          Distance (m)
+                        </TableHead>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          Movement
+                        </TableHead>
                       </>
                     )}
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Distance (m)
-                    </TableHead>
                     <TableHead className="font-medium text-gray-700">
                       Remarks
                     </TableHead>
@@ -451,11 +478,6 @@ const SurveyDetailContent = () => {
                           ? point.foreSight.toFixed(3)
                           : '-'}
                       </TableCell>
-                      <TableCell className="border-r border-gray-300 font-medium">
-                        {point.reducedLevel !== null
-                          ? point.reducedLevel.toFixed(3)
-                          : '-'}
-                      </TableCell>
 
                       {isHeightOfCollimation ? (
                         <>
@@ -465,35 +487,60 @@ const SurveyDetailContent = () => {
                               : '-'}
                           </TableCell>
                           <TableCell className="border-r border-gray-300">
-                            {point.heightDifference !== null ? (
-                              <span
-                                className={
-                                  point.heightDifference >= 0
-                                    ? 'text-green-600'
-                                    : 'text-red-600'
-                                }
-                              >
-                                {point.heightDifference.toFixed(3)}
-                              </span>
-                            ) : (
-                              '-'
+                            {point.interval}
+                          </TableCell>
+                          <TableCell className="border-r border-gray-300 font-medium">
+                            {point.reducedLevel !== null
+                              ? point.reducedLevel.toFixed(3)
+                              : '-'}
+                          </TableCell>
+                          <TableCell className="border-r border-gray-300">
+                            {point.movementType === 'benchmark' && (
+                              <Badge className="px-2 py-0.5 bg-blue-100 text-blue-800">
+                                Benchmark
+                              </Badge>
                             )}
                           </TableCell>
                         </>
                       ) : (
                         <>
+                          <TableCell className="border-r border-gray-300 font-medium">
+                            {point.reducedLevel !== null
+                              ? point.reducedLevel.toFixed(3)
+                              : '-'}
+                          </TableCell>
                           <TableCell className="border-r border-gray-300 text-green-600">
                             {point.rise !== null ? point.rise.toFixed(3) : '-'}
                           </TableCell>
                           <TableCell className="border-r border-gray-300 text-red-600">
                             {point.fall !== null ? point.fall.toFixed(3) : '-'}
                           </TableCell>
+                          <TableCell className="border-r border-gray-300">
+                            {point.interval}
+                          </TableCell>
+                          <TableCell className="border-r border-gray-300">
+                            {point.movementType && (
+                              <Badge
+                                className={`px-2 py-0.5 ${
+                                  point.movementType === 'rise'
+                                    ? 'bg-green-100 text-green-800'
+                                    : point.movementType === 'fall'
+                                    ? 'bg-red-100 text-red-800'
+                                    : point.movementType === 'benchmark'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-gray-100 text-gray-800'
+                                }`}
+                              >
+                                {point.movementType === 'benchmark'
+                                  ? 'Benchmark'
+                                  : point.movementType.charAt(0).toUpperCase() +
+                                    point.movementType.slice(1)}
+                              </Badge>
+                            )}
+                          </TableCell>
                         </>
                       )}
 
-                      <TableCell className="border-r border-gray-300">
-                        {point.interval}
-                      </TableCell>
                       <TableCell>{point.remarks}</TableCell>
                     </TableRow>
                   ))}

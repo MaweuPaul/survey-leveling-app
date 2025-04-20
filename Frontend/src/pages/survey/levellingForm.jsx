@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import DatePicker from 'react-datepicker';
 import { useAuth } from '@/Hooks/useAuth';
 import { useToast } from '@/Hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import {
   Card,
@@ -17,15 +15,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   Form,
   FormControl,
   FormField,
@@ -33,14 +22,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import {
-  Loader2,
-  Plus,
-  Trash2,
-  CalendarIcon,
-  Save,
-  CornerDownLeft,
-} from 'lucide-react';
+import { Loader2, Plus, CalendarIcon, Save } from 'lucide-react';
 import {
   createSurvey,
   getSurveyById,
@@ -69,20 +51,17 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import 'react-datepicker/dist/react-datepicker.css';
 import SurveyPointsTable from '@/components/survey/SurveyPointsTable';
 import BorderedInput from '@/components/survey/BorderedInput';
 import BorderedSelect from '@/components/survey/BorderedSelect';
 import BorderedButton from '@/components/survey/BorderedButton';
-import { testSurveyService } from '@/services/surveyTestService';
 
 // Test data for quick loading
 const testData = {
-  projectName: 'Levelling Survey with Height of Collimation',
+  projectName: 'Levelling test data',
   projectLocation: 'Site Location',
   company: 'Survey Company',
   surveyor: 'Field Surveyor',
@@ -207,8 +186,8 @@ const SurveyFormContent = () => {
     weather: 'Sunny',
     instrument: '',
     date: new Date(),
-    calculationType: 'riseAndFall', // Default calculation type
-    calculateImmediately: true, // Default to calculate immediately
+    calculationType: 'riseAndFall',
+    calculateImmediately: true,
     surveyPoints: [
       {
         pointId: 'P1',
@@ -289,10 +268,8 @@ const SurveyFormContent = () => {
         date: surveyData.surveyDate
           ? new Date(surveyData.surveyDate)
           : new Date(),
-        // Get calculation type from survey data or default to 'riseAndFall'
         calculationType:
-          surveyData.calculations?.calculationType || 'riseAndFall',
-        // Default to calculate immediately
+          surveyData.calculations?.calculationType || 'heightOfCollimation',
         calculateImmediately: true,
         surveyPoints: processedPoints,
       };
@@ -468,6 +445,8 @@ const SurveyFormContent = () => {
         calculate,
       });
 
+      console.log('Selected calculation type for submission:', calculationType);
+
       if (isEditMode) {
         // Update existing survey
         response = await updateSurvey(
@@ -487,6 +466,7 @@ const SurveyFormContent = () => {
           data: response?.data,
           nestedData: response?.data?.data,
           id: response?.data?.data?._id,
+          calculationType: response?.data?.data?.calculationType,
         });
 
         toast({
@@ -842,7 +822,7 @@ const SurveyFormContent = () => {
                 <FormField
                   control={control}
                   name="calculationType"
-                  defaultValue="riseAndFall"
+                  defaultValue="heightOfCollimation"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-sm font-medium text-gray-700">
@@ -857,8 +837,10 @@ const SurveyFormContent = () => {
                       </FormLabel>
                       <FormControl>
                         <BorderedSelect {...field}>
+                          <option value="heightOfCollimation">
+                            Height of Collimation
+                          </option>
                           <option value="riseAndFall">Rise and Fall</option>
-                          <option value="hoc">Height of Collimation</option>
                         </BorderedSelect>
                       </FormControl>
                       <FormMessage />

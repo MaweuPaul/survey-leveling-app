@@ -85,10 +85,47 @@ const ViewSurveyContent = () => {
   const { surveyId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  // Set initial state to null to indicate it hasn't been determined yet
   const [selectedCalculationMethod, setSelectedCalculationMethod] =
-    useState('riseAndFall');
+    useState(null);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [lastCalculationTime, setLastCalculationTime] = useState(Date.now());
+
+  // Helper function to extract calculation type from data
+  const getCalculationTypeFromData = (data) => {
+    // Debug info
+    console.log(
+      'Determining calculation type from data:',
+      data?.calculationType
+    );
+
+    // Check for the calculationType field directly
+    if (data?.calculationType) {
+      console.log(`Found calculation type: ${data.calculationType}`);
+      return data.calculationType; // Return exactly as it appears in the API
+    }
+
+    // Check in calculations object if main property not found
+    if (data?.calculations?.calculationType) {
+      return data.calculations.calculationType;
+    }
+
+    // For draft surveys, check project name as a fallback
+    if (data?.status === 'draft' && data?.projectName) {
+      const projectName = data.projectName.toLowerCase();
+      if (
+        projectName.includes('height of collimation') ||
+        projectName.includes('hoc')
+      ) {
+        console.log('Using HOC based on project name');
+        return 'heightOfCollimation';
+      }
+    }
+
+    // Default to riseAndFall if nothing else found
+    console.log('Defaulting to riseAndFall');
+    return 'riseAndFall';
+  };
 
   // Use React Query for data fetching
   const {
@@ -123,26 +160,39 @@ const ViewSurveyContent = () => {
           surveyData = response;
         }
 
-        // Add a warning toast if we suspect a wrong format to help with debugging
-        if (!surveyData?._id && !surveyData?.projectName) {
-          toast({
-            title: 'Unexpected Response Format',
-            description:
-              'The survey was loaded but the response format was unexpected.',
-            variant: 'warning',
-          });
+        // Add detailed logging for debugging
+        console.log('Survey data raw:', response);
+        console.log('Survey data extracted:', surveyData);
+        console.log('Survey calculationType:', surveyData.calculationType);
+
+        // Special handling for draft surveys to detect the correct calculation method
+        if (surveyData?.status === 'draft') {
+          // Check if the project name indicates a specific calculation method
+          const projectName = surveyData.projectName || '';
+          const projectNameLower = projectName.toLowerCase();
+
+          // If project name mentions "Height of Collimation" but the API returns riseAndFall
+          if (
+            projectNameLower.includes('height of collimation') ||
+            projectNameLower.includes('hoc')
+          ) {
+            // Override the calculation type to match the project name
+            surveyData.calculationType = 'heightOfCollimation';
+            console.log('Detected HOC calculation type from project name');
+          }
         }
 
         return surveyData;
       } catch (e) {
-        console.log('Using test service as fallback');
+        console.error('Error fetching survey:', e);
         // Use the test service as fallback for development
         const response = await getSurveyByIdTest(surveyId);
+        console.log('Fallback to test service:', response);
         return response.data || response;
       }
     },
-    staleTime: 0, // Always fetch fresh data
-    cacheTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 0,
+    cacheTime: 5 * 60 * 1000,
     onError: (error) => {
       console.error('Error fetching survey:', error);
       toast({
@@ -153,33 +203,38 @@ const ViewSurveyContent = () => {
     },
     onSuccess: (data) => {
       console.log('Survey data fetched successfully:', data);
-      // Determine the calculation type from the survey data
-      let surveyCalcType = 'riseAndFall'; // Default
 
-      // Check different possible locations for calculation type
-      if (
-        data.calculationType === 'heightOfCollimation' ||
-        data.calculationType === 'hoc'
-      ) {
-        surveyCalcType = 'hoc';
-      } else if (
-        data.calculations?.calculationType === 'heightOfCollimation' ||
-        data.calculations?.calculationType === 'hoc'
-      ) {
-        surveyCalcType = 'hoc';
-      }
+      // Use the helper function to determine calculation type
+      const calculationType = getCalculationTypeFromData(data);
 
-      // Update the selected method to match the survey's calculation type
-      if (surveyCalcType !== selectedCalculationMethod) {
+      // Only update if different or not set yet
+      if (calculationType !== selectedCalculationMethod) {
         console.log(
-          `Setting calculation method to ${surveyCalcType} based on survey data`
+          `Setting calculation method to ${calculationType} based on survey data`
         );
-        setSelectedCalculationMethod(surveyCalcType);
+        setSelectedCalculationMethod(calculationType);
       }
 
       setIsRecalculating(false);
     },
   });
+
+  // NOW ADD THE USEEFFECT HERE AFTER THE QUERY IS DEFINED
+  useEffect(() => {
+    if (survey && selectedCalculationMethod === null) {
+      console.log(
+        'Setting initial calculation method from survey data:',
+        survey
+      );
+
+      // Get calculation method from survey data
+      const calculationType = getCalculationTypeFromData(survey);
+      console.log('Detected calculation type:', calculationType);
+
+      // Update state with the detected calculation type
+      setSelectedCalculationMethod(calculationType);
+    }
+  }, [survey, selectedCalculationMethod]);
 
   // Function to recalculate the survey with the selected method
   const recalculateSurvey = async (method) => {
@@ -188,35 +243,52 @@ const ViewSurveyContent = () => {
 
       console.log('Starting recalculation with method:', method);
 
-      // Get the display name for messages
+      // Ensure we use the proper format for the method
+      let apiMethod = method;
+
+      // Convert hoc -> heightOfCollimation for API compatibility if needed
+      if (method === 'hoc') {
+        apiMethod = 'heightOfCollimation';
+      }
+
+      console.log('Using API method:', apiMethod);
+
+      // Use the dedicated recalculate function which is optimized for calculation operations
+      const updateResponse = await recalculateSurveyApi(surveyId, apiMethod);
+
+      console.log('Recalculation response:', updateResponse);
+
+      // Extract the survey data from the response
+      if (updateResponse?.data) {
+        // Directly update the cache with the API response data
+        queryClient.setQueryData(
+          ['survey', surveyId, lastCalculationTime],
+          updateResponse.data
+        );
+
+        // Also update the selected calculation method to match the response
+        const newCalcType = getCalculationTypeFromData(updateResponse.data);
+        setSelectedCalculationMethod(newCalcType);
+      } else {
+        // If for some reason we don't have data in the response, force a refetch
+        await queryClient.removeQueries(['survey', surveyId]);
+        await queryClient.invalidateQueries(['survey', surveyId]);
+        setLastCalculationTime(Date.now());
+        await refetch();
+      }
+
+      setIsRecalculating(false);
+
+      // Get the display name for the method
       const displayMethodName =
         method === 'hoc' || method === 'heightOfCollimation'
           ? 'Height of Collimation'
           : 'Rise and Fall';
 
-      // Use the dedicated recalculate function which is optimized for calculation operations
-      const updateResponse = await recalculateSurveyApi(surveyId, method);
-
-      console.log('Recalculation response:', updateResponse);
-
-      // Force clear cache and refetch with new data
-      await queryClient.removeQueries(['survey', surveyId]);
-      await queryClient.invalidateQueries(['survey', surveyId]);
-
-      // Set a new timestamp to force a refetch
-      setLastCalculationTime(Date.now());
-
-      // Refetch survey data
-      setTimeout(async () => {
-        const data = await refetch();
-        console.log('Refetched data:', data);
-        setIsRecalculating(false);
-
-        toast({
-          title: 'Calculation Complete',
-          description: `Survey calculated using ${displayMethodName} method`,
-        });
-      }, 300);
+      toast({
+        title: 'Calculation Complete',
+        description: `Survey calculated using ${displayMethodName} method`,
+      });
     } catch (error) {
       console.error('Calculation error:', error);
       toast({
@@ -234,7 +306,7 @@ const ViewSurveyContent = () => {
     // Just update the selected method without triggering calculation
     setSelectedCalculationMethod(method);
 
-    // Get the display name for the calculation method
+    // Only show toast when changing methods, not when recalculating
     const displayMethodName =
       method === 'hoc' || method === 'heightOfCollimation'
         ? 'Height of Collimation'
@@ -727,11 +799,15 @@ const ViewSurveyContent = () => {
                           `}
                             title={
                               isHeightOfCollimation &&
-                              (movementType === 'rise' ||
-                                movementType === 'fall')
+                              point.heightDifference !== undefined
                                 ? `Height difference: ${formatValue(
                                     point.heightDifference
                                   )} m`
+                                : !isHeightOfCollimation &&
+                                  (point.rise || point.fall)
+                                ? `${
+                                    point.rise ? 'Rise' : 'Fall'
+                                  }: ${formatValue(point.rise || point.fall)} m`
                                 : ''
                             }
                           >
@@ -750,20 +826,6 @@ const ViewSurveyContent = () => {
                   })}
               </TableBody>
             </Table>
-
-            {isHeightOfCollimation && (
-              <div className="p-4 text-sm text-blue-700 bg-blue-50 border-t border-blue-200">
-                <p className="flex items-center">
-                  <InfoIcon size={16} className="mr-2" />
-                  <span>
-                    <strong>Note:</strong> For Height of Collimation method, the
-                    movement type (Rise/Fall) is determined by the height
-                    difference between points. A positive height difference is
-                    shown as "Rise" and a negative height difference as "Fall".
-                  </span>
-                </p>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>

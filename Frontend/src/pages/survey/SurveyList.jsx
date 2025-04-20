@@ -39,6 +39,8 @@ import {
   User,
   AlertTriangle,
   CheckCircle,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 import { getSurveys, deleteSurvey } from '../../services/surveyService';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -76,6 +78,9 @@ const LevelSurveyList = () => {
     direction: 'desc',
   });
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedSurveys, setSelectedSurveys] = useState([]);
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -215,6 +220,75 @@ const LevelSurveyList = () => {
     setSurveyToDelete(null);
   };
 
+  const handleBulkDeleteClick = () => {
+    if (selectedSurveys.length === 0) {
+      toast({
+        title: 'Selection Required',
+        description: 'Please select at least one survey to delete',
+        variant: 'default',
+      });
+      return;
+    }
+    setBulkDeleteDialogOpen(true);
+  };
+
+  const handleBulkDeleteConfirm = async () => {
+    if (selectedSurveys.length === 0) return;
+
+    setIsDeletingMultiple(true);
+    try {
+      // Use Promise.all to delete multiple surveys in parallel
+      await Promise.all(
+        selectedSurveys.map((surveyId) => deleteSurvey(surveyId))
+      );
+
+      toast({
+        title: 'Success',
+        description: `${selectedSurveys.length} surveys deleted successfully`,
+      });
+
+      // Reset selection
+      setSelectedSurveys([]);
+
+      // Refresh survey list
+      queryClient.invalidateQueries(['surveys']);
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to delete some surveys',
+        variant: 'destructive',
+      });
+    } finally {
+      setBulkDeleteDialogOpen(false);
+      setIsDeletingMultiple(false);
+    }
+  };
+
+  const handleBulkDeleteCancel = () => {
+    setBulkDeleteDialogOpen(false);
+  };
+
+  const handleSelectSurvey = (surveyId, isChecked) => {
+    if (isChecked) {
+      setSelectedSurveys((prev) => [...prev, surveyId]);
+    } else {
+      setSelectedSurveys((prev) => prev.filter((id) => id !== surveyId));
+    }
+  };
+
+  const handleSelectAllSurveys = (isChecked) => {
+    if (isChecked) {
+      const allSurveyIds = filteredSurveys.map((survey) => survey._id);
+      setSelectedSurveys(allSurveyIds);
+    } else {
+      setSelectedSurveys([]);
+    }
+  };
+
+  const isAllSelected =
+    filteredSurveys.length > 0 &&
+    selectedSurveys.length === filteredSurveys.length;
+
   const handleCreateSurvey = () => {
     navigate('/level/new');
   };
@@ -257,13 +331,25 @@ const LevelSurveyList = () => {
                 Browse and manage your level surveys
               </p>
             </div>
-            <Button
-              onClick={handleCreateSurvey}
-              className="bg-yellow-500 hover:bg-yellow-600 text-white w-full md:w-auto"
-            >
-              <AddIcon size={18} className="mr-2" />
-              New Survey
-            </Button>
+            <div className="flex gap-2">
+              {selectedSurveys.length > 0 && (
+                <Button
+                  onClick={handleBulkDeleteClick}
+                  variant="outline"
+                  className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 w-full md:w-auto"
+                >
+                  <DeleteIcon size={18} className="mr-2" />
+                  Delete Selected ({selectedSurveys.length})
+                </Button>
+              )}
+              <Button
+                onClick={handleCreateSurvey}
+                className="bg-yellow-500 hover:bg-yellow-600 text-white w-full md:w-auto"
+              >
+                <AddIcon size={18} className="mr-2" />
+                New Survey
+              </Button>
+            </div>
           </div>
 
           <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
@@ -490,6 +576,23 @@ const LevelSurveyList = () => {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-gray-50">
+                        <TableHead className="w-[40px]">
+                          <div
+                            className="flex items-center cursor-pointer"
+                            onClick={() =>
+                              handleSelectAllSurveys(!isAllSelected)
+                            }
+                          >
+                            {isAllSelected ? (
+                              <CheckSquare
+                                size={16}
+                                className="text-yellow-500"
+                              />
+                            ) : (
+                              <Square size={16} className="text-gray-400" />
+                            )}
+                          </div>
+                        </TableHead>
                         <TableHead className="w-[250px]">
                           Project / Survey ID
                         </TableHead>
@@ -507,6 +610,27 @@ const LevelSurveyList = () => {
                           key={survey._id}
                           className="group hover:bg-gray-50"
                         >
+                          <TableCell>
+                            <div
+                              className="cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectSurvey(
+                                  survey._id,
+                                  !selectedSurveys.includes(survey._id)
+                                );
+                              }}
+                            >
+                              {selectedSurveys.includes(survey._id) ? (
+                                <CheckSquare
+                                  size={16}
+                                  className="text-yellow-500"
+                                />
+                              ) : (
+                                <Square size={16} className="text-gray-400" />
+                              )}
+                            </div>
+                          </TableCell>
                           <TableCell className="font-medium">
                             <div className="flex flex-col">
                               <span
@@ -719,22 +843,75 @@ const LevelSurveyList = () => {
 
                 {/* Mobile Card View */}
                 <div className="md:hidden">
+                  {/* Mobile Select All Option */}
+                  <div className="flex justify-between items-center p-4 border-b border-gray-200">
+                    <div
+                      className="flex items-center gap-2 cursor-pointer"
+                      onClick={() => handleSelectAllSurveys(!isAllSelected)}
+                    >
+                      {isAllSelected ? (
+                        <CheckSquare size={18} className="text-yellow-500" />
+                      ) : (
+                        <Square size={18} className="text-gray-400" />
+                      )}
+                      <span className="text-sm font-medium">
+                        {isAllSelected ? 'Deselect All' : 'Select All'}
+                      </span>
+                    </div>
+                    {selectedSurveys.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleBulkDeleteClick}
+                        className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <DeleteIcon size={14} className="mr-1" />
+                        Delete ({selectedSurveys.length})
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Survey Cards (existing code) */}
                   {filteredSurveys.map((survey) => (
                     <div
                       key={survey._id}
                       className="border-b border-gray-200 p-4 hover:bg-gray-50"
-                      onClick={() => handleViewSurvey(survey._id)}
                     >
                       <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <h3 className="font-medium text-blue-600">
-                            {survey.projectName}
-                          </h3>
-                          <div className="flex items-center text-xs text-gray-500 mt-1">
-                            <Tag size={12} className="mr-1" />
-                            {survey.surveyId}
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectSurvey(
+                                survey._id,
+                                !selectedSurveys.includes(survey._id)
+                              );
+                            }}
+                          >
+                            {selectedSurveys.includes(survey._id) ? (
+                              <CheckSquare
+                                size={16}
+                                className="text-yellow-500"
+                              />
+                            ) : (
+                              <Square size={16} className="text-gray-400" />
+                            )}
+                          </div>
+                          <div>
+                            <h3
+                              className="font-medium text-blue-600"
+                              onClick={() => handleViewSurvey(survey._id)}
+                            >
+                              {survey.projectName}
+                            </h3>
+                            <div className="flex items-center text-xs text-gray-500 mt-1">
+                              <Tag size={12} className="mr-1" />
+                              {survey.surveyId}
+                            </div>
                           </div>
                         </div>
+
                         <div className="flex flex-col items-end gap-2">
                           <Badge
                             className={`
@@ -921,30 +1098,69 @@ const LevelSurveyList = () => {
             )}
           </CardContent>
         </Card>
-
-        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete the level survey "
-                {surveyToDelete?.projectName}"? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={handleDeleteCancel}>
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDeleteConfirm}
-                className="bg-red-500 hover:bg-red-600 text-white"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </div>
+
+      {/* Single Delete Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Survey</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{' '}
+              <span className="font-medium">
+                {surveyToDelete?.projectName || 'this survey'}
+              </span>
+              ? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleDeleteCancel}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-red-500 hover:bg-red-600 text-white"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Delete Dialog */}
+      <AlertDialog
+        open={bulkDeleteDialogOpen}
+        onOpenChange={setBulkDeleteDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Multiple Surveys</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete {selectedSurveys.length} selected
+              surveys? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleBulkDeleteCancel}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkDeleteConfirm}
+              className="bg-red-500 hover:bg-red-600 text-white"
+              disabled={isDeletingMultiple}
+            >
+              {isDeletingMultiple ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete All Selected'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };

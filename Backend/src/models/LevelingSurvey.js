@@ -112,7 +112,7 @@ const LevelingSurveySchema = new mongoose.Schema(
       calculationType: {
         type: String,
         enum: ['heightOfCollimation', 'riseAndFall'],
-        default: 'heightOfCollimation',
+        default: 'riseAndFall',
       },
       heightOfCollimation: Number,
       initialHeightOfCollimation: Number,

@@ -16,16 +16,31 @@ const VALID_CALCULATION_TYPES = ['heightOfCollimation', 'riseAndFall'];
  * @returns {string} - The validated calculation type
  */
 const validateCalculationType = (type) => {
-  if (!type) return 'riseAndFall'; // Default to Rise and Fall method
+  console.log('validateCalculationType - Input type:', type);
 
-  const validatedType = type.trim().toLowerCase();
+  // If type is not provided, return null
+  if (!type) return null;
 
-  if (validatedType === 'hoc') return 'heightOfCollimation';
-  if (validatedType === 'raf') return 'riseAndFall';
+  // Normalize the type (trim whitespace and lowercase)
+  const normalizedType = type.trim().toLowerCase();
+  console.log('validateCalculationType - Normalized type:', normalizedType);
 
-  return VALID_CALCULATION_TYPES.includes(validatedType)
-    ? validatedType
-    : 'riseAndFall'; // Use riseAndFall as fallback
+  // Handle shorthand notation
+  if (normalizedType === 'hoc') return 'heightOfCollimation';
+  if (normalizedType === 'raf') return 'riseAndFall';
+
+  // Case-insensitive matching against valid types
+  if (normalizedType === 'heightofcollimation') return 'heightOfCollimation';
+  if (normalizedType === 'riseandfall') return 'riseAndFall';
+
+  // Check if the original type matches any valid type exactly (for backward compatibility)
+  if (VALID_CALCULATION_TYPES.includes(type)) {
+    console.log('validateCalculationType - Exact match found:', type);
+    return type;
+  }
+
+  console.log('validateCalculationType - No match found, returning null');
+  return null;
 };
 
 /**
@@ -36,6 +51,25 @@ const validateCalculationType = (type) => {
  * @returns {Object} - Sanitized survey data
  */
 const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
+  // For draft surveys, prioritize the survey's stored calculation type
+  // This ensures calculation type is preserved for surveys that haven't been calculated yet
+  let finalCalculationType = calculationType;
+
+  if (survey.status === 'draft') {
+    // If survey name contains "Height of Collimation" or "HOC", use that calculation type
+    if (
+      survey.projectName &&
+      (survey.projectName.toLowerCase().includes('height of collimation') ||
+        survey.projectName.toLowerCase().includes('hoc'))
+    ) {
+      finalCalculationType = 'heightOfCollimation';
+    }
+    // If the survey has a stored calculation type in its calculations object, use that
+    else if (survey.calculations && survey.calculations.calculationType) {
+      finalCalculationType = survey.calculations.calculationType;
+    }
+  }
+
   // Create a clean response object with essential project info
   const cleanResponse = {
     _id: survey._id,
@@ -50,7 +84,7 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
     date: survey.date,
     createdAt: survey.createdAt,
     updatedAt: survey.updatedAt,
-    calculationType: calculationType,
+    calculationType: finalCalculationType,
   };
 
   // If no calculated data is available, include minimal point data
@@ -85,20 +119,19 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
       reducedLevel: point.reducedLevel,
       interval: point.interval,
       remarks: point.remarks,
-      movementType: point.movementType,
       isChangePoint,
     };
 
-    // Include calculation method-specific values
-    if (calculationType === 'heightOfCollimation') {
+    // For Height of Collimation, only keep movement type for benchmark points
+    if (finalCalculationType === 'heightOfCollimation') {
+      if (point.movementType === 'benchmark') {
+        formattedPoint.movementType = 'benchmark';
+      }
       if (point.heightOfCollimation !== null)
         formattedPoint.heightOfCollimation = point.heightOfCollimation;
-      if (
-        point.heightDifference !== null &&
-        point.heightDifference !== undefined
-      )
-        formattedPoint.heightDifference = point.heightDifference;
-    } else if (calculationType === 'riseAndFall') {
+    } else if (finalCalculationType === 'riseAndFall') {
+      // For Rise and Fall, keep all movement types
+      formattedPoint.movementType = point.movementType;
       if (point.rise !== null && point.rise !== undefined)
         formattedPoint.rise = point.rise;
       if (point.fall !== null && point.fall !== undefined)
@@ -224,7 +257,9 @@ export const getAllSurveys = async (req, res) => {
 export const getSurveyById = async (req, res) => {
   try {
     const { id } = req.params;
-    const calculationType = validateCalculationType(req.query.calculationType);
+    // Get query calculation type as a fallback only
+    let requestedCalcType = validateCalculationType(req.query.calculationType);
+
     // If survey is completed, always calculate regardless of the query parameter
     // This ensures completed surveys always have calculated data
     const shouldCalculate = req.query.calculate === 'true'; // Only true if explicitly set to 'true'
@@ -246,6 +281,32 @@ export const getSurveyById = async (req, res) => {
       });
     }
 
+    // Determine the actual calculation type to use
+    // Priority: 1. Stored survey calculation type, 2. Project name indication, 3. Query parameter
+    let calculationType;
+
+    // First check if survey has a stored calculation type
+    if (survey.calculations && survey.calculations.calculationType) {
+      calculationType = survey.calculations.calculationType;
+      console.log(`Using survey's stored calculation type: ${calculationType}`);
+    }
+    // Then check if project name indicates HOC
+    else if (
+      survey.projectName &&
+      (survey.projectName.toLowerCase().includes('height of collimation') ||
+        survey.projectName.toLowerCase().includes('hoc'))
+    ) {
+      calculationType = 'heightOfCollimation';
+      console.log(
+        `Detected HOC calculation type from project name: ${survey.projectName}`
+      );
+    }
+    // Finally use the query parameter as fallback
+    else {
+      calculationType = requestedCalcType;
+      console.log(`Using requested calculation type: ${calculationType}`);
+    }
+
     // Always process survey data with calculation for completed surveys or if calculate=true
     if (
       (shouldCalculate || survey.status === 'completed') &&
@@ -255,14 +316,14 @@ export const getSurveyById = async (req, res) => {
       try {
         let calculatedData;
 
-        // Choose calculation method based on validated calculation type
+        // Choose calculation method based on determined calculation type
         if (calculationType === 'riseAndFall') {
           calculatedData = calculateRiseAndFall(
             survey.points,
             survey.benchmarkElevation
           );
         } else {
-          // Default to height of collimation method
+          // Use height of collimation method
           calculatedData = calculateHeightOfCollimation(
             survey.points,
             survey.benchmarkElevation
@@ -300,88 +361,108 @@ export const getSurveyById = async (req, res) => {
 };
 
 /**
- * Create new survey
- * @route POST /api/surveys/create
+ * Create a new survey
+ * @route POST /api/surveys
+ * @param {string} calculationType - Type of calculation to use (query parameter)
+ * @param {boolean} calculate - Whether to calculate (query parameter)
  * @access Private
  */
 export const createSurvey = async (req, res) => {
   try {
+    // Extract calculation options from query parameters
+    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
+    const queryCalculationType = req.query.calculationType;
+
+    // Log incoming data
+    console.log(
+      'createSurvey - Request body calculationType:',
+      req.body.calculationType
+    );
+    console.log(
+      'createSurvey - Request body calculations:',
+      req.body.calculations
+    );
+    console.log('createSurvey - Query calculationType:', queryCalculationType);
+
+    // Create a copy of the request body
     const surveyData = { ...req.body };
 
-    // Check if calculations should be performed
-    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
-
-    // Add user ID from authenticated request
-    surveyData.userId = req.user.id;
-
-    // Set initial status to draft if not specified or if calculations are skipped
-    if (!surveyData.status || !shouldCalculate) {
-      surveyData.status = 'draft';
-    }
-
-    // Handle points data from either surveyPoints or points field
-    const pointsData = surveyData.surveyPoints || surveyData.points || [];
-
-    // Remove both fields to avoid duplication in the database
-    delete surveyData.surveyPoints;
-    delete surveyData.points;
-
-    // Process points to add required fields
-    const processedPoints = pointsData.map((point, index) => {
-      const hasBS = point.backSight !== null && point.backSight !== undefined;
-      const hasFS = point.foreSight !== null && point.foreSight !== undefined;
-      const hasIS =
-        point.intermediateSight !== null &&
-        point.intermediateSight !== undefined;
-
-      // Create a processed point with all fields
-      const processedPoint = {
-        ...point,
-        interval: point.interval || 0, // Default interval to 0 if missing
-      };
-
-      // Add movementType based on point type
-      if (!processedPoint.movementType) {
-        if (index === 0) {
-          processedPoint.movementType = 'benchmark';
-        } else if (hasIS && !hasBS && !hasFS) {
-          processedPoint.movementType = 'intermediate';
-        } else if (hasBS && !hasFS) {
-          processedPoint.movementType = 'level'; // Change point with backSight
-        } else if (hasFS && !hasBS) {
-          processedPoint.movementType = 'level'; // Final point with foreSight
-        } else if (hasBS && hasFS) {
-          processedPoint.movementType = 'level'; // Change point with both sights
-        } else {
-          processedPoint.movementType = 'level'; // Default
-        }
-      }
-
-      return processedPoint;
-    });
-
-    // Add the processed points to the survey data
-    surveyData.points = processedPoints;
-
-    // Handle calculation type - preserve from body if present, otherwise use query parameter
+    // Ensure the calculations object exists
     surveyData.calculations = surveyData.calculations || {};
 
-    if (req.query.calculationType) {
-      // If query parameter is provided, it takes priority
-      surveyData.calculations.calculationType = validateCalculationType(
-        req.query.calculationType
+    // Initialize calculation parameters
+    surveyData.calculations.adjustmentMethod =
+      surveyData.calculations.adjustmentMethod || 'none';
+
+    // Determine calculation type with priority:
+    // 1. Body's direct calculationType (added by frontend)
+    // 2. Body's calculations.calculationType
+    // 3. Query parameter calculationType
+    // 4. Let the database use its default
+
+    // First track what we have
+    let bodyDirectType = surveyData.calculationType;
+    let bodyCalculationsType = surveyData.calculations?.calculationType;
+    let queryType = validateCalculationType(queryCalculationType);
+
+    console.log('createSurvey - Priority order sources:');
+    console.log('1. Body direct calculationType:', bodyDirectType);
+    console.log('2. Body calculations.calculationType:', bodyCalculationsType);
+    console.log('3. Query calculationType:', queryType);
+
+    // Now determine the final type to use
+    let finalCalculationType;
+
+    if (bodyDirectType) {
+      finalCalculationType = validateCalculationType(bodyDirectType);
+      console.log('Using direct body calculationType:', finalCalculationType);
+    } else if (bodyCalculationsType) {
+      finalCalculationType = validateCalculationType(bodyCalculationsType);
+      console.log(
+        'Using body calculations.calculationType:',
+        finalCalculationType
       );
-    } else if (surveyData.calculations.calculationType) {
-      // Otherwise preserve the calculation type from the request body
-      surveyData.calculations.calculationType = validateCalculationType(
-        surveyData.calculations.calculationType
-      );
+    } else if (queryType) {
+      finalCalculationType = queryType;
+      console.log('Using query calculationType:', finalCalculationType);
     } else {
-      // Set default if neither is present
-      surveyData.calculations.calculationType = 'riseAndFall';
+      // Let the model schema use its default
+      finalCalculationType = null;
+      console.log('No calculation type specified, using model default');
+    }
+
+    // Only set calculation type if we have a valid value
+    if (finalCalculationType) {
+      // Set at both locations for consistency
+      surveyData.calculationType = finalCalculationType;
+      surveyData.calculations.calculationType = finalCalculationType;
+      console.log('Final calculation type being saved:', finalCalculationType);
+    } else {
+      // Log that we're allowing the model default
+      console.log('Using model default for calculation type');
+    }
+
+    // Set user ID
+    surveyData.userId = req.user.id;
+
+    // Validate survey points (if any)
+    if (surveyData.points && surveyData.points.length > 0) {
+      // Process and perform basic validation on survey points
+      surveyData.points = surveyData.points.map((point) => {
+        // Ensure reduced level and interval are set
+        return {
+          ...point,
+          reducedLevel: point.reducedLevel || 0,
+          interval: point.interval || 0,
+        };
+      });
     }
 
     const survey = await LevelingSurvey.create(surveyData);
+    console.log(
+      'Survey created with calculation type:',
+      survey.calculations.calculationType
+    );
 
     // If calculation is requested on creation, perform it
     if (shouldCalculate && survey.points && survey.points.length > 0) {
@@ -473,95 +554,120 @@ export const createSurvey = async (req, res) => {
 export const updateSurvey = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = { ...req.body };
-    const calculationType = validateCalculationType(req.query.calculationType);
-    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
+
+    // Extract options from query parameters
+    const calculationType = req.query.calculationType;
     const skipCalculations = req.query.skipCalculations === 'true';
-    const forceComplete = req.query.forceComplete === 'true'; // New parameter to force completed status
+    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
+    const forceComplete = req.query.forceComplete === 'true';
 
-    // Find survey and check ownership
-    const survey = await LevelingSurvey.findById(id);
+    // Log incoming data
+    console.log('updateSurvey - Request parameters:');
+    console.log('ID:', id);
+    console.log('Skip calculations:', skipCalculations);
+    console.log('Should calculate:', shouldCalculate);
+    console.log('Force complete:', forceComplete);
+    console.log('Request body calculationType:', req.body.calculationType);
+    console.log('Request body calculations:', req.body.calculations);
+    console.log('Query calculationType:', calculationType);
 
-    if (!survey) {
+    // Verify ownership
+    const existingSurvey = await LevelingSurvey.findById(id);
+    if (!existingSurvey) {
       return res.status(404).json({
         success: false,
         message: 'Survey not found',
       });
     }
 
-    // Check if user owns this survey
-    if (survey.userId.toString() !== req.user.id) {
+    if (existingSurvey.userId.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
         message: 'Not authorized to update this survey',
       });
     }
 
+    // Create update data from request body
+    const updateData = { ...req.body };
+
+    // Do not update user ID
+    delete updateData.userId;
+
     // Handle points data from either surveyPoints or points field
-    if (updateData.surveyPoints || updateData.points) {
-      const pointsData = updateData.surveyPoints || updateData.points || [];
-
-      // Remove both fields to avoid duplication in the database
+    let pointsData = [];
+    if (updateData.surveyPoints && updateData.surveyPoints.length > 0) {
+      pointsData = updateData.surveyPoints;
       delete updateData.surveyPoints;
-      delete updateData.points;
-
-      // Process points to add required fields
-      const processedPoints = pointsData.map((point, index) => {
-        const hasBS = point.backSight !== null && point.backSight !== undefined;
-        const hasFS = point.foreSight !== null && point.foreSight !== undefined;
-        const hasIS =
-          point.intermediateSight !== null &&
-          point.intermediateSight !== undefined;
-
-        // Create a processed point with all fields
-        const processedPoint = {
-          ...point,
-          interval: point.interval || 0, // Default interval to 0 if missing
-        };
-
-        // Add movementType based on point type if missing
-        if (!processedPoint.movementType) {
-          if (index === 0) {
-            processedPoint.movementType = 'benchmark';
-          } else if (hasIS && !hasBS && !hasFS) {
-            processedPoint.movementType = 'intermediate';
-          } else if (hasBS && !hasFS) {
-            processedPoint.movementType = 'level'; // Change point with backSight
-          } else if (hasFS && !hasBS) {
-            processedPoint.movementType = 'level'; // Final point with foreSight
-          } else if (hasBS && hasFS) {
-            processedPoint.movementType = 'level'; // Change point with both sights
-          } else {
-            processedPoint.movementType = 'level'; // Default
-          }
-        }
-
-        return processedPoint;
-      });
-
-      // Add the processed points to the update data
-      updateData.points = processedPoints;
-
-      // If points data has changed and calculations won't be performed, set status to draft
-      if (!shouldCalculate || skipCalculations) {
-        updateData.status = 'draft';
-      }
+    } else if (updateData.points && updateData.points.length > 0) {
+      pointsData = updateData.points;
     }
 
-    // Handle calculation type - preserve from body if present, otherwise use query parameter
+    // If there's points data, process it
+    if (pointsData.length > 0) {
+      // Process and clean up the points data
+      updateData.points = pointsData.map((point) => {
+        // Create a clean point object
+        return {
+          ...point,
+          reducedLevel: point.reducedLevel || null, // Will be calculated
+          interval: point.interval || 0,
+        };
+      });
+    }
+
+    // Determine calculation type with priority:
+    // 1. Body's direct calculationType (added by frontend)
+    // 2. Body's calculations.calculationType
+    // 3. Query parameter calculationType
+    // 4. Existing survey's calculation type
+
+    // Ensure calculations object exists
     updateData.calculations = updateData.calculations || {};
 
-    if (req.query.calculationType) {
-      // If query parameter is provided, it takes priority
-      updateData.calculations.calculationType = calculationType;
-    } else if (updateData.calculations.calculationType) {
-      // Otherwise preserve the calculation type from the request body
-      updateData.calculations.calculationType = validateCalculationType(
-        updateData.calculations.calculationType
+    // First track what we have
+    let bodyDirectType = updateData.calculationType;
+    let bodyCalculationsType = updateData.calculations?.calculationType;
+    let queryType = validateCalculationType(calculationType);
+    let existingType = existingSurvey.calculations?.calculationType;
+
+    console.log('updateSurvey - Priority order sources:');
+    console.log('1. Body direct calculationType:', bodyDirectType);
+    console.log('2. Body calculations.calculationType:', bodyCalculationsType);
+    console.log('3. Query calculationType:', queryType);
+    console.log('4. Existing survey calculationType:', existingType);
+
+    // Now determine the final type to use
+    let finalCalculationType;
+
+    if (bodyDirectType) {
+      finalCalculationType = validateCalculationType(bodyDirectType);
+      console.log('Using direct body calculationType:', finalCalculationType);
+    } else if (bodyCalculationsType) {
+      finalCalculationType = validateCalculationType(bodyCalculationsType);
+      console.log(
+        'Using body calculations.calculationType:',
+        finalCalculationType
+      );
+    } else if (queryType) {
+      finalCalculationType = queryType;
+      console.log('Using query calculationType:', finalCalculationType);
+    } else if (existingType) {
+      finalCalculationType = existingType;
+      console.log(
+        'Using existing survey calculationType:',
+        finalCalculationType
       );
     } else {
-      // Set default if neither is present
-      updateData.calculations.calculationType = 'riseAndFall';
+      // Use Rise and Fall if nothing else is specified
+      finalCalculationType = 'riseAndFall';
+      console.log('No calculation type specified, defaulting to Rise and Fall');
+    }
+
+    // Set the calculation type in both places
+    if (finalCalculationType) {
+      updateData.calculationType = finalCalculationType;
+      updateData.calculations.calculationType = finalCalculationType;
+      console.log('Final calculation type for update:', finalCalculationType);
     }
 
     // Force completed status if requested
@@ -574,6 +680,11 @@ export const updateSurvey = async (req, res) => {
       id,
       updateData,
       { new: true, runValidators: true }
+    );
+
+    console.log(
+      'Survey updated with calculation type:',
+      updatedSurvey.calculations.calculationType
     );
 
     // Skip calculations if specified

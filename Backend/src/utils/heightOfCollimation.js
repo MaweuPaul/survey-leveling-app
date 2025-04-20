@@ -45,7 +45,6 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     interval: point.interval || 0,
     remarks: point.remarks,
     _id: point._id,
-    heightDifference: null,
     reducedLevel: null,
     heightOfCollimation: null,
     movementType: null,
@@ -74,7 +73,6 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
   for (let i = 1; i < calculatedPoints.length; i++) {
     const current = calculatedPoints[i];
     const prev = calculatedPoints[i - 1];
-    let heightDiff = null;
 
     // Special case for change points with both BS and FS
     if (
@@ -91,13 +89,6 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       // 2. Then calculate new HoC using this RL and current BS
       currentHoC = current.reducedLevel + current.backSight;
       current.heightOfCollimation = Number(currentHoC.toFixed(3));
-
-      // Calculate height difference but don't categorize as rise/fall
-      heightDiff = Number(
-        (current.reducedLevel - prev.reducedLevel).toFixed(3)
-      );
-      current.heightDifference = heightDiff;
-      current.movementType = 'level';
     }
     // If point has only backsight, start a new setup
     else if (current.backSight !== null && current.reducedLevel !== null) {
@@ -117,15 +108,6 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
           (currentHoC - current.intermediateSight).toFixed(3)
         );
       }
-
-      // Calculate height difference from previous point but don't categorize as rise/fall
-      if (prev.reducedLevel !== null && current.reducedLevel !== null) {
-        heightDiff = Number(
-          (current.reducedLevel - prev.reducedLevel).toFixed(3)
-        );
-        current.heightDifference = heightDiff;
-        current.movementType = 'level';
-      }
     }
 
     // If we couldn't calculate a reduced level
@@ -133,7 +115,6 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       console.warn(
         `Unable to calculate reduced level for point ${current.pointId}`
       );
-      current.movementType = 'unknown';
       if (prev.reducedLevel !== null) {
         current.reducedLevel = prev.reducedLevel;
       }
@@ -158,22 +139,10 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     isValid: Math.abs(sumDifference - levelDifference) < 0.01,
   };
 
-  // const isLoop =
-  //   points[0]?.stationName === points[points.length - 1]?.stationName;
-  // const closingError = backSightSum - foreSightSum;
-  // const allowableError = Number(
-  //   (0.024 * Math.sqrt(totalDistance / 1000)).toFixed(3)
-  // );
-  // const isWithinTolerance = Math.abs(closingError) <= allowableError;
-
   return {
     points: calculatedPoints,
     summary: {
       totalPoints: points.length,
-      // closingError,
-      // isLoop,
-      // allowableError,
-      // isWithinTolerance,
       totalDistance,
       arithmeticCheck,
       calculations: {

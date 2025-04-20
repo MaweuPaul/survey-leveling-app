@@ -192,6 +192,8 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
         backSightSum,
         foreSightSum,
         intermediateSightSum,
+        riseSum,
+        fallSum,
         sumDifference,
         riseFallDifference,
         levelDifference,

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -8,16 +8,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { RotateCw } from 'lucide-react';
+import { RotateCw, AlertCircle } from 'lucide-react';
 
 // Helper function to get the display name for a calculation method
 const getMethodDisplayName = (method) => {
-  if (method === 'hoc' || method === 'heightOfCollimation') {
+  if (method === 'heightOfCollimation' || method === 'hoc') {
     return 'Height of Collimation';
   } else if (method === 'riseAndFall') {
     return 'Rise and Fall';
+  } else {
+    return method || 'Unknown';
   }
-  return method || 'Select calculation method';
 };
 
 const CalculationMethodSelector = ({
@@ -26,15 +27,25 @@ const CalculationMethodSelector = ({
   isLoading = false,
   hasCalculationResults = false,
   onRecalculate = () => {},
+  activeMethod,
 }) => {
-  // Debug logging
-  useEffect(() => {
-    console.log('CalculationMethodSelector - Current Method:', currentMethod);
-    console.log(
-      'CalculationMethodSelector - Has Calculation Results:',
-      hasCalculationResults
+  const hasUnappliedChanges = currentMethod !== activeMethod;
+
+  // If currentMethod is null, return a loading state
+  if (currentMethod === null) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-blue-50 p-6 rounded-lg border border-blue-200">
+          <h3 className="text-lg font-medium text-blue-800 mb-2">
+            Survey Calculation
+          </h3>
+          <p className="text-sm text-blue-600 mb-4">
+            Loading calculation method...
+          </p>
+        </div>
+      </div>
     );
-  }, [currentMethod, hasCalculationResults]);
+  }
 
   return (
     <div className="space-y-6">
@@ -55,40 +66,67 @@ const CalculationMethodSelector = ({
             >
               Calculation Method
             </Label>
-            <Select
-              value={currentMethod}
-              onValueChange={(value) => {
-                console.log('Method selection changed to:', value);
-                onMethodChange(value);
-              }}
-              disabled={isLoading}
-            >
-              <SelectTrigger
-                id="calculation-method"
-                className="w-full border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+            <div className="flex items-center space-x-2">
+              <Select
+                value={currentMethod}
+                onValueChange={(value) => {
+                  onMethodChange(value);
+                }}
+                disabled={isLoading}
               >
-                <SelectValue>{getMethodDisplayName(currentMethod)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="riseAndFall">Rise and Fall</SelectItem>
-                <SelectItem value="hoc">Height of Collimation</SelectItem>
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  id="calculation-method"
+                  className={`w-full border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 ${
+                    hasUnappliedChanges ? 'border-amber-400' : ''
+                  }`}
+                >
+                  <SelectValue>
+                    {getMethodDisplayName(currentMethod)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="riseAndFall">Rise and Fall</SelectItem>
+                  <SelectItem value="heightOfCollimation">
+                    Height of Collimation
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {hasUnappliedChanges && (
+              <div className="flex items-center gap-1 mt-1 text-amber-600 text-xs">
+                <AlertCircle size={12} />
+                <span>Click Recalculate to apply this method</span>
+              </div>
+            )}
           </div>
 
           <Button
             type="button"
             onClick={() => onRecalculate(currentMethod)}
             disabled={isLoading}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
+            className={`${
+              hasUnappliedChanges
+                ? 'bg-amber-500 hover:bg-amber-600'
+                : 'bg-blue-600 hover:bg-blue-700'
+            } text-white`}
           >
             <RotateCw
               size={16}
               className={`mr-2 ${isLoading ? 'animate-spin' : ''}`}
             />
-            {isLoading ? 'Calculating...' : 'Recalculate'}
+            {isLoading
+              ? 'Calculating...'
+              : hasUnappliedChanges
+              ? 'Apply & Recalculate'
+              : 'Recalculate'}
           </Button>
         </div>
+      </div>
+
+      <div className="flex items-center bg-gray-50 p-2 rounded-md text-sm text-gray-700 mb-2">
+        <span className="font-medium">Current active method: </span>
+        <span className="ml-2">{getMethodDisplayName(activeMethod)}</span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
