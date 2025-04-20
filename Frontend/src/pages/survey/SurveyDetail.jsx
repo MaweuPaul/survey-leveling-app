@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useToast } from '@/Hooks/use-toast';
 import { format } from 'date-fns';
-import { getSurveyById } from '@/services/surveyService';
+import { getSurveyById, recalculateSurvey } from '@/services/surveyService';
 import { getSurveyByIdTest } from '@/services/surveyTestService';
 import {
   Card,
@@ -46,15 +46,15 @@ const SurveyDetailContent = () => {
   const [error, setError] = useState(null);
   const [selectedCalculationMethod, setSelectedCalculationMethod] =
     useState('riseAndFall');
+  const [isRecalculating, setIsRecalculating] = useState(false);
 
   useEffect(() => {
     fetchSurvey();
-  }, [surveyId, selectedCalculationMethod]);
+  }, [surveyId]);
 
   const fetchSurvey = async () => {
     setLoading(true);
     try {
-      // Here we're using the test service as fallback for development
       let response;
       try {
         response = await getSurveyById(surveyId, {
@@ -63,7 +63,6 @@ const SurveyDetailContent = () => {
       } catch (e) {
         console.log('Using test service as fallback');
         response = await getSurveyByIdTest('mock-survey-1');
-        // Adapt the test data to match the API response structure
         response = {
           data: {
             survey: response.data,
@@ -103,22 +102,37 @@ const SurveyDetailContent = () => {
   const handleCalculationMethodChange = (method) => {
     if (method !== selectedCalculationMethod) {
       setSelectedCalculationMethod(method);
-      // The fetch will happen automatically due to the useEffect dependency
-    } else {
-      fetchSurvey(); // Force refetch with the same method
     }
-
-    toast({
-      title: 'Calculation Method Changed',
-      description: `Using ${
-        method === 'heightOfCollimation'
-          ? 'Height of Collimation'
-          : 'Rise and Fall'
-      } method`,
-    });
   };
 
-  if (loading) {
+  const handleRecalculate = async (method) => {
+    setIsRecalculating(true);
+    try {
+      const calculationMethod = method || selectedCalculationMethod;
+
+      await recalculateSurvey(surveyId, calculationMethod);
+      await fetchSurvey();
+
+      toast({
+        title: 'Calculation Complete',
+        description: `Survey recalculated using ${
+          calculationMethod === 'heightOfCollimation'
+            ? 'Height of Collimation'
+            : 'Rise and Fall'
+        } method`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Calculation Error',
+        description: error.message || 'Failed to recalculate survey',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsRecalculating(false);
+    }
+  };
+
+  if (loading && !survey) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>
@@ -236,7 +250,9 @@ const SurveyDetailContent = () => {
           <CalculationMethodSelector
             currentMethod={selectedCalculationMethod}
             onMethodChange={handleCalculationMethodChange}
-            isLoading={loading}
+            onRecalculate={handleRecalculate}
+            isLoading={isRecalculating}
+            hasCalculationResults={!!survey?.summary}
           />
 
           {/* Survey metadata */}
