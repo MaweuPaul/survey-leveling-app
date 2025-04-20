@@ -30,9 +30,19 @@ function App() {
   return (
     <>
       <Routes>
-        {/* Root route - redirect based on authentication status */}
+        {/* Root route - show home page */}
         <Route
-          index
+          path="/"
+          element={
+            <Suspense fallback={<LoadingSpinner />}>
+              <Home />
+            </Suspense>
+          }
+        />
+
+        {/* Dashboard entry point - redirect based on authentication */}
+        <Route
+          path="/dashboard"
           element={
             isAuthenticated ? (
               <Navigate to="/level" replace />
@@ -72,15 +82,6 @@ function App() {
           element={
             <Suspense fallback={<LoadingSpinner />}>
               <ResetPassword />
-            </Suspense>
-          }
-        />
-
-        <Route
-          path="/home"
-          element={
-            <Suspense fallback={<LoadingSpinner />}>
-              <Home />
             </Suspense>
           }
         />
