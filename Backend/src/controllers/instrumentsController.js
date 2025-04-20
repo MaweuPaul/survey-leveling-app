@@ -1,9 +1,19 @@
+/**
+ * Instrument Controller - Primary controller for managing instrument operations
+ * This controller is imported in instrumentRoutes.js and handles all instrument-related operations:
+ * - Creating, reading, updating, and deleting instruments
+ * - Access control based on user role (admin, surveyor, or creator-only)
+ * - Calibration status tracking and reporting
+ */
+
 import mongoose from 'mongoose';
 import createError from 'http-errors';
 import { InstrumentDetails } from '../models/instrumentDetails.js';
-
-// Helper function to check if an ObjectId is valid
-const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+import {
+  hasInstrumentAccess,
+  buildInstrumentAccessFilter,
+  isValidObjectId,
+} from '../utils/accessControl.js';
 
 export const instrumentController = {
   // Create a new instrument
@@ -46,6 +56,18 @@ export const instrumentController = {
             'An instrument with this serial number already exists'
           )
         );
+      }
+
+      // For surveyors, ensure company matches their own company
+      if (req.user.role === 'surveyor' && req.user.company) {
+        if (company.toLowerCase() !== req.user.company.toLowerCase()) {
+          return next(
+            createError(
+              403,
+              'You can only create instruments for your own company'
+            )
+          );
+        }
       }
 
       // Create new instrument
@@ -92,8 +114,8 @@ export const instrumentController = {
       // Debug request
       console.log('GET /instruments query params:', req.query);
 
-      // Build filter object
-      const filter = {};
+      // Build access filter based on user role
+      const filter = buildInstrumentAccessFilter(req.user);
 
       // Debug user info
       console.log('User making request:', {
@@ -101,35 +123,6 @@ export const instrumentController = {
         role: req.user.role,
         company: req.user.company,
       });
-
-      if (req.user.role !== 'admin') {
-        if (req.user.role === 'surveyor') {
-          if (req.user.company) {
-            filter.company = new RegExp('^' + req.user.company + '$', 'i');
-            console.log(
-              'Applying surveyor filter by company (case-insensitive):',
-              req.user.company
-            );
-          }
-        } else {
-          try {
-            filter.createdBy = mongoose.Types.ObjectId(req.user.id);
-            console.log(
-              'Applying filter by creator ID (as ObjectId):',
-              req.user.id
-            );
-          } catch (e) {
-            // If conversion fails, use the string as is
-            filter.createdBy = req.user.id;
-            console.log(
-              'Applying filter by creator ID (as string):',
-              req.user.id
-            );
-          }
-        }
-      } else {
-        console.log('Admin user - no filters applied');
-      }
 
       // Add filters if provided
       if (type) filter.type = type;
@@ -152,10 +145,6 @@ export const instrumentController = {
 
       console.log('Final filter:', JSON.stringify(filter, null, 2));
 
-      // Check if there are any instruments in the collection at all
-      const totalInDb = await InstrumentDetails.countDocuments({});
-      console.log('Total instruments in DB (no filters):', totalInDb);
-
       // Calculate pagination
       const skip = (page - 1) * limit;
 
@@ -167,47 +156,6 @@ export const instrumentController = {
         .populate('createdBy', 'firstName lastName email');
 
       console.log('Found instruments count:', instruments.length);
-
-      // If no instruments found, let's check the first few instruments to see why they don't match
-      if (instruments.length === 0 && totalInDb > 0) {
-        const sampleInstruments = await InstrumentDetails.find({})
-          .limit(3)
-          .lean();
-        console.log(
-          'Sample instruments in DB:',
-          JSON.stringify(sampleInstruments, null, 2)
-        );
-
-        // Try a more lenient query just to see what's available for this user
-        console.log('Attempting more lenient query...');
-        let lenientFilter = {};
-
-        if (req.user.role === 'surveyor' && req.user.company) {
-          // Try partial company name match
-          lenientFilter.company = new RegExp(req.user.company, 'i');
-          const lenientResults = await InstrumentDetails.find(lenientFilter)
-            .limit(3)
-            .lean();
-          console.log(
-            'Lenient company results:',
-            lenientResults.length,
-            lenientResults
-          );
-        }
-
-        if (req.user.role !== 'admin' && req.user.role !== 'surveyor') {
-          // Try string comparison instead of ObjectId
-          lenientFilter = { createdBy: req.user.id };
-          const lenientResults = await InstrumentDetails.find(lenientFilter)
-            .limit(3)
-            .lean();
-          console.log(
-            'Lenient createdBy results:',
-            lenientResults.length,
-            lenientResults
-          );
-        }
-      }
 
       // Get total count for pagination
       const total = await InstrumentDetails.countDocuments(filter);
@@ -248,60 +196,11 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
-      // Debug
-      console.log('Found instrument:', {
-        id: instrument._id,
-        createdBy: instrument.createdBy,
-        company: instrument.company,
-      });
-      console.log('User requesting access:', {
-        id: req.user.id,
-        role: req.user.role,
-        company: req.user.company,
-      });
-
       // Check if user has permission to view this instrument
-      if (req.user.role !== 'admin' && req.user.role !== 'surveyor') {
-        const instrumentCreatorId =
-          instrument.createdBy._id || instrument.createdBy;
-        const userIdStr = req.user.id.toString();
-        const creatorIdStr = instrumentCreatorId.toString();
-
-        console.log('Comparing IDs:', {
-          userIdStr,
-          creatorIdStr,
-          match: userIdStr === creatorIdStr,
-        });
-
-        if (userIdStr !== creatorIdStr) {
-          return next(
-            createError(
-              403,
-              'You do not have permission to view this instrument'
-            )
-          );
-        }
-      }
-
-      // For surveyors, also check if company matches
-      if (req.user.role === 'surveyor') {
-        const userCompany = (req.user.company || '').toLowerCase();
-        const instrumentCompany = (instrument.company || '').toLowerCase();
-
-        console.log('Comparing companies for surveyor:', {
-          userCompany,
-          instrumentCompany,
-          match: userCompany === instrumentCompany,
-        });
-
-        if (userCompany !== instrumentCompany) {
-          return next(
-            createError(
-              403,
-              'You do not have permission to view instruments from other companies'
-            )
-          );
-        }
+      if (!hasInstrumentAccess(req.user, instrument)) {
+        return next(
+          createError(403, 'You do not have permission to view this instrument')
+        );
       }
 
       res.status(200).json({
@@ -331,37 +230,25 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
-      // Debug
-      console.log('Updating instrument:', {
-        id: instrument._id,
-        createdBy: instrument.createdBy,
-        company: instrument.company,
-      });
-      console.log('User performing update:', {
-        id: req.user.id,
-        role: req.user.role,
-        company: req.user.company,
-      });
-
       // Check if user has permission to update this instrument
-      if (req.user.role !== 'admin') {
-        // Compare IDs carefully - MongoDB ObjectId requires special comparison
-        const instrumentCreatorId =
-          instrument.createdBy._id || instrument.createdBy;
-        const userIdStr = req.user.id.toString();
-        const creatorIdStr = instrumentCreatorId.toString();
+      if (!hasInstrumentAccess(req.user, instrument)) {
+        return next(
+          createError(
+            403,
+            'You do not have permission to update this instrument'
+          )
+        );
+      }
 
-        console.log('Comparing IDs:', {
-          userIdStr,
-          creatorIdStr,
-          match: userIdStr === creatorIdStr,
-        });
-
-        if (userIdStr !== creatorIdStr) {
+      // For surveyors, ensure they can't change company to something else
+      if (req.user.role === 'surveyor' && updateData.company) {
+        if (
+          updateData.company.toLowerCase() !== req.user.company.toLowerCase()
+        ) {
           return next(
             createError(
               403,
-              'You do not have permission to update this instrument'
+              'You cannot change the company for this instrument'
             )
           );
         }
@@ -411,40 +298,14 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
-      // Debug
-      console.log('Deleting instrument:', {
-        id: instrument._id,
-        createdBy: instrument.createdBy,
-        company: instrument.company,
-      });
-      console.log('User performing delete:', {
-        id: req.user.id,
-        role: req.user.role,
-        company: req.user.company,
-      });
-
       // Check if user has permission to delete this instrument
-      if (req.user.role !== 'admin') {
-        // Compare IDs carefully - MongoDB ObjectId requires special comparison
-        const instrumentCreatorId =
-          instrument.createdBy._id || instrument.createdBy;
-        const userIdStr = req.user.id.toString();
-        const creatorIdStr = instrumentCreatorId.toString();
-
-        console.log('Comparing IDs:', {
-          userIdStr,
-          creatorIdStr,
-          match: userIdStr === creatorIdStr,
-        });
-
-        if (userIdStr !== creatorIdStr) {
-          return next(
-            createError(
-              403,
-              'You do not have permission to delete this instrument'
-            )
-          );
-        }
+      if (!hasInstrumentAccess(req.user, instrument)) {
+        return next(
+          createError(
+            403,
+            'You do not have permission to delete this instrument'
+          )
+        );
       }
 
       // Delete the instrument
@@ -463,60 +324,48 @@ export const instrumentController = {
   // Get calibration status summary
   getCalibrationStatus: async (req, res, next) => {
     try {
-      // Build filter based on user role
-      const filter = {};
-      if (req.user.role !== 'admin') {
-        if (req.user.role === 'surveyor') {
-          filter.company = req.user.company;
-        } else {
-          filter.createdBy = req.user.id;
-        }
-      }
+      // Build access filter based on user role
+      const accessFilter = buildInstrumentAccessFilter(req.user);
 
-      // Get current date
+      // Count instruments by calibration status
       const now = new Date();
 
-      // Calculate dates for different timeframes
-      const oneMonthFromNow = new Date();
-      oneMonthFromNow.setMonth(now.getMonth() + 1);
+      // Get upcoming calibrations (next 30 days)
+      const upcomingFilter = {
+        ...accessFilter,
+        nextCalibrationDate: {
+          $gt: now,
+          $lt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+        },
+      };
+      const upcomingCount = await InstrumentDetails.countDocuments(
+        upcomingFilter
+      );
 
-      const threeMonthsFromNow = new Date();
-      threeMonthsFromNow.setMonth(now.getMonth() + 3);
-
-      // Get calibration counts
-      const expired = await InstrumentDetails.countDocuments({
-        ...filter,
+      // Get overdue calibrations
+      const overdueFilter = {
+        ...accessFilter,
         nextCalibrationDate: { $lt: now },
-        status: { $ne: 'RETIRED' },
-      });
+      };
+      const overdueCount = await InstrumentDetails.countDocuments(
+        overdueFilter
+      );
 
-      const dueWithinOneMonth = await InstrumentDetails.countDocuments({
-        ...filter,
-        nextCalibrationDate: { $gte: now, $lte: oneMonthFromNow },
-        status: { $ne: 'RETIRED' },
-      });
-
-      const dueWithinThreeMonths = await InstrumentDetails.countDocuments({
-        ...filter,
-        nextCalibrationDate: { $gt: oneMonthFromNow, $lte: threeMonthsFromNow },
-        status: { $ne: 'RETIRED' },
-      });
-
-      const total = await InstrumentDetails.countDocuments(filter);
+      // Get total count
+      const totalCount = await InstrumentDetails.countDocuments(accessFilter);
 
       res.status(200).json({
         success: true,
         data: {
-          expired,
-          dueWithinOneMonth,
-          dueWithinThreeMonths,
-          upToDate: total - expired - dueWithinOneMonth - dueWithinThreeMonths,
-          total,
+          total: totalCount,
+          upcoming: upcomingCount,
+          overdue: overdueCount,
+          calibrated: totalCount - (upcomingCount + overdueCount),
         },
       });
     } catch (err) {
-      console.error('Error fetching calibration status:', err);
-      next(createError(500, 'Failed to fetch calibration status'));
+      console.error('Error getting calibration status:', err);
+      next(createError(500, 'Failed to get calibration status'));
     }
   },
 };
