@@ -24,6 +24,24 @@ export const getAccessToken = () => {
   return null;
 };
 
+export const clearAuthTokens = () => {
+  // Clear in-memory token
+  accessToken = null;
+
+  // Clear cookies
+  Cookies.remove('accessToken', { path: '/' });
+  Cookies.remove('userData', { path: '/' });
+  Cookies.remove('refreshToken', { path: '/' });
+
+  // Clear session storage
+  try {
+    sessionStorage.removeItem('accessToken');
+    sessionStorage.removeItem('user');
+  } catch (err) {
+    console.error('Error clearing session storage:', err);
+  }
+};
+
 export const instance = axios.create({
   baseURL: 'https://survey-leveling-app.onrender.com/api',
   headers: {
@@ -45,6 +63,12 @@ instance.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 );
+
+// Event to notify app about authentication failures
+export const authEvents = {
+  onLogout: null,
+  onAuthError: null,
+};
 
 // Interceptor — handle 401 and refresh
 instance.interceptors.response.use(
@@ -69,7 +93,17 @@ instance.interceptors.response.use(
       } catch (refreshError) {
         console.error('Refresh token failed:', refreshError);
 
-        // window.location.href = '/login'; // Optional: redirect to login
+        // Clear all auth tokens
+        clearAuthTokens();
+
+        // Trigger logout event for the app to handle
+        if (typeof authEvents.onLogout === 'function') {
+          authEvents.onLogout('refresh_token_failed');
+        } else {
+          // Fallback to redirect if event handler not set
+          window.location.href = '/login?reason=session_expired';
+        }
+
         return Promise.reject(refreshError);
       }
     }
