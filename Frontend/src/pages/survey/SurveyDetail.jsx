@@ -32,8 +32,6 @@ import {
   Edit,
   ChevronUp,
   ChevronDown,
-  AlertTriangle,
-  CheckCircle,
 } from 'lucide-react';
 import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
 
@@ -245,17 +243,6 @@ const SurveyDetailContent = () => {
                 Survey Details
               </CardTitle>
             </div>
-            <Badge
-              className={`px-3 py-1 ${
-                summary.isWithinTolerance
-                  ? 'bg-green-100 text-green-800 border-green-300'
-                  : 'bg-red-100 text-red-800 border-red-300'
-              }`}
-            >
-              {summary.isWithinTolerance
-                ? 'Within Tolerance'
-                : 'Outside Tolerance'}
-            </Badge>
           </div>
           <CardDescription className="text-gray-600 mt-1">
             ID: {surveyData.surveyId} •{' '}
@@ -326,9 +313,7 @@ const SurveyDetailContent = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Survey Type:</span>
-                  <span className="font-medium">
-                    {summary.isLoop ? 'Loop' : 'Traverse'}
-                  </span>
+                  <span className="font-medium">Levelling</span>
                 </div>
               </div>
             </div>
@@ -338,24 +323,26 @@ const SurveyDetailContent = () => {
                 Calculations
               </h3>
               <div className="space-y-2">
-                {!isHeightOfCollimation && (
-                  <>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Total Rise:</span>
-                      <span className="font-medium text-green-600">
-                        <ChevronUp size={16} className="inline mr-1" />
-                        {summary.riseSum.toFixed(3)} m
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Total Fall:</span>
-                      <span className="font-medium text-red-600">
-                        <ChevronDown size={16} className="inline mr-1" />
-                        {summary.fallSum.toFixed(3)} m
-                      </span>
-                    </div>
-                  </>
-                )}
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Total Rise:</span>
+                  <span className="font-medium text-green-600">
+                    <ChevronUp size={16} className="inline mr-1" />
+                    {summary.riseSum !== undefined
+                      ? summary.riseSum.toFixed(3)
+                      : '0.000'}{' '}
+                    m
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Total Fall:</span>
+                  <span className="font-medium text-red-600">
+                    <ChevronDown size={16} className="inline mr-1" />
+                    {summary.fallSum !== undefined
+                      ? summary.fallSum.toFixed(3)
+                      : '0.000'}{' '}
+                    m
+                  </span>
+                </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500">Calculation Method:</span>
                   <span className="font-medium">
@@ -364,23 +351,126 @@ const SurveyDetailContent = () => {
                       : 'Rise and Fall'}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Closing Error:</span>
-                  <span
-                    className={`font-medium ${
-                      summary.isWithinTolerance
-                        ? 'text-green-600'
-                        : 'text-red-600'
-                    }`}
-                  >
-                    {summary.closingError.toFixed(3)} m
-                  </span>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Detailed Survey Summary */}
+          <div className="mb-6">
+            <h3 className="text-base font-medium text-gray-800 mb-4 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
+              Survey Summary
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <div className="space-y-2 border p-4 rounded-md">
+                <h4 className="font-semibold text-sm text-gray-700 pb-2 border-b mb-3">
+                  Arithmetic Check
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">BS - FS:</span>
+                      <span className="font-medium">
+                        {summary.arithmeticCheck?.bsMinusFs?.toFixed(3) ||
+                          '0.000'}{' '}
+                        m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Last - First RL:</span>
+                      <span className="font-medium">
+                        {summary.arithmeticCheck?.lastMinusFirstRL?.toFixed(
+                          3
+                        ) || '0.000'}{' '}
+                        m
+                      </span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {!isHeightOfCollimation && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Rise - Fall:</span>
+                        <span className="font-medium">
+                          {summary.arithmeticCheck?.riseMinusFall?.toFixed(3) ||
+                            '0.000'}{' '}
+                          m
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Is Valid:</span>
+                      <span
+                        className={`font-medium ${
+                          summary.arithmeticCheck?.isValid
+                            ? 'text-green-600'
+                            : 'text-red-600'
+                        }`}
+                      >
+                        {summary.arithmeticCheck?.isValid ? 'Yes' : 'No'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Allowable Error:</span>
-                  <span className="font-medium">
-                    {summary.allowableError.toFixed(3)} m
-                  </span>
+              </div>
+
+              <div className="space-y-2 border p-4 rounded-md">
+                <h4 className="font-semibold text-sm text-gray-700 pb-2 border-b mb-3">
+                  Calculation Sums
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">BS Sum:</span>
+                      <span className="font-medium">
+                        {summary.calculations?.backSightSum?.toFixed(3) ||
+                          '0.000'}{' '}
+                        m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">FS Sum:</span>
+                      <span className="font-medium">
+                        {summary.calculations?.foreSightSum?.toFixed(3) ||
+                          '0.000'}{' '}
+                        m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">IS Sum:</span>
+                      <span className="font-medium">
+                        {summary.calculations?.intermediateSightSum?.toFixed(
+                          3
+                        ) || '0.000'}{' '}
+                        m
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Rise Sum:</span>
+                      <span className="font-medium text-green-600">
+                        {summary.calculations?.riseSum?.toFixed(3) || '0.000'} m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Fall Sum:</span>
+                      <span className="font-medium text-red-600">
+                        {summary.calculations?.fallSum?.toFixed(3) || '0.000'} m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Difference:</span>
+                      <span className="font-medium">
+                        {summary.calculations?.riseFallDifference?.toFixed(3) ||
+                          summary.calculations?.sumDifference?.toFixed(3) ||
+                          '0.000'}{' '}
+                        m
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -548,45 +638,6 @@ const SurveyDetailContent = () => {
               </Table>
             </div>
           </div>
-
-          {!summary.isWithinTolerance && (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-start gap-3">
-              <AlertTriangle
-                size={20}
-                className="text-red-600 flex-shrink-0 mt-0.5"
-              />
-              <div>
-                <h4 className="text-red-700 font-medium">
-                  Survey Outside Tolerance
-                </h4>
-                <p className="text-red-600 text-sm mt-1">
-                  This survey's closing error ({summary.closingError.toFixed(3)}
-                  m) exceeds the allowable tolerance (
-                  {summary.allowableError.toFixed(3)}m). Consider rechecking
-                  your measurements or adjusting the survey data.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {summary.isWithinTolerance && (
-            <div className="bg-green-50 border border-green-200 rounded-md p-4 flex items-start gap-3">
-              <CheckCircle
-                size={20}
-                className="text-green-600 flex-shrink-0 mt-0.5"
-              />
-              <div>
-                <h4 className="text-green-700 font-medium">
-                  Survey Within Tolerance
-                </h4>
-                <p className="text-green-600 text-sm mt-1">
-                  This survey's closing error ({summary.closingError.toFixed(3)}
-                  m) is within the allowable tolerance (
-                  {summary.allowableError.toFixed(3)}m).
-                </p>
-              </div>
-            </div>
-          )}
         </CardContent>
       </Card>
     </div>

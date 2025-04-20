@@ -170,6 +170,9 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
   const firstRL = calculatedPoints[0].reducedLevel;
   const levelDifference = Number((lastRL - firstRL).toFixed(3));
 
+  // Calculate closing error
+  const closingError = levelDifference;
+
   // Arithmetic check
   const arithmeticCheck = {
     bsMinusFs: sumDifference,
@@ -187,16 +190,17 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
       totalRise: riseSum,
       totalFall: fallSum,
       totalDistance,
+      closingError,
       arithmeticCheck,
       calculations: {
         backSightSum,
         foreSightSum,
         intermediateSightSum,
-        riseSum,
-        fallSum,
         sumDifference,
         riseFallDifference,
         levelDifference,
+        riseSum,
+        fallSum,
       },
     },
   };

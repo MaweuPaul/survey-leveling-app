@@ -132,6 +132,9 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
   const firstRL = calculatedPoints[0].reducedLevel;
   const levelDifference = Number((lastRL - firstRL).toFixed(3));
 
+  // Calculate closing error
+  const closingError = levelDifference;
+
   // Arithmetic check - for HoC method we only check BS-FS = LRL-FRL
   const arithmeticCheck = {
     bsMinusFs: sumDifference,
@@ -144,6 +147,7 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     summary: {
       totalPoints: points.length,
       totalDistance,
+      closingError,
       arithmeticCheck,
       calculations: {
         backSightSum,

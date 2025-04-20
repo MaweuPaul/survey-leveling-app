@@ -148,9 +148,17 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
       closingError: calculatedData.summary.closingError,
       isLoop: calculatedData.summary.isLoop || false,
       totalDistance: calculatedData.summary.totalDistance,
-      allowableError: calculatedData.summary.allowableError,
-      isWithinTolerance: calculatedData.summary.isWithinTolerance,
     };
+
+    // Add riseSum and fallSum if they exist (for Rise and Fall method)
+    if (finalCalculationType === 'riseAndFall') {
+      if (calculatedData.summary.totalRise !== undefined) {
+        cleanResponse.summary.riseSum = calculatedData.summary.totalRise;
+      }
+      if (calculatedData.summary.totalFall !== undefined) {
+        cleanResponse.summary.fallSum = calculatedData.summary.totalFall;
+      }
+    }
 
     // Add arithmetic check if available
     if (calculatedData.summary.arithmeticCheck) {
@@ -160,6 +168,15 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
           calculatedData.summary.arithmeticCheck.lastMinusFirstRL,
         isValid: calculatedData.summary.arithmeticCheck.isValid,
       };
+
+      // Add rise-fall difference for Rise and Fall method
+      if (
+        finalCalculationType === 'riseAndFall' &&
+        calculatedData.summary.arithmeticCheck.riseMinusFall !== undefined
+      ) {
+        cleanResponse.summary.arithmeticCheck.riseMinusFall =
+          calculatedData.summary.arithmeticCheck.riseMinusFall;
+      }
     }
 
     // Add calculation sums
@@ -172,6 +189,24 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
         sumDifference: calculatedData.summary.calculations.sumDifference,
         levelDifference: calculatedData.summary.calculations.levelDifference,
       };
+
+      // Add rise and fall sums for the Rise and Fall method
+      if (finalCalculationType === 'riseAndFall') {
+        if (calculatedData.summary.calculations.riseSum !== undefined) {
+          cleanResponse.summary.calculations.riseSum =
+            calculatedData.summary.calculations.riseSum;
+        }
+        if (calculatedData.summary.calculations.fallSum !== undefined) {
+          cleanResponse.summary.calculations.fallSum =
+            calculatedData.summary.calculations.fallSum;
+        }
+        if (
+          calculatedData.summary.calculations.riseFallDifference !== undefined
+        ) {
+          cleanResponse.summary.calculations.riseFallDifference =
+            calculatedData.summary.calculations.riseFallDifference;
+        }
+      }
     }
   }
 
@@ -199,9 +234,7 @@ export const getAllSurveys = async (req, res) => {
     const simplifiedSurveys = surveys.map((survey) => {
       // Check if calculations exist and have complete data
       const hasCompleteCalculations =
-        survey.calculations &&
-        (survey.calculations.isWithinTolerance !== undefined ||
-          survey.calculations.closingError !== undefined);
+        survey.calculations && survey.calculations.closingError !== undefined;
 
       return {
         _id: survey._id,
@@ -217,7 +250,6 @@ export const getAllSurveys = async (req, res) => {
         pointCount: survey.points ? survey.points.length : 0,
         calculations: survey.calculations
           ? {
-              isWithinTolerance: survey.calculations.isWithinTolerance,
               closingError: survey.calculations.closingError,
               calculationType: survey.calculations.calculationType,
               isCalculated: hasCompleteCalculations,
@@ -488,8 +520,6 @@ export const createSurvey = async (req, res) => {
         // If calculations were successful, update status to completed
         if (calculatedData && calculatedData.summary) {
           survey.status = 'completed';
-          survey.calculations.isWithinTolerance =
-            calculatedData.summary.isWithinTolerance;
           survey.calculations.closingError =
             calculatedData.summary.closingError;
           survey.calculations.lastCalculated = new Date();
@@ -732,8 +762,6 @@ export const updateSurvey = async (req, res) => {
           updatedSurvey.calculations = updatedSurvey.calculations || {};
           updatedSurvey.calculations.calculationType = calculationType;
           updatedSurvey.calculations.lastCalculated = new Date();
-          updatedSurvey.calculations.isWithinTolerance =
-            calculatedData.summary.isWithinTolerance;
           updatedSurvey.calculations.closingError =
             calculatedData.summary.closingError;
 

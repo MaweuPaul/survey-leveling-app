@@ -269,6 +269,9 @@ const ViewSurveyContent = () => {
         // Also update the selected calculation method to match the response
         const newCalcType = getCalculationTypeFromData(updateResponse.data);
         setSelectedCalculationMethod(newCalcType);
+
+        // Update lastCalculationTime to force a refresh
+        setLastCalculationTime(Date.now());
       } else {
         // If for some reason we don't have data in the response, force a refetch
         await queryClient.removeQueries(['survey', surveyId]);
@@ -306,16 +309,7 @@ const ViewSurveyContent = () => {
     // Just update the selected method without triggering calculation
     setSelectedCalculationMethod(method);
 
-    // Only show toast when changing methods, not when recalculating
-    const displayMethodName =
-      method === 'hoc' || method === 'heightOfCollimation'
-        ? 'Height of Collimation'
-        : 'Rise and Fall';
-
-    toast({
-      title: 'Calculation Method Changed',
-      description: `Selected method: ${displayMethodName}. Click "Recalculate" to apply.`,
-    });
+    // Don't show toast - the component will handle the UI feedback
   };
 
   // Handler to calculate using current method
@@ -382,9 +376,16 @@ const ViewSurveyContent = () => {
     surveyData?.calculations?.calculationType === 'heightOfCollimation' ||
     surveyData?.calculations?.calculationType === 'hoc';
 
+  // Get the original calculation type for comparison
+  const originalCalculationType =
+    surveyData?.calculationType ||
+    surveyData?.calculations?.calculationType ||
+    'riseAndFall';
+
   // Debug the current calculation method
   console.log('Current calculation method state:', {
     selectedMethod: selectedCalculationMethod,
+    originalType: originalCalculationType,
     surveyCalculationType: surveyData?.calculations?.calculationType,
     isHeightOfCollimation: isHeightOfCollimation,
   });
@@ -520,13 +521,14 @@ const ViewSurveyContent = () => {
 
       {/* Survey Calculation Section */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="p-6">
+        <div className="p-4">
           <CalculationMethodSelector
             currentMethod={selectedCalculationMethod}
             onMethodChange={handleCalculationMethodChange}
             isLoading={isRecalculating}
             hasCalculationResults={hasCalculationResults}
             onRecalculate={handleRecalculate}
+            activeMethod={originalCalculationType}
           />
         </div>
       </div>
@@ -593,9 +595,7 @@ const ViewSurveyContent = () => {
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Survey Type:</span>
-                <span className="font-medium">
-                  {summary.isLoop ? 'Loop' : 'Traverse'}
-                </span>
+                <span className="font-medium">Levelling</span>
               </div>
             </div>
           </CardContent>
@@ -612,18 +612,24 @@ const ViewSurveyContent = () => {
                 <span className="text-gray-500">Total Rise:</span>
                 <span className="font-medium text-green-600 flex items-center">
                   <ChevronUp size={14} className="mr-1" />
-                  {formatValue(summary.calculations?.totalRise || 0)} m
+                  {formatValue(
+                    summary.riseSum || summary.calculations?.riseSum || 0
+                  )}{' '}
+                  m
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Total Fall:</span>
                 <span className="font-medium text-red-600 flex items-center">
                   <ChevronDown size={14} className="mr-1" />
-                  {formatValue(summary.calculations?.totalFall || 0)} m
+                  {formatValue(
+                    summary.fallSum || summary.calculations?.fallSum || 0
+                  )}{' '}
+                  m
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Calculation Method:</span>
+                <span className="text-gray-500">Method:</span>
                 <span className="font-medium">
                   {isHeightOfCollimation
                     ? 'Height of Collimation'
@@ -631,21 +637,17 @@ const ViewSurveyContent = () => {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Closing Error:</span>
+                <span className="text-gray-500">Status:</span>
                 <span
                   className={`font-medium ${
-                    summary.isWithinTolerance
+                    summary.arithmeticCheck?.isValid
                       ? 'text-green-600'
                       : 'text-red-600'
                   }`}
                 >
-                  {formatValue(summary.closingError)} m
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Allowable Error:</span>
-                <span className="font-medium">
-                  {formatValue(summary.allowableError)} m
+                  {summary.arithmeticCheck?.isValid
+                    ? 'Valid'
+                    : 'Requires Review'}
                 </span>
               </div>
             </div>
@@ -653,54 +655,105 @@ const ViewSurveyContent = () => {
         </Card>
       </div>
 
-      {/* Arithmetic Check and Calculation Sums */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Arithmetic Check */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Arithmetic Check</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-500">BS - FS:</span>
-                <span className="font-medium">
-                  {formatValue(summary.arithmeticCheck?.bsMinusFs)} m
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Last - First RL:</span>
-                <span className="font-medium">
-                  {formatValue(summary.arithmeticCheck?.lastMinusFirstRL)} m
-                </span>
+      {/* Survey Summary */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">Survey Summary</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <h3 className="font-semibold text-sm text-gray-700 pb-2 border-b mb-3">
+                Arithmetic Check
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">BS - FS:</span>
+                    <span className="font-medium">
+                      {formatValue(summary.arithmeticCheck?.bsMinusFs)} m
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Last - First RL:</span>
+                    <span className="font-medium">
+                      {formatValue(summary.arithmeticCheck?.lastMinusFirstRL)} m
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Is Valid:</span>
+                    <span
+                      className={`font-medium ${
+                        summary.arithmeticCheck?.isValid
+                          ? 'text-green-600'
+                          : 'text-red-600'
+                      }`}
+                    >
+                      {summary.arithmeticCheck?.isValid ? 'Yes' : 'No'}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Calculation Sums */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Calculation Sums</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-gray-500">BS Sum:</span>
-                <span className="font-medium">
-                  {formatValue(summary.calculations?.backSightSum)} m
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">FS Sum:</span>
-                <span className="font-medium">
-                  {formatValue(summary.calculations?.foreSightSum)} m
-                </span>
+            <div>
+              <h3 className="font-semibold text-sm text-gray-700 pb-2 border-b mb-3">
+                Detailed Calculations
+              </h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">BS Sum:</span>
+                    <span className="font-medium">
+                      {formatValue(summary.calculations?.backSightSum)} m
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">FS Sum:</span>
+                    <span className="font-medium">
+                      {formatValue(summary.calculations?.foreSightSum)} m
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">IS Sum:</span>
+                    <span className="font-medium">
+                      {formatValue(summary.calculations?.intermediateSightSum)}{' '}
+                      m
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Rise Sum:</span>
+                    <span className="font-medium text-green-600">
+                      {formatValue(summary.calculations?.riseSum)} m
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Fall Sum:</span>
+                    <span className="font-medium text-red-600">
+                      {formatValue(summary.calculations?.fallSum)} m
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Difference:</span>
+                    <span className="font-medium">
+                      {formatValue(
+                        summary.calculations?.riseFallDifference ||
+                          summary.calculations?.sumDifference
+                      )}{' '}
+                      m
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Survey Points Table */}
       <Card>
