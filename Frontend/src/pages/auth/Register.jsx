@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { EyeClosedIcon, EyeOffIcon, Loader2 } from 'lucide-react';
+import {
+  EyeClosedIcon,
+  Loader2,
+  CheckCircle,
+  XCircle,
+  EyeOffIcon,
+} from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
+import { useToast } from '@/Hooks/use-toast';
 
 import image1 from '../../../public/image1.png';
 
@@ -19,16 +26,24 @@ const Register = () => {
   });
   const [formErrors, setFormErrors] = useState({});
   const { registerUser, error, loading, isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [passwordStrength, setPasswordStrength] = useState({
+    score: 0,
+    hasMinLength: false,
+    hasNumber: false,
+    hasSpecial: false,
+    hasUppercase: false,
+  });
+  const [registrationComplete, setRegistrationComplete] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Redirect if already authenticated
-  if (isAuthenticated) {
-    // Navigate to the dashboard
+  // Only redirect authenticated users who did not just register
+  if (isAuthenticated && !registrationComplete) {
     return <Navigate to="/level" replace />;
   }
 
@@ -40,12 +55,46 @@ const Register = () => {
     setShowConfirmPassword(!showConfirmPassword);
   };
 
-  // Get the return URL from location state, or default to instrument-details
-  const from = location.state?.from || '/instrument-details';
-
   const handleChange = (e) => {
     const { name, value } = e.target;
+
+    // Clear error when user starts typing
+    if (formErrors[name]) {
+      setFormErrors((prev) => {
+        const newErrors = { ...prev };
+        delete newErrors[name];
+        return newErrors;
+      });
+    }
+
     setFormData((prev) => ({ ...prev, [name]: value }));
+
+    // Check password strength on change
+    if (name === 'password') {
+      checkPasswordStrength(value);
+    }
+  };
+
+  const checkPasswordStrength = (password) => {
+    const hasMinLength = password.length >= 8;
+    const hasNumber = /\d/.test(password);
+    const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+    const hasUppercase = /[A-Z]/.test(password);
+
+    // Calculate score (0-4)
+    let score = 0;
+    if (hasMinLength) score++;
+    if (hasNumber) score++;
+    if (hasSpecial) score++;
+    if (hasUppercase) score++;
+
+    setPasswordStrength({
+      score,
+      hasMinLength,
+      hasNumber,
+      hasSpecial,
+      hasUppercase,
+    });
   };
 
   const validateForm = () => {
@@ -71,18 +120,23 @@ const Register = () => {
       errors.lastName = 'Last name must be between 2 and 50 characters';
     }
 
+    // Email validation
     if (!formData.email) {
       errors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       errors.email = 'Invalid email format';
     }
 
+    // Password validation
     if (!formData.password) {
       errors.password = 'Password is required';
     } else if (formData.password.length < 8) {
       errors.password = 'Password must be at least 8 characters';
+    } else if (passwordStrength.score < 3) {
+      errors.password = 'Password is too weak';
     }
 
+    // Password confirmation
     if (formData.password !== formData.confirmPassword) {
       errors.confirmPassword = 'Passwords do not match';
     }
@@ -108,10 +162,29 @@ const Register = () => {
         password: formData.password,
         role: 'surveyor',
       });
+
+      // Show success toast
+      toast({
+        title: 'Registration successful!',
+        description: 'Setting up your account...',
+        variant: 'success',
+      });
+
+      // Mark registration as complete to prevent redirect logic from overriding
+      setRegistrationComplete(true);
+
       // Navigate to instrument details page after successful registration
-      navigate(from, { replace: true });
+
+      setTimeout(() => {
+        navigate('/instrument-details', { replace: true });
+      }, 100);
     } catch (err) {
       // Error handling is done in useAuth hook
+      toast({
+        title: 'Registration failed',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -133,6 +206,16 @@ const Register = () => {
       opacity: 1,
       transition: { type: 'spring', stiffness: 300, damping: 24 },
     },
+  };
+
+  // Get password strength color
+  const getPasswordStrengthColor = () => {
+    const { score } = passwordStrength;
+    if (score === 0) return 'bg-gray-200';
+    if (score === 1) return 'bg-red-500';
+    if (score === 2) return 'bg-orange-500';
+    if (score === 3) return 'bg-yellow-500';
+    return 'bg-green-500';
   };
 
   return (
@@ -198,7 +281,11 @@ const Register = () => {
                   placeholder="John"
                   value={formData.firstName}
                   onChange={handleChange}
-                  className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                  className={`rounded-xl bg-gray-50 border-gray-200 h-12 px-4 ${
+                    formErrors.firstName
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                      : ''
+                  }`}
                 />
                 {formErrors.firstName && (
                   <p className="text-sm text-red-500 mt-1">
@@ -218,7 +305,11 @@ const Register = () => {
                   placeholder="Doe"
                   value={formData.lastName}
                   onChange={handleChange}
-                  className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                  className={`rounded-xl bg-gray-50 border-gray-200 h-12 px-4 ${
+                    formErrors.lastName
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                      : ''
+                  }`}
                 />
                 {formErrors.lastName && (
                   <p className="text-sm text-red-500 mt-1">
@@ -236,7 +327,11 @@ const Register = () => {
                 placeholder="your.email@example.com"
                 value={formData.email}
                 onChange={handleChange}
-                className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                className={`rounded-xl bg-gray-50 border-gray-200 h-12 px-4 ${
+                  formErrors.email
+                    ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                    : ''
+                }`}
               />
               {formErrors.email && (
                 <p className="text-sm text-red-500 mt-1">
@@ -250,18 +345,22 @@ const Register = () => {
                 Password
               </label>
               <div className="relative">
-                <input
+                <Input
                   type={showPassword ? 'text' : 'password'}
                   name="password"
-                  placeholder="••••••••••••••••••"
+                  placeholder="Create a secure password"
                   value={formData.password}
                   onChange={handleChange}
-                  className="rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-yellow-500 h-12 px-4 w-full pr-12"
+                  className={`rounded-xl bg-gray-50 border-gray-200 h-12 pr-10 ${
+                    formErrors.password
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                      : ''
+                  }`}
                 />
                 <button
                   type="button"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
                   onClick={togglePassword}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500"
                 >
                   {showPassword ? (
                     <EyeOffIcon size={20} />
@@ -270,6 +369,86 @@ const Register = () => {
                   )}
                 </button>
               </div>
+
+              {/* Password strength indicator */}
+              {formData.password && (
+                <div className="mt-2">
+                  <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${getPasswordStrengthColor()}`}
+                      style={{ width: `${passwordStrength.score * 25}%` }}
+                    ></div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    <div className="flex items-center text-xs">
+                      {passwordStrength.hasMinLength ? (
+                        <CheckCircle className="h-3.5 w-3.5 text-green-500 mr-1" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-gray-400 mr-1" />
+                      )}
+                      <span
+                        className={
+                          passwordStrength.hasMinLength
+                            ? 'text-green-600'
+                            : 'text-gray-500'
+                        }
+                      >
+                        At least 8 characters
+                      </span>
+                    </div>
+                    <div className="flex items-center text-xs">
+                      {passwordStrength.hasNumber ? (
+                        <CheckCircle className="h-3.5 w-3.5 text-green-500 mr-1" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-gray-400 mr-1" />
+                      )}
+                      <span
+                        className={
+                          passwordStrength.hasNumber
+                            ? 'text-green-600'
+                            : 'text-gray-500'
+                        }
+                      >
+                        Contains number
+                      </span>
+                    </div>
+                    <div className="flex items-center text-xs">
+                      {passwordStrength.hasUppercase ? (
+                        <CheckCircle className="h-3.5 w-3.5 text-green-500 mr-1" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-gray-400 mr-1" />
+                      )}
+                      <span
+                        className={
+                          passwordStrength.hasUppercase
+                            ? 'text-green-600'
+                            : 'text-gray-500'
+                        }
+                      >
+                        Contains uppercase letter
+                      </span>
+                    </div>
+                    <div className="flex items-center text-xs">
+                      {passwordStrength.hasSpecial ? (
+                        <CheckCircle className="h-3.5 w-3.5 text-green-500 mr-1" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 text-gray-400 mr-1" />
+                      )}
+                      <span
+                        className={
+                          passwordStrength.hasSpecial
+                            ? 'text-green-600'
+                            : 'text-gray-500'
+                        }
+                      >
+                        Contains special character
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {formErrors.password && (
                 <p className="text-sm text-red-500 mt-1">
                   • {formErrors.password}
@@ -282,18 +461,22 @@ const Register = () => {
                 Confirm Password
               </label>
               <div className="relative">
-                <input
+                <Input
                   type={showConfirmPassword ? 'text' : 'password'}
                   name="confirmPassword"
-                  placeholder="••••••••••••••••••"
+                  placeholder="Confirm your password"
                   value={formData.confirmPassword}
                   onChange={handleChange}
-                  className="rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-yellow-500 h-12 px-4 w-full pr-12"
+                  className={`rounded-xl bg-gray-50 border-gray-200 h-12 pr-10 ${
+                    formErrors.confirmPassword
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                      : ''
+                  }`}
                 />
                 <button
                   type="button"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
                   onClick={toggleConfirmPassword}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500"
                 >
                   {showConfirmPassword ? (
                     <EyeOffIcon size={20} />
@@ -309,205 +492,100 @@ const Register = () => {
               )}
             </motion.div>
 
-            <motion.div className="flex items-center" variants={itemVariants}>
-              <input
-                type="checkbox"
-                id="terms"
-                checked={termsAccepted}
-                onChange={() => setTermsAccepted(!termsAccepted)}
-                className="h-4 w-4 rounded border-gray-300 text-yellow-500 focus:ring-yellow-500"
-              />
-              <label
-                htmlFor="terms"
-                className="ml-2 block text-sm text-gray-600"
-              >
-                I agree to the{' '}
-                <a href="/terms" className="text-blue-600 hover:underline">
-                  Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="/privacy" className="text-blue-600 hover:underline">
-                  Privacy Policy
-                </a>
-              </label>
+            <motion.div variants={itemVariants}>
+              <div className="flex items-start mb-2">
+                <div className="flex items-center h-5">
+                  <input
+                    id="terms"
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={() => setTermsAccepted(!termsAccepted)}
+                    className="w-4 h-4 bg-gray-50 rounded border-gray-300 focus:ring-yellow-500 text-yellow-500"
+                  />
+                </div>
+                <label htmlFor="terms" className="ml-2 text-sm text-gray-600">
+                  I agree to the{' '}
+                  <NavLink
+                    to="/terms"
+                    className="text-yellow-500 hover:text-yellow-700"
+                  >
+                    Terms of Service
+                  </NavLink>{' '}
+                  and{' '}
+                  <NavLink
+                    to="/privacy"
+                    className="text-yellow-500 hover:text-yellow-700"
+                  >
+                    Privacy Policy
+                  </NavLink>
+                </label>
+              </div>
+              {formErrors.terms && (
+                <p className="text-sm text-red-500 mt-1">
+                  • {formErrors.terms}
+                </p>
+              )}
             </motion.div>
-            {formErrors.terms && (
-              <motion.p
-                className="text-sm text-red-500 mt-1"
-                variants={itemVariants}
-              >
-                • {formErrors.terms}
-              </motion.p>
-            )}
 
             <motion.div variants={itemVariants}>
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium h-12 rounded-xl"
+                className="w-full h-12 bg-yellow-500 hover:bg-yellow-600 rounded-xl font-medium transition-colors"
               >
                 {loading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating Account...
+                  </>
                 ) : (
                   'Create Account'
                 )}
               </Button>
             </motion.div>
 
-            <motion.div
-              className="text-center text-sm text-gray-500 mt-4 mb-4"
-              variants={itemVariants}
-            >
-              Or sign up with
-            </motion.div>
-
-            <motion.div
-              className="grid grid-cols-2 gap-3"
-              variants={itemVariants}
-            >
-              <button
-                type="button"
-                className="flex items-center justify-center bg-white border border-gray-200 rounded-xl h-12 hover:bg-gray-50"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  className="mr-2"
+            <motion.div variants={itemVariants} className="text-center">
+              <p className="text-gray-600 text-sm">
+                Already have an account?{' '}
+                <NavLink
+                  to="/login"
+                  className="text-yellow-500 hover:text-yellow-700 font-medium"
                 >
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
-                </svg>
-                Google
-              </button>
-
-              <button
-                type="button"
-                className="flex items-center justify-center bg-white border border-gray-200 rounded-xl h-12 hover:bg-gray-50"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  className="mr-2 text-blue-600"
-                  fill="currentColor"
-                >
-                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                </svg>
-                Facebook
-              </button>
-            </motion.div>
-
-            <motion.div
-              className="text-center text-sm mt-6"
-              variants={itemVariants}
-            >
-              <span className="text-gray-500">Already have an account?</span>{' '}
-              <NavLink to="/login" className="text-blue-600 hover:underline">
-                Sign in
-              </NavLink>
+                  Log in
+                </NavLink>
+              </p>
             </motion.div>
           </motion.form>
         </motion.div>
 
-        {/* Right side image/info */}
-        <div className="hidden lg:block w-1/2 bg-yellow-300 relative">
-          <motion.div
-            className="absolute inset-0 flex items-center justify-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-          >
-            <div className="w-full h-full p-8">
-              <img
-                src={image1}
-                alt="Surveying equipment"
-                className="w-full h-full object-cover rounded-xl shadow-lg"
-              />
+        {/* Right side image */}
+        <motion.div
+          className="hidden lg:block lg:w-1/2 bg-yellow-50 relative"
+          initial={{ x: 100, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.3 }}
+        >
+          <img
+            src={image1}
+            alt="Surveyor working with equipment"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
 
-              <motion.div
-                className="absolute top-6 left-12"
-                initial={{ y: -20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.7, duration: 0.6 }}
-              >
-                <div className="bg-white py-2 px-3 rounded-lg shadow-md">
-                  <div className="text-xs text-gray-500 mb-1">Get Started</div>
-                  <div className="text-sm font-medium">
-                    Complete Your Profile
-                  </div>
-                  <div className="flex items-center mt-2">
-                    <div className="w-2 h-2 rounded-full bg-green-400 mr-1"></div>
-                    <div className="text-xs text-gray-500">Step 1 of 3</div>
-                  </div>
-                </div>
-              </motion.div>
+          <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/20 to-transparent"></div>
 
-              <motion.div
-                className="absolute bottom-20 left-12"
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.9, duration: 0.6 }}
-              >
-                <div className="bg-yellow-400 text-black p-3 rounded-lg shadow-lg">
-                  <div className="font-medium mb-1">Why join Surveyor?</div>
-                  <ul className="text-sm space-y-1">
-                    <li className="flex items-center">
-                      <span className="mr-1">✓</span> Access to advanced tools
-                    </li>
-                    <li className="flex items-center">
-                      <span className="mr-1">✓</span> Cloud storage for projects
-                    </li>
-                    {/* <li className="flex items-center">
-                      <span className="mr-1">✓</span> Team collaboration
-                    </li> */}
-                  </ul>
-                </div>
-              </motion.div>
-
-              <motion.div
-                className="absolute top-1/3 right-12"
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 1.1, duration: 0.6 }}
-              >
-                <div className="bg-white rounded-full p-3 shadow-lg">
-                  <div className="w-16 h-16 flex items-center justify-center bg-yellow-100 rounded-full">
-                    <svg
-                      width="32"
-                      height="32"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="text-yellow-600"
-                    >
-                      <circle cx="12" cy="12" r="10"></circle>
-                      <line x1="2" y1="12" x2="22" y2="12"></line>
-                      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                    </svg>
-                  </div>
-                </div>
-              </motion.div>
+          <div className="absolute bottom-0 left-0 right-0 p-10 bg-gradient-to-t from-black/80 to-transparent text-white">
+            <h2 className="text-3xl font-bold mb-3">Precision Surveying</h2>
+            <p className="mb-5">
+              Join thousands of professional surveyors who trust our platform
+              for accurate leveling and precision measurements.
+            </p>
+            <div className="flex space-x-2">
+              <div className="w-2 h-2 rounded-full bg-white"></div>
+              <div className="w-2 h-2 rounded-full bg-white/50"></div>
+              <div className="w-2 h-2 rounded-full bg-white/50"></div>
             </div>
-          </motion.div>
-        </div>
+          </div>
+        </motion.div>
       </motion.div>
     </div>
   );

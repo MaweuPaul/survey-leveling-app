@@ -4,14 +4,14 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  EyeClosed,
   EyeClosedIcon,
-  EyeOff,
   EyeOffIcon,
   Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
-import SurveyorLogo from '@/components/logo';
+import { SurveyorLogoWithTagline } from '@/components/logo';
+import { useToast } from '@/Hooks/use-toast';
 
 import image2 from '../../../public/image2.png';
 
@@ -21,9 +21,36 @@ const Login = () => {
   const [formErrors, setFormErrors] = useState({});
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState(null);
   const { loginUser, error, loading, isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Check URL parameters for session expiration messages
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const reason = params.get('reason');
+
+    if (reason) {
+      let message = 'Please log in again to continue.';
+
+      // Set specific messages based on reason
+      if (reason === 'session_expired') {
+        message = 'Your session has expired. Please log in again.';
+      } else if (reason === 'refresh_token_failed') {
+        message =
+          'Your authentication token could not be refreshed. Please log in again.';
+      }
+
+      setSessionMessage(message);
+
+      // Clean up the URL
+      const url = new URL(window.location);
+      url.searchParams.delete('reason');
+      window.history.replaceState({}, '', url);
+    }
+  }, [location]);
 
   // Redirect if already authenticated
   if (isAuthenticated) {
@@ -66,8 +93,20 @@ const Login = () => {
       await loginUser({ email, password, rememberMe });
       // Redirect to the page user was trying to access
       navigate(from, { replace: true });
+
+      // Show success toast
+      toast({
+        title: 'Login successful!',
+        description: 'Welcome back to your account',
+        variant: 'success',
+      });
     } catch (err) {
       // Error handling is already done in useAuth
+      toast({
+        title: 'Login failed',
+        description: 'Please check your credentials and try again.',
+        variant: 'destructive',
+      });
     }
   };
 
@@ -107,7 +146,7 @@ const Login = () => {
           animate="visible"
         >
           <motion.div className="mb-2" variants={itemVariants}>
-            <SurveyorLogo />
+            <SurveyorLogoWithTagline />
           </motion.div>
 
           <motion.div className="mb-8" variants={itemVariants}>
@@ -119,9 +158,20 @@ const Login = () => {
             </p>
           </motion.div>
 
+          {/* Session expiration message */}
+          {sessionMessage && (
+            <motion.div
+              className="bg-amber-100 text-amber-800 p-3 rounded-lg mb-4 flex items-start"
+              variants={itemVariants}
+            >
+              <AlertTriangle className="h-5 w-5 mr-2 flex-shrink-0 mt-0.5" />
+              <span>{sessionMessage}</span>
+            </motion.div>
+          )}
+
           {error && (
             <motion.div
-              className="bg-red-100 text-red-700 p-3 rounded mb-4"
+              className="bg-red-100 text-red-700 p-3 rounded-lg mb-4"
               variants={itemVariants}
             >
               {error}
@@ -140,7 +190,11 @@ const Login = () => {
                 placeholder="your.email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="rounded-xl !bg-gray-50 border-solid !border-gray-500 focus:outline-none focus:ring-2 focus:ring-yellow-500 h-12 px-4 w-full pr-12"
+                className={`rounded-xl bg-gray-50 border-gray-200 h-12 px-4 ${
+                  formErrors.email
+                    ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                    : 'focus:ring-yellow-500 focus:border-yellow-500'
+                }`}
               />
               {formErrors.email && (
                 <p className="text-sm text-red-500 mt-1">
@@ -149,30 +203,34 @@ const Login = () => {
               )}
             </motion.div>
 
-            <motion.div variants={itemVariants} className="relative ">
+            <motion.div variants={itemVariants} className="relative">
               <label className="block text-sm text-gray-500 mb-1">
                 Password
               </label>
-
-              <button
-                type="button"
-                onClick={togglePassword}
-                className="absolute right-3 top-1/2 transform -transalate-y-1/2"
-              >
-                {showPassword ? (
-                  <EyeOffIcon size={20} />
-                ) : (
-                  <EyeClosedIcon size={20} />
-                )}
-              </button>
-
-              <Input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="••••••••••••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 !focus:ring-yellow-500 h-12 px-4 w-full pr-12"
-              />
+              <div className="relative">
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••••••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`rounded-xl bg-gray-50 border-gray-200 h-12 pr-10 ${
+                    formErrors.password
+                      ? 'border-red-300 focus:border-red-500 focus:ring-red-100'
+                      : 'focus:ring-yellow-500 focus:border-yellow-500'
+                  }`}
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  onClick={togglePassword}
+                >
+                  {showPassword ? (
+                    <EyeOffIcon size={20} />
+                  ) : (
+                    <EyeClosedIcon size={20} />
+                  )}
+                </button>
+              </div>
               {formErrors.password && (
                 <p className="text-sm text-red-500 mt-1">
                   • {formErrors.password}
@@ -202,7 +260,7 @@ const Login = () => {
               <div className="text-sm">
                 <NavLink
                   to="/forgot-password"
-                  className="text-blue-600 hover:underline"
+                  className="text-yellow-500 hover:text-yellow-700"
                 >
                   Forgot password?
                 </NavLink>
@@ -213,10 +271,13 @@ const Login = () => {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-yellow-400 hover:bg-yellow-500 text-black font-medium h-12 rounded-xl"
+                className="w-full h-12 bg-yellow-500 hover:bg-yellow-600 text-white font-medium rounded-xl transition-colors"
               >
                 {loading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
                 ) : (
                   'Sign in'
                 )}
@@ -286,7 +347,10 @@ const Login = () => {
               variants={itemVariants}
             >
               <span className="text-gray-500">Don't have an account?</span>{' '}
-              <NavLink to="/register" className="text-blue-600 hover:underline">
+              <NavLink
+                to="/register"
+                className="text-yellow-500 hover:text-yellow-700 font-medium"
+              >
                 Create account
               </NavLink>
             </motion.div>
@@ -294,80 +358,33 @@ const Login = () => {
         </motion.div>
 
         {/* Right side image */}
-        <div className="hidden lg:block w-1/2 bg-yellow-300 relative">
-          <motion.div
-            className="absolute inset-0 flex items-center justify-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-          >
-            <div className="w-full h-full p-8">
-              <img
-                src={image2}
-                alt="Survey team"
-                className="w-full h-full object-cover rounded-xl shadow-lg"
-              />
+        <motion.div
+          className="hidden lg:block lg:w-1/2 bg-yellow-50 relative"
+          initial={{ x: 100, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.3 }}
+        >
+          <img
+            src={image2}
+            alt="Survey team"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
 
-              <motion.div
-                className="absolute top-6 right-12"
-                initial={{ y: -20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.7, duration: 0.6 }}
-              >
-                <div className="bg-yellow-400 text-black py-2 px-3 rounded-lg shadow-md text-sm flex items-center">
-                  <span className="mr-1">🔍</span> Your Surveyor Dashboard
-                  <span className="ml-2 text-xs text-gray-700">
-                    1 new notification
-                  </span>
-                </div>
-              </motion.div>
+          <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/20 to-transparent"></div>
 
-              <motion.div
-                className="absolute bottom-20 right-12"
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.9, duration: 0.6 }}
-              >
-                <div className="bg-white p-3 rounded-lg shadow-md">
-                  <div className="text-xs text-gray-500 mb-1">
-                    Current Project
-                  </div>
-                  <div className="text-sm font-medium">
-                    Highway Extension Survey
-                  </div>
-                  <div className="flex mt-2">
-                    <div className="w-6 h-6 rounded-full bg-gray-300 -mr-1"></div>
-                    <div className="w-6 h-6 rounded-full bg-gray-300 -mr-1"></div>
-                    <div className="w-6 h-6 rounded-full bg-gray-300 -mr-1"></div>
-                    <div className="text-xs text-gray-400 ml-2 flex items-center">
-                      +2 team members
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-
-              <motion.div
-                className="absolute top-1/3 left-10"
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 1.1, duration: 0.6 }}
-              >
-                <div className="bg-white rounded-lg shadow-lg p-3">
-                  <div className="font-medium text-sm mb-1">
-                    Recent Measurements
-                  </div>
-                  <div className="flex items-center space-x-1 text-xs">
-                    <div className="h-8 w-4 bg-yellow-400 rounded"></div>
-                    <div className="h-6 w-4 bg-yellow-300 rounded"></div>
-                    <div className="h-10 w-4 bg-yellow-500 rounded"></div>
-                    <div className="h-5 w-4 bg-yellow-200 rounded"></div>
-                    <div className="h-7 w-4 bg-yellow-400 rounded"></div>
-                  </div>
-                </div>
-              </motion.div>
+          <div className="absolute bottom-0 left-0 right-0 p-10 bg-gradient-to-t from-black/80 to-transparent text-white">
+            <h2 className="text-3xl font-bold mb-3">Welcome Back</h2>
+            <p className="mb-5">
+              Access your surveying projects and tools for accurate leveling and
+              precision measurements.
+            </p>
+            <div className="flex space-x-2">
+              <div className="w-2 h-2 rounded-full bg-white"></div>
+              <div className="w-2 h-2 rounded-full bg-white/50"></div>
+              <div className="w-2 h-2 rounded-full bg-white/50"></div>
             </div>
-          </motion.div>
-        </div>
+          </div>
+        </motion.div>
       </motion.div>
     </div>
   );

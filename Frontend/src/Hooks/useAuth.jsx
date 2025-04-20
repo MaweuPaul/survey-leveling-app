@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import { register, login, logout } from '@/services/auth';
-import { instance, setAccessToken } from '@/services/axios';
+import { instance, setAccessToken, authEvents } from '@/services/axios';
 
 const AuthContext = createContext(null);
 
@@ -64,6 +64,27 @@ export const AuthProvider = ({ children }) => {
   });
 
   const navigate = useNavigate();
+
+  // Register the logout handler with axios auth events
+  useEffect(() => {
+    // Set the auth events handler to trigger logout
+    authEvents.onLogout = (reason) => {
+      // Log the reason but don't display to user yet
+      console.warn('Authentication session ended:', reason);
+
+      // Clear local state
+      setAccessTokenState(null);
+      setUser(null);
+
+      // Navigate to login with query parameter
+      navigate(`/login?reason=${reason || 'session_expired'}`);
+    };
+
+    // Cleanup function to remove handler when component unmounts
+    return () => {
+      authEvents.onLogout = null;
+    };
+  }, [navigate]);
 
   // Check if we have a valid user/token on initial load
   useEffect(() => {
