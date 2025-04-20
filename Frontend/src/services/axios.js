@@ -25,12 +25,12 @@ export const getAccessToken = () => {
 };
 
 export const instance = axios.create({
-  baseURL: 'http://localhost:4000/api',
+  baseURL: 'https://survey-leveling-app.onrender.com/api',
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
   },
-  timeout: 5000,
+  timeout: 10000,
   timeoutErrorMessage: 'timeout error',
   withCredentials: true,
 });
