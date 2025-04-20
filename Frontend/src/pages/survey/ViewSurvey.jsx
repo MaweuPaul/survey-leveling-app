@@ -43,7 +43,13 @@ import {
 } from 'lucide-react';
 import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
 import { queryClient } from '@/lib/react-query';
-import { printSurvey, exportToCsv } from '@/utils/exportUtils';
+import { printSurvey, exportToCsv, exportToPdf } from '@/utils/exportUtils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // Helper functions for formatting and displaying data
 const formatValue = (value, decimals = 3) => {
@@ -464,14 +470,24 @@ const ViewSurveyContent = () => {
             <Printer size={18} className="mr-2" />
             Print
           </Button>
-          <Button
-            variant="outline"
-            title="Export Survey"
-            onClick={() => exportToCsv(surveyData)}
-          >
-            <Download size={18} className="mr-2" />
-            Export
-          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" title="Export Survey">
+                <Download size={18} className="mr-2" />
+                Export
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => exportToPdf(surveyData)}>
+                Export as PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportToCsv(surveyData)}>
+                Export as CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <Button
             onClick={() => navigate(`/level/edit/${surveyId}`)}
             className="bg-yellow-500 hover:bg-yellow-600 text-white"
@@ -491,11 +507,6 @@ const ViewSurveyContent = () => {
         {isDraft && (
           <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200">
             Draft
-          </Badge>
-        )}
-        {summary.isWithinTolerance === false && (
-          <Badge className="bg-red-100 text-red-800 hover:bg-red-200">
-            Outside Tolerance
           </Badge>
         )}
       </div>

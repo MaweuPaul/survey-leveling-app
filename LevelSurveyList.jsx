@@ -619,34 +619,6 @@ const LevelSurveyList = () => {
                                 </span>
                               )}
                             </div>
-                            {survey.calculations?.isWithinTolerance !==
-                              undefined && (
-                              <div className="flex items-center mt-1 gap-1">
-                                {survey.calculations.isWithinTolerance ? (
-                                  <CheckCircle
-                                    size={12}
-                                    className="text-green-500"
-                                  />
-                                ) : (
-                                  <AlertTriangle
-                                    size={12}
-                                    className="text-amber-500"
-                                  />
-                                )}
-                                <span
-                                  className={`text-xs ${
-                                    survey.calculations.isWithinTolerance
-                                      ? 'text-green-600'
-                                      : 'text-amber-600'
-                                  }`}
-                                >
-                                  {survey.calculations.isWithinTolerance
-                                    ? 'Within'
-                                    : 'Outside'}{' '}
-                                  tolerance
-                                </span>
-                              </div>
-                            )}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="invisible group-hover:visible flex justify-end space-x-2">

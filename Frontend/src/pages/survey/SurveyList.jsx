@@ -514,24 +514,6 @@ const LevelSurveyList = () => {
               </span>
               <div className="border-l border-gray-300 h-4 mx-2 hidden sm:block"></div>
 
-              {/* Calculation status */}
-              <span className="text-xs flex items-center">
-                <CheckCircle size={14} className="text-green-500 mr-1" />
-                Within Tolerance
-              </span>
-              <span className="text-xs flex items-center">
-                <AlertTriangle size={14} className="text-amber-500 mr-1" />
-                Outside Tolerance
-              </span>
-              <span className="text-xs flex items-center">
-                <span className="w-3 h-3 rounded-full bg-gray-200 mr-1 flex items-center justify-center">
-                  <span className="text-gray-600 text-[8px]">?</span>
-                </span>
-                Not Calculated
-              </span>
-
-              <div className="border-l border-gray-300 h-4 mx-2 hidden sm:block"></div>
-
               {/* Survey status */}
               <span className="text-xs flex items-center">
                 <span className="h-2 w-2 bg-green-500 rounded-full mr-1"></span>
@@ -600,7 +582,7 @@ const LevelSurveyList = () => {
                         <TableHead>Company / Surveyor</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Calculation Method</TableHead>
-                        <TableHead>Tolerance</TableHead>
+
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -740,69 +722,9 @@ const LevelSurveyList = () => {
                               </div>
                             )}
                           </TableCell>
-                          <TableCell>
-                            {survey.calculations ? (
-                              <div className="flex items-center gap-1">
-                                {survey.calculations.isCalculated ? (
-                                  <>
-                                    {survey.calculations.isWithinTolerance !==
-                                    undefined ? (
-                                      <>
-                                        {survey.calculations
-                                          .isWithinTolerance ? (
-                                          <CheckCircle
-                                            size={16}
-                                            className="text-green-500"
-                                          />
-                                        ) : (
-                                          <AlertTriangle
-                                            size={16}
-                                            className="text-amber-500"
-                                          />
-                                        )}
-                                        <span
-                                          className={`text-xs ${
-                                            survey.calculations
-                                              .isWithinTolerance
-                                              ? 'text-green-600'
-                                              : 'text-amber-600'
-                                          }`}
-                                        >
-                                          {survey.calculations.isWithinTolerance
-                                            ? 'Within'
-                                            : 'Outside'}{' '}
-                                          tolerance
-                                          {survey.calculations.closingError && (
-                                            <span className="ml-1">
-                                              (
-                                              {survey.calculations.closingError.toFixed(
-                                                3
-                                              )}
-                                              mm)
-                                            </span>
-                                          )}
-                                        </span>
-                                      </>
-                                    ) : (
-                                      <span className="text-xs text-gray-500">
-                                        Calculation incomplete
-                                      </span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <span className="text-xs text-gray-500">
-                                    Not calculated
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-xs text-gray-500">
-                                No data
-                              </span>
-                            )}
-                          </TableCell>
+
                           <TableCell className="text-right">
-                            <div className="invisible group-hover:visible flex justify-end space-x-2">
+                            <div className=" flex justify-end space-x-2">
                               <Button
                                 variant="ghost"
                                 size="icon"

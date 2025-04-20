@@ -1,4 +1,6 @@
 // Utility functions for exporting survey data
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 /**
  * Generate a CSV file from survey data and download it
@@ -134,6 +136,314 @@ export const exportToCsv = (survey) => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+};
+
+/**
+ * Export survey data as PDF
+ * @param {Object} survey - The survey data object
+ */
+export const exportToPdf = (survey) => {
+  if (!survey) return;
+
+  try {
+    // Initialize PDF document (A4 size, landscape orientation)
+    const doc = new jsPDF('landscape', 'mm', 'a4');
+
+    // Set up document properties
+    doc.setProperties({
+      title: `Survey ${survey.surveyId || 'Export'}`,
+      subject: 'Levelling Survey Data',
+      creator: 'Surveyor App',
+    });
+
+    // Check calculation method
+    const isHeightOfCollimation =
+      survey.calculationType === 'heightOfCollimation' ||
+      survey.calculationType === 'hoc' ||
+      survey.calculations?.calculationType === 'heightOfCollimation' ||
+      survey.calculations?.calculationType === 'hoc';
+
+    // Get summary data
+    const summary = survey.summary || {};
+
+    // Format date if available
+    const formattedDate = survey.date
+      ? new Date(survey.date).toLocaleDateString()
+      : '';
+
+    // Add document title
+    doc.setFontSize(20);
+    doc.text('Levelling Survey', doc.internal.pageSize.getWidth() / 2, 15, {
+      align: 'center',
+    });
+
+    // Add survey ID and date
+    doc.setFontSize(12);
+    doc.text(
+      `ID: ${survey.surveyId || ''} • Date: ${formattedDate}`,
+      doc.internal.pageSize.getWidth() / 2,
+      22,
+      { align: 'center' }
+    );
+
+    // Project Information Table
+    doc.setFontSize(14);
+    doc.text('Project Information', 15, 32);
+
+    autoTable(doc, {
+      startY: 35,
+      head: [['Field', 'Value']],
+      body: [
+        ['Project', survey.projectName || ''],
+        ['Location', survey.projectLocation || ''],
+        ['Company', survey.company || ''],
+        ['Surveyor', survey.surveyor || ''],
+        ['Weather', survey.weather || ''],
+        ['Benchmark Elevation', `${formatValue(survey.benchmarkElevation)} m`],
+        ['Total Distance', `${formatValue(summary.totalDistance || 0)} m`],
+        ['Points', survey.points?.length || 0],
+        [
+          'Calculation Method',
+          isHeightOfCollimation ? 'Height of Collimation' : 'Rise and Fall',
+        ],
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: [245, 215, 66], textColor: [0, 0, 0] },
+      styles: { cellPadding: 3, fontSize: 10 },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } },
+      margin: { left: 15, right: 15 },
+    });
+
+    // Calculation Summary Table
+    doc.setFontSize(14);
+    const lastTableEnd = doc.lastAutoTable ? doc.lastAutoTable.finalY : 35;
+    doc.text('Calculation Summary', 15, lastTableEnd + 10);
+
+    const calculationBody = [];
+
+    // Push Rise/Fall values
+    calculationBody.push([
+      'Total Rise',
+      `${formatValue(summary.riseSum || summary.calculations?.riseSum || 0)} m`,
+    ]);
+    calculationBody.push([
+      'Total Fall',
+      `${formatValue(summary.fallSum || summary.calculations?.fallSum || 0)} m`,
+    ]);
+
+    // Push BS, FS, IS sums if available
+    if (summary.calculations) {
+      calculationBody.push([
+        'BS Sum',
+        `${formatValue(summary.calculations.backSightSum)} m`,
+      ]);
+      calculationBody.push([
+        'FS Sum',
+        `${formatValue(summary.calculations.foreSightSum)} m`,
+      ]);
+      calculationBody.push([
+        'IS Sum',
+        `${formatValue(summary.calculations.intermediateSightSum)} m`,
+      ]);
+    }
+
+    // Push arithmetic check values if available
+    if (summary.arithmeticCheck) {
+      calculationBody.push([
+        'BS - FS',
+        `${formatValue(summary.arithmeticCheck.bsMinusFs)} m`,
+      ]);
+      calculationBody.push([
+        'Last - First RL',
+        `${formatValue(summary.arithmeticCheck.lastMinusFirstRL)} m`,
+      ]);
+
+      // Only add Rise - Fall for Rise and Fall method
+      if (
+        !isHeightOfCollimation &&
+        summary.arithmeticCheck.riseMinusFall !== undefined
+      ) {
+        calculationBody.push([
+          'Rise - Fall',
+          `${formatValue(summary.arithmeticCheck.riseMinusFall)} m`,
+        ]);
+      }
+
+      // Add closure error if available
+      if (summary.closingError !== undefined) {
+        calculationBody.push([
+          'Closure Error',
+          `${formatValue(summary.closingError)} m`,
+        ]);
+      }
+
+      calculationBody.push([
+        'Valid Calculation',
+        summary.arithmeticCheck.isValid ? 'Yes' : 'No',
+      ]);
+    }
+
+    autoTable(doc, {
+      startY: lastTableEnd + 13,
+      head: [['Parameter', 'Value']],
+      body: calculationBody,
+      theme: 'grid',
+      headStyles: { fillColor: [245, 215, 66], textColor: [0, 0, 0] },
+      styles: { cellPadding: 3, fontSize: 10 },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } },
+      margin: { left: 15, right: 15 },
+    });
+
+    // Survey Points Table
+    doc.setFontSize(14);
+    const lastCalcTableEnd = doc.lastAutoTable
+      ? doc.lastAutoTable.finalY
+      : lastTableEnd + 13;
+    doc.text('Survey Points', 15, lastCalcTableEnd + 10);
+
+    // Prepare headers based on calculation method
+    let headers;
+    if (isHeightOfCollimation) {
+      headers = [
+        'Point',
+        'Station',
+        'BS (m)',
+        'IS (m)',
+        'FS (m)',
+        'HoC (m)',
+        'RL (m)',
+        'Distance (m)',
+        'Remarks',
+      ];
+    } else {
+      headers = [
+        'Point',
+        'Station',
+        'BS (m)',
+        'IS (m)',
+        'FS (m)',
+        'RL (m)',
+        'Rise (m)',
+        'Fall (m)',
+        'Distance (m)',
+        'Remarks',
+      ];
+    }
+
+    // Prepare body rows from survey points
+    const pointsData = [];
+    if (survey.points && survey.points.length > 0) {
+      survey.points.forEach((point, index) => {
+        // Prepare row based on calculation method
+        let row;
+
+        if (isHeightOfCollimation) {
+          row = [
+            point.pointId || `P${index + 1}`,
+            point.stationName || '-',
+            formatValue(point.backSight),
+            formatValue(point.intermediateSight),
+            formatValue(point.foreSight),
+            formatValue(point.heightOfCollimation),
+            formatValue(point.reducedLevel),
+            point.interval || '0',
+            point.remarks || '-',
+          ];
+        } else {
+          // For Rise and Fall method
+          const hasRise =
+            point.rise !== undefined && point.rise !== null && point.rise > 0;
+          const hasFall =
+            point.fall !== undefined && point.fall !== null && point.fall > 0;
+
+          row = [
+            point.pointId || `P${index + 1}`,
+            point.stationName || '-',
+            formatValue(point.backSight),
+            formatValue(point.intermediateSight),
+            formatValue(point.foreSight),
+            formatValue(point.reducedLevel),
+            hasRise ? formatValue(point.rise) : '-',
+            hasFall ? formatValue(point.fall) : '-',
+            point.interval || '0',
+            point.remarks || '-',
+          ];
+        }
+
+        pointsData.push(row);
+      });
+    }
+
+    // Create the points table
+    autoTable(doc, {
+      startY: lastCalcTableEnd + 13,
+      head: [headers],
+      body: pointsData,
+      theme: 'grid',
+      headStyles: { fillColor: [245, 215, 66], textColor: [0, 0, 0] },
+      styles: { cellPadding: 3, fontSize: 9 },
+      margin: { left: 15, right: 15 },
+      didParseCell: function (data) {
+        // Highlight benchmark rows
+        const rowIndex = data.row.index;
+        const point = survey.points?.[rowIndex];
+        const isBenchmark =
+          rowIndex === 0 || point?.movementType === 'benchmark';
+
+        if (isBenchmark && data.section === 'body') {
+          data.cell.styles.fillColor = [227, 242, 253]; // Light blue
+        }
+
+        // Color rise values green
+        if (
+          data.section === 'body' &&
+          data.column.index === 6 &&
+          !isHeightOfCollimation &&
+          data.cell.raw !== '-'
+        ) {
+          data.cell.styles.textColor = [46, 125, 50]; // Green
+        }
+
+        // Color fall values red
+        if (
+          data.section === 'body' &&
+          data.column.index === 7 &&
+          !isHeightOfCollimation &&
+          data.cell.raw !== '-'
+        ) {
+          data.cell.styles.textColor = [198, 40, 40]; // Red
+        }
+      },
+    });
+
+    // Add footer with generation date
+    const pageCount = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setTextColor(100);
+
+      const pageSize = doc.internal.pageSize;
+      const pageWidth = pageSize.getWidth();
+      const pageHeight = pageSize.getHeight();
+
+      doc.text(
+        `Generated on ${new Date().toLocaleString()} - Page ${i} of ${pageCount}`,
+        pageWidth / 2,
+        pageHeight - 10,
+        { align: 'center' }
+      );
+    }
+
+    // Save the PDF
+    const fileName = `Survey_${survey.surveyId || 'export'}_${new Date()
+      .toISOString()
+      .slice(0, 10)}.pdf`;
+    doc.save(fileName);
+  } catch (error) {
+    console.error('Error generating PDF:', error);
+    alert('Error generating PDF: ' + error.message);
+  }
 };
 
 /**
