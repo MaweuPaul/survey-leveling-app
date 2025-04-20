@@ -76,15 +76,12 @@ function App() {
           }
         />
 
-        {/* Protected Home route if needed */}
         <Route
           path="/home"
           element={
-            <ProtectedRoute>
-              <Suspense fallback={<LoadingSpinner />}>
-                <Home />
-              </Suspense>
-            </ProtectedRoute>
+            <Suspense fallback={<LoadingSpinner />}>
+              <Home />
+            </Suspense>
           }
         />
 
