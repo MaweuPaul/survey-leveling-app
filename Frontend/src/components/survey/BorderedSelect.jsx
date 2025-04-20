@@ -2,7 +2,15 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 const BorderedSelect = React.forwardRef(
-  ({ className, children, ...props }, ref) => {
+  ({ className, children, onChange, value, ...props }, ref) => {
+    // Enhanced onChange handler to ensure events propagate correctly
+    const handleChange = (e) => {
+      console.log('BorderedSelect change:', e.target.value); // Debug log
+      if (onChange) {
+        onChange(e);
+      }
+    };
+
     return (
       <div className="relative">
         <select
@@ -15,6 +23,8 @@ const BorderedSelect = React.forwardRef(
             'disabled:cursor-not-allowed disabled:opacity-50',
             className
           )}
+          onChange={handleChange}
+          value={value}
           {...props}
         >
           {children}

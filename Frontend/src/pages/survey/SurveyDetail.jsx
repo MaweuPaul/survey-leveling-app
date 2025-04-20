@@ -35,6 +35,7 @@ import {
   AlertTriangle,
   CheckCircle,
 } from 'lucide-react';
+import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
 
 const SurveyDetailContent = () => {
   const { surveyId } = useParams();
@@ -43,57 +44,79 @@ const SurveyDetailContent = () => {
   const [survey, setSurvey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedCalculationMethod, setSelectedCalculationMethod] =
+    useState('riseAndFall');
 
   useEffect(() => {
-    const fetchSurvey = async () => {
-      setLoading(true);
+    fetchSurvey();
+  }, [surveyId, selectedCalculationMethod]);
+
+  const fetchSurvey = async () => {
+    setLoading(true);
+    try {
+      // Here we're using the test service as fallback for development
+      let response;
       try {
-        // Here we're using the test service as fallback for development
-        let response;
-        try {
-          response = await getSurveyById(surveyId);
-        } catch (e) {
-          console.log('Using test service as fallback');
-          response = await getSurveyByIdTest('mock-survey-1');
-          // Adapt the test data to match the API response structure
-          response = {
-            data: {
-              survey: response.data,
-              summary: {
-                totalPoints: response.data.surveyPoints.length,
-                totalRise: 7.091,
-                totalFall: 3.729,
-                closingError: 0.42,
-                isLoop: false,
-                totalDistance: 105,
-                allowableError: 0.007,
-                isWithinTolerance: false,
-                calculations: {
-                  backSightSum: 10.883,
-                  foreSightSum: 5.003,
-                  sumDifference: 5.88,
-                  levelDifference: 3.362,
-                },
+        response = await getSurveyById(surveyId, {
+          calculationType: selectedCalculationMethod,
+        });
+      } catch (e) {
+        console.log('Using test service as fallback');
+        response = await getSurveyByIdTest('mock-survey-1');
+        // Adapt the test data to match the API response structure
+        response = {
+          data: {
+            survey: response.data,
+            summary: {
+              totalPoints: response.data.surveyPoints.length,
+              totalRise: 7.091,
+              totalFall: 3.729,
+              closingError: 0.42,
+              isLoop: false,
+              totalDistance: 105,
+              allowableError: 0.007,
+              isWithinTolerance: false,
+              calculations: {
+                backSightSum: 10.883,
+                foreSightSum: 5.003,
+                sumDifference: 5.88,
+                levelDifference: 3.362,
               },
             },
-          };
-        }
-
-        setSurvey(response.data);
-      } catch (error) {
-        setError(error.message || 'Failed to load survey');
-        toast({
-          title: 'Error',
-          description: error.message || 'Failed to load survey',
-          variant: 'destructive',
-        });
-      } finally {
-        setLoading(false);
+          },
+        };
       }
-    };
 
-    fetchSurvey();
-  }, [surveyId, toast]);
+      setSurvey(response.data);
+    } catch (error) {
+      setError(error.message || 'Failed to load survey');
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to load survey',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCalculationMethodChange = (method) => {
+    if (method !== selectedCalculationMethod) {
+      setSelectedCalculationMethod(method);
+      // The fetch will happen automatically due to the useEffect dependency
+    } else {
+      fetchSurvey(); // Force refetch with the same method
+    }
+
+    toast({
+      title: 'Calculation Method Changed',
+      description: `Using ${
+        method === 'heightOfCollimation'
+          ? 'Height of Collimation'
+          : 'Rise and Fall'
+      } method`,
+    });
+  };
 
   if (loading) {
     return (
@@ -142,6 +165,8 @@ const SurveyDetailContent = () => {
   }
 
   const { survey: surveyData, summary } = survey;
+  const isHeightOfCollimation =
+    surveyData.calculations?.calculationType === 'heightOfCollimation';
 
   return (
     <div className="p-6 space-y-6">
@@ -207,6 +232,13 @@ const SurveyDetailContent = () => {
         </CardHeader>
 
         <CardContent className="p-6 space-y-8">
+          {/* Calculation Method Selector */}
+          <CalculationMethodSelector
+            currentMethod={selectedCalculationMethod}
+            onMethodChange={handleCalculationMethodChange}
+            isLoading={loading}
+          />
+
           {/* Survey metadata */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-4">
@@ -272,18 +304,30 @@ const SurveyDetailContent = () => {
                 Calculations
               </h3>
               <div className="space-y-2">
+                {!isHeightOfCollimation && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Total Rise:</span>
+                      <span className="font-medium text-green-600">
+                        <ChevronUp size={16} className="inline mr-1" />
+                        {summary.totalRise.toFixed(3)} m
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Total Fall:</span>
+                      <span className="font-medium text-red-600">
+                        <ChevronDown size={16} className="inline mr-1" />
+                        {summary.totalFall.toFixed(3)} m
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Total Rise:</span>
-                  <span className="font-medium text-green-600">
-                    <ChevronUp size={16} className="inline mr-1" />
-                    {summary.totalRise.toFixed(3)} m
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Total Fall:</span>
-                  <span className="font-medium text-red-600">
-                    <ChevronDown size={16} className="inline mr-1" />
-                    {summary.totalFall.toFixed(3)} m
+                  <span className="text-gray-500">Calculation Method:</span>
+                  <span className="font-medium">
+                    {isHeightOfCollimation
+                      ? 'Height of Collimation'
+                      : 'Rise and Fall'}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -329,17 +373,33 @@ const SurveyDetailContent = () => {
                       BS (m)
                     </TableHead>
                     <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                      IS (m)
+                    </TableHead>
+                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                       FS (m)
                     </TableHead>
                     <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                       RL (m)
                     </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Rise (m)
-                    </TableHead>
-                    <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                      Fall (m)
-                    </TableHead>
+                    {isHeightOfCollimation ? (
+                      <>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          HoC (m)
+                        </TableHead>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          Height Diff. (m)
+                        </TableHead>
+                      </>
+                    ) : (
+                      <>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          Rise (m)
+                        </TableHead>
+                        <TableHead className="font-medium text-gray-700 border-r border-gray-300">
+                          Fall (m)
+                        </TableHead>
+                      </>
+                    )}
                     <TableHead className="font-medium text-gray-700 border-r border-gray-300">
                       Distance (m)
                     </TableHead>
@@ -351,7 +411,7 @@ const SurveyDetailContent = () => {
                 <TableBody>
                   {surveyData.surveyPoints.map((point, index) => (
                     <TableRow
-                      key={point._id}
+                      key={point._id || index}
                       className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}
                     >
                       <TableCell className="border-r border-gray-300">
@@ -366,19 +426,55 @@ const SurveyDetailContent = () => {
                           : '-'}
                       </TableCell>
                       <TableCell className="border-r border-gray-300">
+                        {point.intermediateSight !== null
+                          ? point.intermediateSight.toFixed(3)
+                          : '-'}
+                      </TableCell>
+                      <TableCell className="border-r border-gray-300">
                         {point.foreSight !== null
                           ? point.foreSight.toFixed(3)
                           : '-'}
                       </TableCell>
                       <TableCell className="border-r border-gray-300 font-medium">
-                        {point.reducedLevel.toFixed(3)}
+                        {point.reducedLevel !== null
+                          ? point.reducedLevel.toFixed(3)
+                          : '-'}
                       </TableCell>
-                      <TableCell className="border-r border-gray-300 text-green-600">
-                        {point.rise !== null ? point.rise.toFixed(3) : '-'}
-                      </TableCell>
-                      <TableCell className="border-r border-gray-300 text-red-600">
-                        {point.fall !== null ? point.fall.toFixed(3) : '-'}
-                      </TableCell>
+
+                      {isHeightOfCollimation ? (
+                        <>
+                          <TableCell className="border-r border-gray-300">
+                            {point.heightOfCollimation !== null
+                              ? point.heightOfCollimation.toFixed(3)
+                              : '-'}
+                          </TableCell>
+                          <TableCell className="border-r border-gray-300">
+                            {point.heightDifference !== null ? (
+                              <span
+                                className={
+                                  point.heightDifference >= 0
+                                    ? 'text-green-600'
+                                    : 'text-red-600'
+                                }
+                              >
+                                {point.heightDifference.toFixed(3)}
+                              </span>
+                            ) : (
+                              '-'
+                            )}
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className="border-r border-gray-300 text-green-600">
+                            {point.rise !== null ? point.rise.toFixed(3) : '-'}
+                          </TableCell>
+                          <TableCell className="border-r border-gray-300 text-red-600">
+                            {point.fall !== null ? point.fall.toFixed(3) : '-'}
+                          </TableCell>
+                        </>
+                      )}
+
                       <TableCell className="border-r border-gray-300">
                         {point.interval}
                       </TableCell>

@@ -78,7 +78,7 @@ export const sendEmail = async ({ to, subject, text, html }) => {
       process.env.NODE_ENV === 'production' ||
       process.env.FORCE_PRODUCTION_EMAIL === 'true'
         ? process.env.EMAIL_FROM
-        : 'Survey Leveling App <test@example.com>';
+        : 'Surveyor <test@example.com>';
 
     console.log(`Sending from: ${from}`);
 
@@ -140,7 +140,7 @@ export const sendPasswordResetEmail = async (email, resetUrl) => {
   const text = `
 Hello,
 
-You requested a password reset for your Survey Leveling App account.
+You requested a password reset for your Surveyor account.
 
 Please use the following link to reset your password:
 ${resetUrl}
@@ -150,7 +150,7 @@ This link will expire in 1 hour.
 If you didn't request this, please ignore this email and your password will remain unchanged.
 
 Thanks,
-The Survey Leveling App Team
+The Surveyor Team
   `;
 
   const html = `
@@ -201,7 +201,7 @@ The Survey Leveling App Team
       <h2>Reset Your Password</h2>
     </div>
     <p>Hello,</p>
-    <p>You've requested a password reset for your Survey Leveling App account.</p>
+    <p>You've requested a password reset for your Surveyor account.</p>
     <p>Please click the button below to set a new password. This link will expire in 1 hour.</p>
     
     <a href="${resetUrl}" class="button">Reset Password</a>
@@ -211,7 +211,7 @@ The Survey Leveling App Team
     
     <p>If you didn't request this reset, you can safely ignore this email and your password will remain unchanged.</p>
     
-    <p>Thanks,<br>The Survey Leveling App Team</p>
+    <p>Thanks,<br>The surveyor Team</p>
     
     <div class="footer">
       <p>This is an automated email, please do not reply.</p>

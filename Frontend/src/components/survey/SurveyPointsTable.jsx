@@ -13,7 +13,12 @@ import { Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import BorderedInput from './BorderedInput';
 import { cn } from '@/lib/utils';
 
-const SurveyPointsTable = ({ fields, control, handleDeletePoint }) => {
+const SurveyPointsTable = ({
+  fields,
+  control,
+  handleDeletePoint,
+  calculationType = 'riseAndFall',
+}) => {
   // State to track expanded rows in mobile view
   const [expandedRows, setExpandedRows] = useState({});
 

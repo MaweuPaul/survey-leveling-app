@@ -118,7 +118,7 @@ const LevelingSurveySchema = new mongoose.Schema(
       initialHeightOfCollimation: Number,
       finalHeightOfCollimation: Number,
       totalDistance: Number,
-      closingError: Number,
+      // closingError: Number,
       adjustedLevels: Boolean,
       adjustmentMethod: {
         type: String,
@@ -269,6 +269,7 @@ LevelingSurveySchema.index({ userId: 1, createdAt: -1 });
 LevelingSurveySchema.index({ projectName: 1 });
 LevelingSurveySchema.index({ 'metadata.revisionNumber': 1 });
 
-const LevelingSurvey = mongoose.model('LevelingSurvey', LevelingSurveySchema);
-
-export default LevelingSurvey;
+export const LevelingSurvey = mongoose.model(
+  'LevelingSurvey',
+  LevelingSurveySchema
+);

@@ -1,9 +1,20 @@
 import { instance } from './axios';
 
 // Get all surveys for the current user
-export const getSurveys = async () => {
+export const getSurveys = async (options = {}) => {
   try {
-    const response = await instance.get('/level/list');
+    const { calculationType, calculate = false } = options; // Default to false - don't auto-calculate
+
+    // Set up query parameters if needed
+    const params = {};
+    if (calculationType) params.calculationType = calculationType;
+    params.calculate = calculate.toString(); // Convert boolean to string for URL param
+
+    const response = await instance.get('/level/list', { params });
+    console.log('Raw API response in service:', response);
+
+    // Return the direct response data which should have format:
+    // { success: true, count: X, surveys: [...] }
     return response.data;
   } catch (error) {
     console.error('Error fetching surveys:', error);
@@ -14,12 +25,54 @@ export const getSurveys = async () => {
 // Get a single survey by ID
 export const getSurveyById = async (surveyId, options = {}) => {
   try {
-    // Support calculation type selection
-    const { calculationType = 'riseAndFall' } = options;
+    // Support calculation type selection but default to NOT calculate
+    const { calculationType = 'riseAndFall', calculate = false } = options;
 
-    const response = await instance.get(`/level/${surveyId}`, {
-      params: { calculationType },
-    });
+    // Convert to API-compatible format
+    const apiCalculationType =
+      calculationType === 'hoc' || calculationType === 'heightOfCollimation'
+        ? 'hoc'
+        : 'riseAndFall';
+
+    // Only add calculation parameters if explicitly requested
+    const params = {};
+    if (calculate) {
+      params.calculationType = apiCalculationType;
+      params.calculate = 'true';
+    }
+
+    const response = await instance.get(`/level/${surveyId}`, { params });
+
+    // Normalize calculation type in the response for frontend consistency
+    if (
+      response.data &&
+      response.data.data &&
+      response.data.data.calculationType
+    ) {
+      // Convert 'hoc' or 'heightOfCollimation' to consistent 'heightOfCollimation' for frontend display
+      response.data.data.calculationType =
+        response.data.data.calculationType === 'hoc'
+          ? 'heightOfCollimation'
+          : response.data.data.calculationType === 'heightOfCollimation'
+          ? 'heightOfCollimation'
+          : 'riseAndFall';
+    }
+
+    // Also normalize calculation type if it's within the calculations object
+    if (
+      response.data &&
+      response.data.data &&
+      response.data.data.calculations &&
+      response.data.data.calculations.calculationType
+    ) {
+      response.data.data.calculations.calculationType =
+        response.data.data.calculations.calculationType === 'hoc'
+          ? 'heightOfCollimation'
+          : response.data.data.calculations.calculationType ===
+            'heightOfCollimation'
+          ? 'heightOfCollimation'
+          : 'riseAndFall';
+    }
 
     return response.data;
   } catch (error) {
@@ -36,12 +89,20 @@ export const createSurvey = async (surveyData, options = {}) => {
     // Support calculation type and immediate calculation
     const { calculationType = 'riseAndFall', calculate = true } = options;
 
+    // Convert to API-compatible format if using the frontend naming
+    const apiCalculationType =
+      calculationType === 'hoc'
+        ? 'hoc'
+        : calculationType === 'heightOfCollimation'
+        ? 'hoc'
+        : calculationType;
+
     // Include calculation type in the survey data
     const dataWithCalculations = {
       ...surveyData,
       calculations: {
         ...(surveyData.calculations || {}),
-        calculationType,
+        calculationType: apiCalculationType,
         adjustmentMethod: 'none',
       },
     };
@@ -50,13 +111,24 @@ export const createSurvey = async (surveyData, options = {}) => {
     const normalizedData = normalizeFieldNames(dataWithCalculations);
 
     // Set up query parameters
-    const params = {};
-    if (calculationType) params.calculationType = calculationType;
-    if (calculate) params.calculate = 'true';
+    const params = {
+      calculationType: apiCalculationType, // Always include calculation type in the query
+      calculate: calculate ? 'true' : 'false', // Convert boolean to string for URL param
+    };
 
     const response = await instance.post('/level/create', normalizedData, {
       params,
     });
+
+    // Normalize response format to match what the frontend expects
+    if (response.data && response.data.success && response.data.data) {
+      // The backend is sending a { success: true, data: {...} } format
+      // Return just the data part to be consistent
+      return {
+        data: response.data.data,
+        message: response.data.message,
+      };
+    }
 
     return response;
   } catch (error) {
@@ -69,15 +141,29 @@ export const createSurvey = async (surveyData, options = {}) => {
 export const updateSurvey = async (surveyId, surveyData, options = {}) => {
   try {
     // Support calculation type and skipping calculations
-    const { calculationType = 'riseAndFall', skipCalculations = false } =
-      options;
+    const {
+      calculationType = 'riseAndFall',
+      skipCalculations = false,
+      calculate = true,
+      forceComplete = false, // New option to force completed status
+    } = options;
+
+    // Convert to API-compatible format if using the frontend naming
+    const apiCalculationType =
+      calculationType === 'hoc'
+        ? 'hoc'
+        : calculationType === 'heightOfCollimation'
+        ? 'hoc'
+        : calculationType;
 
     // Include calculation type in the survey data
     const dataWithCalculations = {
       ...surveyData,
+      // Set status to completed if forceComplete is true
+      ...(forceComplete ? { status: 'completed' } : {}),
       calculations: {
         ...(surveyData.calculations || {}),
-        calculationType,
+        calculationType: apiCalculationType,
         adjustmentMethod: 'none',
       },
     };
@@ -86,9 +172,15 @@ export const updateSurvey = async (surveyId, surveyData, options = {}) => {
     const normalizedData = normalizeFieldNames(dataWithCalculations);
 
     // Set up query parameters
-    const params = {};
-    if (calculationType) params.calculationType = calculationType;
-    if (skipCalculations) params.skipCalculations = 'true';
+    const params = {
+      calculationType: apiCalculationType, // Always include calculation type in the query
+      skipCalculations: skipCalculations ? 'true' : 'false', // Convert boolean to string for URL param
+      calculate: calculate ? 'true' : 'false',
+      forceComplete: forceComplete ? 'true' : 'false', // New parameter for forcing completed status
+    };
+
+    console.log('Updating survey with params:', params);
+    console.log('Survey data:', normalizedData);
 
     const response = await instance.put(`/level/${surveyId}`, normalizedData, {
       params,
@@ -98,6 +190,66 @@ export const updateSurvey = async (surveyId, surveyData, options = {}) => {
   } catch (error) {
     console.error(`Error updating survey ${surveyId}:`, error);
     throw new Error(error.response?.data?.message || 'Failed to update survey');
+  }
+};
+
+// Recalculate an existing survey - minimizes data sent to the server for a more efficient operation
+export const recalculateSurvey = async (
+  surveyId,
+  calculationType = 'riseAndFall'
+) => {
+  try {
+    // Convert to API-compatible format for calculation type
+    const apiCalculationType =
+      calculationType === 'hoc' || calculationType === 'heightOfCollimation'
+        ? 'hoc'
+        : 'riseAndFall';
+
+    // Frontend display name for logging
+    const displayCalculationType =
+      apiCalculationType === 'hoc' ? 'Height of Collimation' : 'Rise and Fall';
+
+    // For recalculation, we only need to send minimal data
+    // The server will use existing survey data but recalculate with the specified method
+    const minimalData = {
+      calculations: {
+        calculationType: apiCalculationType,
+      },
+    };
+
+    // Set up query parameters - always calculate and don't skip calculations
+    const params = {
+      calculationType: apiCalculationType,
+      calculate: 'true',
+      skipCalculations: 'false',
+      forceComplete: 'true', // Mark as completed after calculation
+    };
+
+    console.log(
+      `Recalculating survey ${surveyId} with ${displayCalculationType} method`
+    );
+
+    const response = await instance.put(`/level/${surveyId}`, minimalData, {
+      params,
+    });
+
+    // If successful, normalize the calculation type in the response for consistency
+    if (response.data?.data) {
+      if (response.data.data.calculationType === 'hoc') {
+        response.data.data.calculationType = 'heightOfCollimation';
+      }
+
+      if (response.data.data.calculations?.calculationType === 'hoc') {
+        response.data.data.calculations.calculationType = 'heightOfCollimation';
+      }
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error(`Error recalculating survey ${surveyId}:`, error);
+    throw new Error(
+      error.response?.data?.message || 'Failed to recalculate survey'
+    );
   }
 };
 

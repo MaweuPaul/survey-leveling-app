@@ -65,21 +65,6 @@ const SurveyPointSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
-    // Coordinates for location reference
-    coordinates: {
-      latitude: {
-        type: Number,
-        default: null,
-      },
-      longitude: {
-        type: Number,
-        default: null,
-      },
-      elevation: {
-        type: Number,
-        default: null,
-      },
-    },
     // Field for tracking measurement accuracy
     accuracy: {
       type: Number,

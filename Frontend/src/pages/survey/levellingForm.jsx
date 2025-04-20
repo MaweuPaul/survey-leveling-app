@@ -82,54 +82,110 @@ import { testSurveyService } from '@/services/surveyTestService';
 
 // Test data for quick loading
 const testData = {
-  projectName: 'Levelling Survey',
+  projectName: 'Levelling Survey with Height of Collimation',
   projectLocation: 'Site Location',
   company: 'Survey Company',
-  surveyor: 'John Smith',
-  startBenchMark: 23.918,
-  weather: 'Sunny',
-  instrument: '65a9d4b2c8d5e9f3a2b1c0d4',
-  date: new Date(),
+  surveyor: 'Field Surveyor',
+  benchmarkElevation: 50.0,
+  weather: 'Clear',
+  date: '2023-08-01T00:00:00.000Z',
+  calculations: {
+    calculationType: 'heightOfCollimation',
+    adjustmentMethod: 'none',
+  },
   surveyPoints: [
     {
       pointId: 'P1',
       stationName: 'BM',
-      backSight: 4.212,
+      backSight: 2.554,
       intermediateSight: null,
       foreSight: null,
-      interval: 30,
-      remarks: 'Starting Benchmark',
+      interval: 0,
+      remarks: 'Datum RL+50 m',
     },
     {
       pointId: 'P2',
-      stationName: 'CP1',
-      backSight: 4.153,
-      intermediateSight: null,
-      foreSight: 0.718,
-      interval: 35,
-      remarks: 'Change Point 1',
+      stationName: 'A',
+      backSight: null,
+      intermediateSight: 1.786,
+      foreSight: null,
+      interval: 14.99,
+      remarks: 'A',
     },
     {
       pointId: 'P3',
-      stationName: 'CP2',
-      backSight: 2.518,
-      intermediateSight: null,
-      foreSight: 0.556,
-      interval: 40,
-      remarks: 'Change Point 2',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 0.927,
+      foreSight: null,
+      interval: 29.105,
+      remarks: 'B',
     },
     {
       pointId: 'P4',
-      stationName: 'B',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 1.983,
+      foreSight: null,
+      interval: 48.49,
+      remarks: 'C',
+    },
+    {
+      pointId: 'P5',
+      stationName: 'D',
+      backSight: 1.305,
+      intermediateSight: null,
+      foreSight: 3.589,
+      interval: 63.54,
+      remarks: 'D / change point 1',
+    },
+    {
+      pointId: 'P6',
+      stationName: 'E',
+      backSight: null,
+      intermediateSight: 1.422,
+      foreSight: null,
+      interval: 87.665,
+      remarks: 'E',
+    },
+    {
+      pointId: 'P7',
+      stationName: 'F',
+      backSight: 3.25,
+      intermediateSight: null,
+      foreSight: 0.571,
+      interval: 102.05,
+      remarks: 'F / change point 2',
+    },
+    {
+      pointId: 'P8',
+      stationName: 'G',
+      backSight: null,
+      intermediateSight: 1.925,
+      foreSight: null,
+      interval: 113.285,
+      remarks: 'G',
+    },
+    {
+      pointId: 'P9',
+      stationName: 'H',
+      backSight: 3.015,
+      intermediateSight: null,
+      foreSight: 0.462,
+      interval: 128.345,
+      remarks: 'H / change point 3',
+    },
+    {
+      pointId: 'P10',
+      stationName: 'J',
       backSight: null,
       intermediateSight: null,
-      foreSight: 3.729,
-      interval: 0,
-      remarks: 'Closing Point',
+      foreSight: 0.78,
+      interval: 150.46,
+      remarks: 'J',
     },
   ],
 };
-
 const SurveyFormContent = () => {
   const navigate = useNavigate();
   const { surveyId } = useParams(); // Get surveyId from URL if in edit mode
@@ -151,6 +207,8 @@ const SurveyFormContent = () => {
     weather: 'Sunny',
     instrument: '',
     date: new Date(),
+    calculationType: 'riseAndFall', // Default calculation type
+    calculateImmediately: true, // Default to calculate immediately
     surveyPoints: [
       {
         pointId: 'P1',
@@ -231,6 +289,11 @@ const SurveyFormContent = () => {
         date: surveyData.surveyDate
           ? new Date(surveyData.surveyDate)
           : new Date(),
+        // Get calculation type from survey data or default to 'riseAndFall'
+        calculationType:
+          surveyData.calculations?.calculationType || 'riseAndFall',
+        // Default to calculate immediately
+        calculateImmediately: true,
         surveyPoints: processedPoints,
       };
 
@@ -394,53 +457,80 @@ const SurveyFormContent = () => {
     try {
       let response;
 
+      // Extract calculation options from form data
+      const calculationType = data.calculationType || 'riseAndFall';
+      const calculate = data.calculateImmediately;
+
+      console.log('Form data being submitted:', {
+        ...data,
+        surveyPoints: processedPoints,
+        calculationType,
+        calculate,
+      });
+
       if (isEditMode) {
         // Update existing survey
-        response = await updateSurvey(surveyId, {
-          ...data,
-          surveyPoints: processedPoints,
+        response = await updateSurvey(
+          surveyId,
+          {
+            ...data,
+            surveyPoints: processedPoints,
+          },
+          {
+            calculationType,
+            skipCalculations: !calculate,
+          }
+        );
+
+        console.log('Update survey response:', {
+          fullResponse: response,
+          data: response?.data,
+          nestedData: response?.data?.data,
+          id: response?.data?.data?._id,
         });
 
         toast({
           title: 'Success',
-          description: 'Survey updated successfully!',
+          description: calculate
+            ? 'Survey updated and calculated successfully!'
+            : 'Survey updated successfully!',
         });
-
-        // Navigate to the view page
-        navigate(`/level/${surveyId}`);
       } else {
         // Create new survey
-        response = await createSurvey({
-          ...data,
-          surveyPoints: processedPoints,
+        response = await createSurvey(
+          {
+            ...data,
+            surveyPoints: processedPoints,
+          },
+          {
+            calculationType,
+            calculate,
+          }
+        );
+
+        console.log('Create survey response:', {
+          fullResponse: response,
+          data: response?.data,
+          nestedData: response?.data?.data,
+          id: response?.data?.data?._id,
+          surveyId: response?.data?.data?.survey?._id,
         });
 
         toast({
           title: 'Success',
-          description: 'Survey saved successfully!',
+          description: calculate
+            ? 'Survey saved and calculated successfully!'
+            : 'Survey saved successfully!',
         });
-
-        // Check for the survey ID in the correct location in the response
-        if (
-          response &&
-          response.data &&
-          response.data.data &&
-          response.data.data.survey &&
-          response.data.data.survey._id
-        ) {
-          // Navigate using the survey ID
-          navigate(`/level/${response.data.data.survey._id}`);
-          console.log('Survey created:', response.data.data);
-        } else {
-          console.error('Unexpected API response structure:', response);
-          toast({
-            title: 'Warning',
-            description: 'Survey was saved but response format was unexpected',
-            variant: 'warning',
-          });
-        }
       }
     } catch (error) {
+      console.error('Error in form submission:', error);
+      console.error('Error details:', {
+        message: error.message,
+        response: error.response,
+        stack: error.stack,
+      });
+
       toast({
         title: 'Error',
         description: error.message || 'Failed to save survey',
@@ -741,6 +831,66 @@ const SurveyFormContent = () => {
                                 : 'No instruments available'}
                             </option>
                           )}
+                        </BorderedSelect>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Added Calculation Method Selector */}
+                <FormField
+                  control={control}
+                  name="calculationType"
+                  defaultValue="riseAndFall"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Calculation Method
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Choose between Rise and Fall or Height of
+                            Collimation methods
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedSelect {...field}>
+                          <option value="riseAndFall">Rise and Fall</option>
+                          <option value="hoc">Height of Collimation</option>
+                        </BorderedSelect>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Added Calculate Immediately Option */}
+                <FormField
+                  control={control}
+                  name="calculateImmediately"
+                  defaultValue={true}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Calculate
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Choose whether to calculate the survey now or later
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedSelect
+                          value={field.value ? 'true' : 'false'}
+                          onChange={(e) =>
+                            field.onChange(e.target.value === 'true')
+                          }
+                        >
+                          <option value="true">Calculate Now</option>
+                          <option value="false">Calculate Later</option>
                         </BorderedSelect>
                       </FormControl>
                       <FormMessage />

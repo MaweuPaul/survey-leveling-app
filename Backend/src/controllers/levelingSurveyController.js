@@ -3,7 +3,7 @@
  * Handles CRUD operations for leveling surveys with support for multiple calculation methods
  */
 
-import LevelingSurvey from '../models/LevelingSurvey.js';
+import { LevelingSurvey } from '../models/LevelingSurvey.js';
 import { calculateHeightOfCollimation } from '../utils/heightOfCollimation.js';
 import { calculateRiseAndFall } from '../utils/riseAndFall.js';
 
@@ -36,27 +36,42 @@ const validateCalculationType = (type) => {
  * @returns {Object} - Sanitized survey data
  */
 const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
-  // Create a clean response object with project info
+  // Create a clean response object with essential project info
   const cleanResponse = {
     _id: survey._id,
+    surveyId: survey._id.toString().slice(-6).toUpperCase(),
     projectName: survey.projectName,
     projectLocation: survey.projectLocation,
     company: survey.company,
     surveyor: survey.surveyor,
     benchmarkElevation: survey.benchmarkElevation,
+    status: survey.status,
     weather: survey.weather,
     date: survey.date,
-    calculations: survey.calculations,
+    createdAt: survey.createdAt,
+    updatedAt: survey.updatedAt,
+    calculationType: calculationType,
   };
 
-  // If no calculated data is available, just return the raw points
+  // If no calculated data is available, include minimal point data
   if (!calculatedData || !calculatedData.points) {
-    cleanResponse.points = survey.points;
+    cleanResponse.points = survey.points.map((point) => ({
+      pointId: point.pointId,
+      stationName: point.stationName,
+      backSight: point.backSight,
+      intermediateSight: point.intermediateSight,
+      foreSight: point.foreSight,
+      interval: point.interval,
+      remarks: point.remarks,
+      movementType: point.movementType,
+      pointType: point.pointType,
+      isIntermediate: point.isIntermediate,
+    }));
     return cleanResponse;
   }
 
   // Format the calculated points to include only necessary fields
-  const formattedPoints = calculatedData.points.map((point) => {
+  cleanResponse.points = calculatedData.points.map((point) => {
     // Determine if this is a change point (has both BS and FS)
     const isChangePoint = point.backSight !== null && point.foreSight !== null;
 
@@ -67,20 +82,14 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
       backSight: point.backSight,
       intermediateSight: point.intermediateSight,
       foreSight: point.foreSight,
+      reducedLevel: point.reducedLevel,
       interval: point.interval,
       remarks: point.remarks,
       movementType: point.movementType,
-      reducedLevel: point.reducedLevel,
-      isChangePoint: isChangePoint,
+      isChangePoint,
     };
 
-    // Include rise and fall only for Rise and Fall method
-    if (calculationType === 'riseAndFall') {
-      if (point.rise !== null) formattedPoint.rise = point.rise;
-      if (point.fall !== null) formattedPoint.fall = point.fall;
-    }
-
-    // Include Height of Collimation values for HoC method
+    // Include calculation method-specific values
     if (calculationType === 'heightOfCollimation') {
       if (point.heightOfCollimation !== null)
         formattedPoint.heightOfCollimation = point.heightOfCollimation;
@@ -89,16 +98,49 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
         point.heightDifference !== undefined
       )
         formattedPoint.heightDifference = point.heightDifference;
+    } else if (calculationType === 'riseAndFall') {
+      if (point.rise !== null && point.rise !== undefined)
+        formattedPoint.rise = point.rise;
+      if (point.fall !== null && point.fall !== undefined)
+        formattedPoint.fall = point.fall;
     }
 
     return formattedPoint;
   });
 
-  // Add the calculated points to the response
-  cleanResponse.points = formattedPoints;
+  // Include only necessary summary data
+  if (calculatedData.summary) {
+    cleanResponse.summary = {
+      totalPoints: calculatedData.summary.totalPoints,
+      closingError: calculatedData.summary.closingError,
+      isLoop: calculatedData.summary.isLoop || false,
+      totalDistance: calculatedData.summary.totalDistance,
+      allowableError: calculatedData.summary.allowableError,
+      isWithinTolerance: calculatedData.summary.isWithinTolerance,
+    };
 
-  // Include all summary data
-  cleanResponse.summary = calculatedData.summary;
+    // Add arithmetic check if available
+    if (calculatedData.summary.arithmeticCheck) {
+      cleanResponse.summary.arithmeticCheck = {
+        bsMinusFs: calculatedData.summary.arithmeticCheck.bsMinusFs,
+        lastMinusFirstRL:
+          calculatedData.summary.arithmeticCheck.lastMinusFirstRL,
+        isValid: calculatedData.summary.arithmeticCheck.isValid,
+      };
+    }
+
+    // Add calculation sums
+    if (calculatedData.summary.calculations) {
+      cleanResponse.summary.calculations = {
+        backSightSum: calculatedData.summary.calculations.backSightSum,
+        foreSightSum: calculatedData.summary.calculations.foreSightSum,
+        intermediateSightSum:
+          calculatedData.summary.calculations.intermediateSightSum,
+        sumDifference: calculatedData.summary.calculations.sumDifference,
+        levelDifference: calculatedData.summary.calculations.levelDifference,
+      };
+    }
+  }
 
   return cleanResponse;
 };
@@ -106,25 +148,68 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
 /**
  * Get all surveys
  * @route GET /api/surveys/list
+ * @param {string} calculationType - Type of calculation to use (query parameter)
+ * @param {boolean} calculate - Whether to calculate (query parameter)
  * @access Private
  */
 export const getAllSurveys = async (req, res) => {
   try {
+    // Get query parameters
+    const calculationType = validateCalculationType(req.query.calculationType);
+    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
+
     const surveys = await LevelingSurvey.find({
       userId: req.user.id,
     }).sort({ createdAt: -1 });
 
+    // Transform surveys to include only necessary fields
+    const simplifiedSurveys = surveys.map((survey) => {
+      // Check if calculations exist and have complete data
+      const hasCompleteCalculations =
+        survey.calculations &&
+        (survey.calculations.isWithinTolerance !== undefined ||
+          survey.calculations.closingError !== undefined);
+
+      return {
+        _id: survey._id,
+        surveyId: survey._id.toString().slice(-6).toUpperCase(),
+        projectName: survey.projectName,
+        projectLocation: survey.projectLocation,
+        company: survey.company,
+        surveyor: survey.surveyor,
+        status: survey.status,
+        surveyDate: survey.date,
+        createdAt: survey.createdAt,
+        updatedAt: survey.updatedAt,
+        pointCount: survey.points ? survey.points.length : 0,
+        calculations: survey.calculations
+          ? {
+              isWithinTolerance: survey.calculations.isWithinTolerance,
+              closingError: survey.calculations.closingError,
+              calculationType: survey.calculations.calculationType,
+              isCalculated: hasCompleteCalculations,
+            }
+          : {
+              calculationType: 'riseAndFall',
+              isCalculated: false,
+            },
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      count: surveys.length,
-      data: surveys,
+      count: simplifiedSurveys.length,
+      surveys: simplifiedSurveys,
+      meta: {
+        shouldCalculate: shouldCalculate,
+        calculationType: calculationType,
+      },
     });
   } catch (error) {
     console.error('Error getting surveys:', error);
     return res.status(500).json({
       success: false,
       message: 'Server error',
-      error: error.message,
     });
   }
 };
@@ -140,6 +225,9 @@ export const getSurveyById = async (req, res) => {
   try {
     const { id } = req.params;
     const calculationType = validateCalculationType(req.query.calculationType);
+    // If survey is completed, always calculate regardless of the query parameter
+    // This ensures completed surveys always have calculated data
+    const shouldCalculate = req.query.calculate === 'true'; // Only true if explicitly set to 'true'
 
     const survey = await LevelingSurvey.findById(id).populate('points');
 
@@ -158,44 +246,55 @@ export const getSurveyById = async (req, res) => {
       });
     }
 
-    // Process survey data with selected calculation method
-    try {
-      let calculatedData;
+    // Always process survey data with calculation for completed surveys or if calculate=true
+    if (
+      (shouldCalculate || survey.status === 'completed') &&
+      survey.points &&
+      survey.points.length > 0
+    ) {
+      try {
+        let calculatedData;
 
-      // Choose calculation method based on validated calculation type
-      if (calculationType === 'riseAndFall') {
-        calculatedData = calculateRiseAndFall(
-          survey.points,
-          survey.benchmarkElevation
-        );
-      } else {
-        // Default to height of collimation method
-        calculatedData = calculateHeightOfCollimation(
-          survey.points,
-          survey.benchmarkElevation
-        );
+        // Choose calculation method based on validated calculation type
+        if (calculationType === 'riseAndFall') {
+          calculatedData = calculateRiseAndFall(
+            survey.points,
+            survey.benchmarkElevation
+          );
+        } else {
+          // Default to height of collimation method
+          calculatedData = calculateHeightOfCollimation(
+            survey.points,
+            survey.benchmarkElevation
+          );
+        }
+
+        // Return the sanitized survey with calculated data
+        return res.status(200).json({
+          success: true,
+          data: sanitizeSurveyResponse(survey, calculatedData, calculationType),
+        });
+      } catch (calcError) {
+        console.error('Error calculating survey data:', calcError);
+        // Still return the survey, but with an error message about calculations
+        return res.status(200).json({
+          success: true,
+          data: sanitizeSurveyResponse(survey, null, calculationType),
+          calculationError: calcError.message,
+        });
       }
-
-      // Return the sanitized survey with calculated data
-      return res.status(200).json({
-        success: true,
-        data: sanitizeSurveyResponse(survey, calculatedData, calculationType),
-      });
-    } catch (calcError) {
-      console.error('Error calculating survey data:', calcError);
-      // Still return the survey, but with an error message about calculations
+    } else {
+      // Return the survey without performing calculations
       return res.status(200).json({
         success: true,
         data: sanitizeSurveyResponse(survey, null, calculationType),
-        calculationError: calcError.message,
       });
     }
   } catch (error) {
     console.error('Error getting survey:', error);
     return res.status(500).json({
       success: false,
-      message: 'Server error',
-      error: error.message,
+      message: 'Failed to retrieve survey',
     });
   }
 };
@@ -209,8 +308,16 @@ export const createSurvey = async (req, res) => {
   try {
     const surveyData = { ...req.body };
 
+    // Check if calculations should be performed
+    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
+
     // Add user ID from authenticated request
     surveyData.userId = req.user.id;
+
+    // Set initial status to draft if not specified or if calculations are skipped
+    if (!surveyData.status || !shouldCalculate) {
+      surveyData.status = 'draft';
+    }
 
     // Handle points data from either surveyPoints or points field
     const pointsData = surveyData.surveyPoints || surveyData.points || [];
@@ -277,11 +384,7 @@ export const createSurvey = async (req, res) => {
     const survey = await LevelingSurvey.create(surveyData);
 
     // If calculation is requested on creation, perform it
-    if (
-      req.query.calculate === 'true' &&
-      survey.points &&
-      survey.points.length > 0
-    ) {
+    if (shouldCalculate && survey.points && survey.points.length > 0) {
       try {
         // Use the calculation type saved in the survey
         const calculationType =
@@ -301,10 +404,35 @@ export const createSurvey = async (req, res) => {
           );
         }
 
-        return res.status(201).json({
-          success: true,
-          data: sanitizeSurveyResponse(survey, calculatedData, calculationType),
-        });
+        // If calculations were successful, update status to completed
+        if (calculatedData && calculatedData.summary) {
+          survey.status = 'completed';
+          survey.calculations.isWithinTolerance =
+            calculatedData.summary.isWithinTolerance;
+          survey.calculations.closingError =
+            calculatedData.summary.closingError;
+          survey.calculations.lastCalculated = new Date();
+          await survey.save();
+        }
+
+        // Update the response format
+        if (calculatedData) {
+          return res.status(201).json({
+            success: true,
+            message: 'Survey created and calculated successfully',
+            data: sanitizeSurveyResponse(
+              survey,
+              calculatedData,
+              calculationType
+            ),
+          });
+        } else {
+          return res.status(201).json({
+            success: true,
+            message: 'Survey created successfully',
+            data: sanitizeSurveyResponse(survey, null, calculationType),
+          });
+        }
       } catch (calcError) {
         // Return survey without calculations if they fail
         console.error('Error calculating survey data on creation:', calcError);
@@ -313,6 +441,9 @@ export const createSurvey = async (req, res) => {
 
     return res.status(201).json({
       success: true,
+      message: shouldCalculate
+        ? 'Survey created but calculation was skipped'
+        : 'Survey created as draft',
       data: sanitizeSurveyResponse(
         survey,
         null,
@@ -322,19 +453,12 @@ export const createSurvey = async (req, res) => {
   } catch (error) {
     console.error('Error creating survey:', error);
 
-    if (error.name === 'ValidationError') {
-      const messages = Object.values(error.errors).map((val) => val.message);
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: messages,
-      });
-    }
-
-    return res.status(500).json({
+    return res.status(error.name === 'ValidationError' ? 400 : 500).json({
       success: false,
-      message: 'Server error',
-      error: error.message,
+      message:
+        error.name === 'ValidationError'
+          ? 'Invalid survey data provided'
+          : 'Failed to create survey',
     });
   }
 };
@@ -351,6 +475,9 @@ export const updateSurvey = async (req, res) => {
     const { id } = req.params;
     const updateData = { ...req.body };
     const calculationType = validateCalculationType(req.query.calculationType);
+    const shouldCalculate = req.query.calculate !== 'false'; // Default to true if not specified
+    const skipCalculations = req.query.skipCalculations === 'true';
+    const forceComplete = req.query.forceComplete === 'true'; // New parameter to force completed status
 
     // Find survey and check ownership
     const survey = await LevelingSurvey.findById(id);
@@ -414,6 +541,11 @@ export const updateSurvey = async (req, res) => {
 
       // Add the processed points to the update data
       updateData.points = processedPoints;
+
+      // If points data has changed and calculations won't be performed, set status to draft
+      if (!shouldCalculate || skipCalculations) {
+        updateData.status = 'draft';
+      }
     }
 
     // Handle calculation type - preserve from body if present, otherwise use query parameter
@@ -432,6 +564,11 @@ export const updateSurvey = async (req, res) => {
       updateData.calculations.calculationType = 'riseAndFall';
     }
 
+    // Force completed status if requested
+    if (forceComplete) {
+      updateData.status = 'completed';
+    }
+
     // Update the survey
     const updatedSurvey = await LevelingSurvey.findByIdAndUpdate(
       id,
@@ -440,7 +577,7 @@ export const updateSurvey = async (req, res) => {
     );
 
     // Skip calculations if specified
-    if (req.query.skipCalculations === 'true') {
+    if (skipCalculations) {
       return res.status(200).json({
         success: true,
         data: sanitizeSurveyResponse(
@@ -449,12 +586,16 @@ export const updateSurvey = async (req, res) => {
           updatedSurvey.calculations?.calculationType
         ),
         message:
-          'Survey updated successfully. Calculations skipped as requested.',
+          'Survey updated successfully as draft. Calculations skipped as requested.',
       });
     }
 
-    // Perform calculations if the survey has points
-    if (updatedSurvey.points && updatedSurvey.points.length > 0) {
+    // Perform calculations if the survey has points and calculations are requested
+    if (
+      shouldCalculate &&
+      updatedSurvey.points &&
+      updatedSurvey.points.length > 0
+    ) {
       try {
         // Use the calculation type saved in the survey
         const calculationType =
@@ -474,22 +615,44 @@ export const updateSurvey = async (req, res) => {
           );
         }
 
-        // Save calculation parameters in the survey
-        updatedSurvey.calculations = updatedSurvey.calculations || {};
-        updatedSurvey.calculations.calculationType = calculationType;
-        updatedSurvey.calculations.lastCalculated = new Date();
+        // If calculations were successful, update status and save calculation details
+        if (calculatedData && calculatedData.summary) {
+          // Save calculation parameters in the survey
+          updatedSurvey.calculations = updatedSurvey.calculations || {};
+          updatedSurvey.calculations.calculationType = calculationType;
+          updatedSurvey.calculations.lastCalculated = new Date();
+          updatedSurvey.calculations.isWithinTolerance =
+            calculatedData.summary.isWithinTolerance;
+          updatedSurvey.calculations.closingError =
+            calculatedData.summary.closingError;
 
-        // Save calculated values to points
-        await updatedSurvey.save();
+          // Set status to completed if forceComplete or calculation was requested
+          if (forceComplete || shouldCalculate) {
+            updatedSurvey.status = 'completed';
+          }
 
-        return res.status(200).json({
-          success: true,
-          data: sanitizeSurveyResponse(
-            updatedSurvey,
-            calculatedData,
-            calculationType
-          ),
-        });
+          // Save calculated values to points
+          await updatedSurvey.save();
+        }
+
+        // Update the response at the end
+        if (calculatedData) {
+          return res.status(200).json({
+            success: true,
+            message: 'Survey updated and calculated successfully',
+            data: sanitizeSurveyResponse(
+              updatedSurvey,
+              calculatedData,
+              calculationType
+            ),
+          });
+        } else {
+          return res.status(200).json({
+            success: true,
+            message: 'Survey updated but calculation failed',
+            data: sanitizeSurveyResponse(updatedSurvey, null, calculationType),
+          });
+        }
       } catch (calcError) {
         console.error('Error calculating survey data on update:', calcError);
         return res.status(200).json({
@@ -506,6 +669,7 @@ export const updateSurvey = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      message: 'Survey updated without recalculation',
       data: sanitizeSurveyResponse(
         updatedSurvey,
         null,
@@ -515,19 +679,12 @@ export const updateSurvey = async (req, res) => {
   } catch (error) {
     console.error('Error updating survey:', error);
 
-    if (error.name === 'ValidationError') {
-      const messages = Object.values(error.errors).map((val) => val.message);
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: messages,
-      });
-    }
-
-    return res.status(500).json({
+    return res.status(error.name === 'ValidationError' ? 400 : 500).json({
       success: false,
-      message: 'Server error',
-      error: error.message,
+      message:
+        error.name === 'ValidationError'
+          ? 'Invalid survey data provided'
+          : 'Failed to update survey',
     });
   }
 };
@@ -541,8 +698,6 @@ export const updateSurvey = async (req, res) => {
 export const deleteSurvey = async (req, res) => {
   try {
     const { id } = req.params;
-
-    // Find survey and check ownership
     const survey = await LevelingSurvey.findById(id);
 
     if (!survey) {
@@ -552,7 +707,7 @@ export const deleteSurvey = async (req, res) => {
       });
     }
 
-    // Check if user owns this survey
+    // Verify ownership
     if (survey.userId.toString() !== req.user.id) {
       return res.status(403).json({
         success: false,
@@ -560,7 +715,6 @@ export const deleteSurvey = async (req, res) => {
       });
     }
 
-    // Delete the survey
     await LevelingSurvey.findByIdAndDelete(id);
 
     return res.status(200).json({
@@ -571,8 +725,7 @@ export const deleteSurvey = async (req, res) => {
     console.error('Error deleting survey:', error);
     return res.status(500).json({
       success: false,
-      message: 'Server error',
-      error: error.message,
+      message: 'Failed to delete survey',
     });
   }
 };

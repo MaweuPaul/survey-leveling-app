@@ -3,7 +3,13 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2 } from 'lucide-react';
+import {
+  EyeClosed,
+  EyeClosedIcon,
+  EyeOff,
+  EyeOffIcon,
+  Loader2,
+} from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
 import SurveyorLogo from '@/components/logo';
 
@@ -14,9 +20,16 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const [rememberMe, setRememberMe] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const { loginUser, error, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // toggle password
+
+  const togglePassword = () => {
+    setShowPassword(!showPassword);
+  };
 
   // Get the return URL from location state, or default to dashboard
   const from = location.state?.from || '/level';
@@ -121,7 +134,7 @@ const Login = () => {
                 placeholder="your.email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                className="rounded-xl !bg-gray-50 border-solid !border-gray-500 focus:outline-none focus:ring-2 focus:ring-yellow-500 h-12 px-4 w-full pr-12"
               />
               {formErrors.email && (
                 <p className="text-sm text-red-500 mt-1">
@@ -130,16 +143,29 @@ const Login = () => {
               )}
             </motion.div>
 
-            <motion.div variants={itemVariants}>
+            <motion.div variants={itemVariants} className="relative ">
               <label className="block text-sm text-gray-500 mb-1">
                 Password
               </label>
+
+              <button
+                type="button"
+                onClick={togglePassword}
+                className="absolute right-3 top-1/2 transform -transalate-y-1/2"
+              >
+                {showPassword ? (
+                  <EyeOffIcon size={20} />
+                ) : (
+                  <EyeClosedIcon size={20} />
+                )}
+              </button>
+
               <Input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 placeholder="••••••••••••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="rounded-xl bg-gray-50 border-gray-200 h-12 px-4"
+                className="rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:ring-2 !focus:ring-yellow-500 h-12 px-4 w-full pr-12"
               />
               {formErrors.password && (
                 <p className="text-sm text-red-500 mt-1">

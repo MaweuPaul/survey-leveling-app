@@ -65,7 +65,6 @@ import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '@/lib/react-query';
 
 const LevelSurveyList = () => {
-  const [surveys, setSurveys] = useState([]);
   const [filteredSurveys, setFilteredSurveys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -83,12 +82,30 @@ const LevelSurveyList = () => {
   const { data, isLoading, error } = useQuery({
     queryKey: ['surveys'],
     queryFn: async () => {
-      const data = await getSurveys();
-      return data.data?.surveys || [];
+      console.log('Fetching surveys data...');
+      try {
+        // Always fetch with calculate=true to get calculation status
+        const result = await getSurveys({ calculate: true });
+        console.log('Complete API Response:', result);
+
+        // The API response has this structure: { success: true, count: 30, surveys: [...] }
+        if (result && result.success && Array.isArray(result.surveys)) {
+          console.log('Survey count from API:', result.count);
+          console.log('Surveys array from API:', result.surveys);
+          return result.surveys;
+        } else {
+          console.error('Unexpected API response structure:', result);
+          return [];
+        }
+      } catch (err) {
+        console.error('Error in query function:', err);
+        throw err;
+      }
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     cacheTime: 10 * 60 * 1000, // 10 minutes
     onError: (error) => {
+      console.error('Error fetching surveys:', error);
       toast({
         title: 'Error',
         description: error.message || 'Failed to fetch level surveys',
@@ -98,9 +115,12 @@ const LevelSurveyList = () => {
   });
 
   const surveysData = data || [];
+  console.log('Current surveysData state:', surveysData);
 
   useEffect(() => {
+    console.log('Processing survey data in useEffect');
     let result = [...surveysData];
+    console.log('Initial result array:', result);
 
     // Apply search filter
     if (searchQuery) {
@@ -113,11 +133,13 @@ const LevelSurveyList = () => {
           survey.company.toLowerCase().includes(query) ||
           survey.surveyId.toLowerCase().includes(query)
       );
+      console.log('After search filter:', result);
     }
 
     // Apply status filter
     if (statusFilter !== 'all') {
       result = result.filter((survey) => survey.status === statusFilter);
+      console.log('After status filter:', result);
     }
 
     // Apply sorting
@@ -148,9 +170,11 @@ const LevelSurveyList = () => {
 
       return 0;
     });
+    console.log('After sorting:', result);
 
-    setSurveys(result);
+    // Only update filteredSurveys, don't update surveys state
     setFilteredSurveys(result);
+    console.log('FilteredSurveys set to:', result);
   }, [surveysData, searchQuery, statusFilter, sortConfig]);
 
   const handleViewSurvey = (surveyId) => {
@@ -361,6 +385,78 @@ const LevelSurveyList = () => {
               </div>
             </div>
           )}
+
+          {/* Survey summary stats */}
+          <div className="flex flex-wrap justify-between items-center bg-gray-50 p-3 rounded-md text-sm text-gray-600">
+            <div>
+              {searchQuery || statusFilter !== 'all' ? (
+                <p>
+                  Showing{' '}
+                  <span className="font-medium">{filteredSurveys.length}</span>{' '}
+                  of <span className="font-medium">{surveysData.length}</span>{' '}
+                  total surveys
+                  {searchQuery && (
+                    <span className="ml-1">
+                      matching "<span className="italic">{searchQuery}</span>"
+                    </span>
+                  )}
+                  {statusFilter !== 'all' && (
+                    <span className="ml-1">
+                      with status "
+                      <span className="italic">{statusFilter}</span>"
+                    </span>
+                  )}
+                </p>
+              ) : (
+                <p>
+                  Showing{' '}
+                  <span className="font-medium">{filteredSurveys.length}</span>{' '}
+                  total surveys
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 mt-2 sm:mt-0">
+              {/* Calculation method */}
+              <span className="text-xs flex items-center">
+                <span className="inline-block w-2 h-2 rounded-full bg-blue-500 mr-1"></span>
+                Rise & Fall
+              </span>
+              <span className="text-xs flex items-center">
+                <span className="inline-block w-2 h-2 rounded-full bg-purple-500 mr-1"></span>
+                Height of Collimation
+              </span>
+              <div className="border-l border-gray-300 h-4 mx-2 hidden sm:block"></div>
+
+              {/* Calculation status */}
+              <span className="text-xs flex items-center">
+                <CheckCircle size={14} className="text-green-500 mr-1" />
+                Within Tolerance
+              </span>
+              <span className="text-xs flex items-center">
+                <AlertTriangle size={14} className="text-amber-500 mr-1" />
+                Outside Tolerance
+              </span>
+              <span className="text-xs flex items-center">
+                <span className="w-3 h-3 rounded-full bg-gray-200 mr-1 flex items-center justify-center">
+                  <span className="text-gray-600 text-[8px]">?</span>
+                </span>
+                Not Calculated
+              </span>
+
+              <div className="border-l border-gray-300 h-4 mx-2 hidden sm:block"></div>
+
+              {/* Survey status */}
+              <span className="text-xs flex items-center">
+                <span className="h-2 w-2 bg-green-500 rounded-full mr-1"></span>
+                Completed
+              </span>
+              <span className="text-xs flex items-center">
+                <span className="h-2 w-2 bg-yellow-500 rounded-full mr-1"></span>
+                Draft
+              </span>
+            </div>
+          </div>
         </div>
 
         <Card>
@@ -400,6 +496,7 @@ const LevelSurveyList = () => {
                         <TableHead>Date / Location</TableHead>
                         <TableHead>Company / Surveyor</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Calculation Method</TableHead>
                         <TableHead>Tolerance</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
@@ -462,42 +559,122 @@ const LevelSurveyList = () => {
                                 ${
                                   survey.status === 'completed'
                                     ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                                    : survey.status === 'in_progress'
+                                    ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                    : survey.status === 'archived'
+                                    ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                    : survey.status === 'cancelled'
+                                    ? 'bg-red-100 text-red-800 hover:bg-red-200'
                                     : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
                                 }
                               `}
                             >
                               {survey.status === 'completed'
                                 ? 'Completed'
+                                : survey.status === 'in_progress'
+                                ? 'In Progress'
+                                : survey.status === 'archived'
+                                ? 'Archived'
+                                : survey.status === 'cancelled'
+                                ? 'Cancelled'
                                 : 'Draft'}
+
+                              {survey.status === 'draft' &&
+                                survey.calculations &&
+                                survey.calculations.isCalculated && (
+                                  <span className="ml-1 text-xs bg-blue-100 text-blue-800 px-1 rounded-sm">
+                                    (Needs update)
+                                  </span>
+                                )}
                             </Badge>
                           </TableCell>
                           <TableCell>
                             {survey.calculations && (
                               <div className="flex items-center gap-1">
-                                {survey.calculations.isWithinTolerance ? (
-                                  <CheckCircle
-                                    size={16}
-                                    className="text-green-500"
-                                  />
-                                ) : (
-                                  <AlertTriangle
-                                    size={16}
-                                    className="text-amber-500"
-                                  />
-                                )}
-                                <span
-                                  className={`text-xs ${
-                                    survey.calculations.isWithinTolerance
-                                      ? 'text-green-600'
-                                      : 'text-amber-600'
-                                  }`}
+                                <Badge
+                                  className={`
+                                    ${
+                                      survey.calculations.calculationType ===
+                                      'riseAndFall'
+                                        ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                        : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                    }
+                                  `}
                                 >
-                                  {survey.calculations.isWithinTolerance
-                                    ? 'Within'
-                                    : 'Outside'}{' '}
-                                  tolerance
-                                </span>
+                                  {survey.calculations.calculationType ===
+                                  'riseAndFall'
+                                    ? 'Rise & Fall'
+                                    : survey.calculations.calculationType ===
+                                      'heightOfCollimation'
+                                    ? 'Height of Collimation'
+                                    : survey.calculations.calculationType ===
+                                      'hoc'
+                                    ? 'Height of Collimation'
+                                    : survey.calculations.calculationType ||
+                                      'Unknown'}
+                                </Badge>
                               </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {survey.calculations ? (
+                              <div className="flex items-center gap-1">
+                                {survey.calculations.isCalculated ? (
+                                  <>
+                                    {survey.calculations.isWithinTolerance !==
+                                    undefined ? (
+                                      <>
+                                        {survey.calculations
+                                          .isWithinTolerance ? (
+                                          <CheckCircle
+                                            size={16}
+                                            className="text-green-500"
+                                          />
+                                        ) : (
+                                          <AlertTriangle
+                                            size={16}
+                                            className="text-amber-500"
+                                          />
+                                        )}
+                                        <span
+                                          className={`text-xs ${
+                                            survey.calculations
+                                              .isWithinTolerance
+                                              ? 'text-green-600'
+                                              : 'text-amber-600'
+                                          }`}
+                                        >
+                                          {survey.calculations.isWithinTolerance
+                                            ? 'Within'
+                                            : 'Outside'}{' '}
+                                          tolerance
+                                          {survey.calculations.closingError && (
+                                            <span className="ml-1">
+                                              (
+                                              {survey.calculations.closingError.toFixed(
+                                                3
+                                              )}
+                                              mm)
+                                            </span>
+                                          )}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <span className="text-xs text-gray-500">
+                                        Calculation incomplete
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-gray-500">
+                                    Not calculated
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-gray-500">
+                                No data
+                              </span>
                             )}
                           </TableCell>
                           <TableCell className="text-right">
@@ -558,19 +735,65 @@ const LevelSurveyList = () => {
                             {survey.surveyId}
                           </div>
                         </div>
-                        <Badge
-                          className={`
+                        <div className="flex flex-col items-end gap-2">
+                          <Badge
+                            className={`
                             ${
                               survey.status === 'completed'
                                 ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                                : survey.status === 'in_progress'
+                                ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                : survey.status === 'archived'
+                                ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                : survey.status === 'cancelled'
+                                ? 'bg-red-100 text-red-800 hover:bg-red-200'
                                 : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
                             }
                           `}
-                        >
-                          {survey.status === 'completed'
-                            ? 'Completed'
-                            : 'Draft'}
-                        </Badge>
+                          >
+                            {survey.status === 'completed'
+                              ? 'Completed'
+                              : survey.status === 'in_progress'
+                              ? 'In Progress'
+                              : survey.status === 'archived'
+                              ? 'Archived'
+                              : survey.status === 'cancelled'
+                              ? 'Cancelled'
+                              : 'Draft'}
+
+                            {survey.status === 'draft' &&
+                              survey.calculations &&
+                              survey.calculations.isCalculated && (
+                                <span className="ml-1 text-xs bg-blue-100 text-blue-800 px-1 rounded-sm">
+                                  (Needs update)
+                                </span>
+                              )}
+                          </Badge>
+
+                          {survey.calculations &&
+                            survey.calculations.calculationType && (
+                              <Badge
+                                className={`
+                                ${
+                                  survey.calculations.calculationType ===
+                                  'riseAndFall'
+                                    ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                    : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                }
+                              `}
+                              >
+                                {survey.calculations.calculationType ===
+                                'riseAndFall'
+                                  ? 'Rise & Fall'
+                                  : survey.calculations.calculationType ===
+                                      'heightOfCollimation' ||
+                                    survey.calculations.calculationType ===
+                                      'hoc'
+                                  ? 'Height of Collimation'
+                                  : survey.calculations.calculationType}
+                              </Badge>
+                            )}
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 text-sm mt-3">
@@ -607,32 +830,62 @@ const LevelSurveyList = () => {
 
                       <div className="flex justify-between items-center mt-3">
                         <div className="flex items-center gap-1">
-                          {survey.calculations && (
+                          {survey.calculations ? (
                             <>
-                              {survey.calculations.isWithinTolerance ? (
-                                <CheckCircle
-                                  size={16}
-                                  className="text-green-500"
-                                />
+                              {survey.calculations.isCalculated ? (
+                                <>
+                                  {survey.calculations.isWithinTolerance !==
+                                  undefined ? (
+                                    <>
+                                      {survey.calculations.isWithinTolerance ? (
+                                        <CheckCircle
+                                          size={16}
+                                          className="text-green-500"
+                                        />
+                                      ) : (
+                                        <AlertTriangle
+                                          size={16}
+                                          className="text-amber-500"
+                                        />
+                                      )}
+                                      <span
+                                        className={`text-xs ${
+                                          survey.calculations.isWithinTolerance
+                                            ? 'text-green-600'
+                                            : 'text-amber-600'
+                                        }`}
+                                      >
+                                        {survey.calculations.isWithinTolerance
+                                          ? 'Within'
+                                          : 'Outside'}{' '}
+                                        tolerance
+                                        {survey.calculations.closingError && (
+                                          <span className="ml-1">
+                                            (
+                                            {survey.calculations.closingError.toFixed(
+                                              3
+                                            )}
+                                            mm)
+                                          </span>
+                                        )}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="text-xs text-gray-500">
+                                      Calculation incomplete
+                                    </span>
+                                  )}
+                                </>
                               ) : (
-                                <AlertTriangle
-                                  size={16}
-                                  className="text-amber-500"
-                                />
+                                <span className="text-xs text-gray-500">
+                                  Not calculated
+                                </span>
                               )}
-                              <span
-                                className={`text-xs ${
-                                  survey.calculations.isWithinTolerance
-                                    ? 'text-green-600'
-                                    : 'text-amber-600'
-                                }`}
-                              >
-                                {survey.calculations.isWithinTolerance
-                                  ? 'Within'
-                                  : 'Outside'}{' '}
-                                tolerance
-                              </span>
                             </>
+                          ) : (
+                            <span className="text-xs text-gray-500">
+                              No data
+                            </span>
                           )}
                         </div>
 

@@ -3,7 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useToast } from '@/Hooks/use-toast';
 import { format } from 'date-fns';
-import { getSurveyById } from '@/services/surveyService';
+import {
+  getSurveyById,
+  updateSurvey,
+  recalculateSurvey as recalculateSurveyApi,
+} from '@/services/surveyService';
 import { getSurveyByIdTest } from '@/services/surveyTestService';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -34,25 +38,102 @@ import {
   ChevronDown,
   AlertTriangle,
   CheckCircle,
+  RotateCw,
+  Info as InfoIcon,
 } from 'lucide-react';
+import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
+import { queryClient } from '@/lib/react-query';
+
+// Helper functions for formatting and displaying data
+const formatValue = (value, decimals = 3) => {
+  if (value === null || value === undefined) return '-';
+  return Number(value).toFixed(decimals);
+};
+
+const getMovementType = (point, index, isHeightOfCollimation) => {
+  // First point is always benchmark
+  if (index === 0 || point.movementType === 'benchmark') {
+    return 'benchmark';
+  }
+
+  // For Height of Collimation method
+  if (isHeightOfCollimation) {
+    if (point.heightDifference > 0) {
+      return 'rise';
+    } else if (point.heightDifference < 0) {
+      return 'fall';
+    } else {
+      return point.movementType || 'level';
+    }
+  }
+
+  // For Rise and Fall method
+  if (point.rise !== undefined && point.rise !== null && point.rise > 0) {
+    return 'rise';
+  } else if (
+    point.fall !== undefined &&
+    point.fall !== null &&
+    point.fall > 0
+  ) {
+    return 'fall';
+  } else {
+    return point.movementType || 'level';
+  }
+};
 
 const ViewSurveyContent = () => {
   const { surveyId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [selectedCalculationMethod, setSelectedCalculationMethod] =
+    useState('riseAndFall');
+  const [isRecalculating, setIsRecalculating] = useState(false);
+  const [lastCalculationTime, setLastCalculationTime] = useState(Date.now());
 
   // Use React Query for data fetching
   const {
     data: survey,
     isLoading,
     error,
+    refetch,
   } = useQuery({
-    queryKey: ['survey', surveyId],
+    queryKey: ['survey', surveyId, lastCalculationTime],
     queryFn: async () => {
       try {
-        // Try to get the actual survey
-        const response = await getSurveyById(surveyId);
-        return response.data?.data || response.data;
+        // Get the survey data without calculation - fetch as-is from DB
+        const response = await getSurveyById(surveyId, {
+          calculate: false, // Never auto-calculate
+          calculationType: selectedCalculationMethod,
+        });
+
+        // Handle different response formats
+        let surveyData;
+
+        if (response.success && response.data) {
+          // Format: { success: true, data: {...} }
+          surveyData = response.data;
+        } else if (response.data?.data) {
+          // Format: { data: { data: {...} } }
+          surveyData = response.data.data;
+        } else if (response.data) {
+          // Format: { data: {...} }
+          surveyData = response.data;
+        } else {
+          // Fallback to the entire response if no other format matches
+          surveyData = response;
+        }
+
+        // Add a warning toast if we suspect a wrong format to help with debugging
+        if (!surveyData?._id && !surveyData?.projectName) {
+          toast({
+            title: 'Unexpected Response Format',
+            description:
+              'The survey was loaded but the response format was unexpected.',
+            variant: 'warning',
+          });
+        }
+
+        return surveyData;
       } catch (e) {
         console.log('Using test service as fallback');
         // Use the test service as fallback for development
@@ -60,8 +141,8 @@ const ViewSurveyContent = () => {
         return response.data || response;
       }
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    cacheTime: 10 * 60 * 1000, // 10 minutes
+    staleTime: 0, // Always fetch fresh data
+    cacheTime: 5 * 60 * 1000, // 5 minutes
     onError: (error) => {
       console.error('Error fetching survey:', error);
       toast({
@@ -70,7 +151,105 @@ const ViewSurveyContent = () => {
         variant: 'destructive',
       });
     },
+    onSuccess: (data) => {
+      console.log('Survey data fetched successfully:', data);
+      // Determine the calculation type from the survey data
+      let surveyCalcType = 'riseAndFall'; // Default
+
+      // Check different possible locations for calculation type
+      if (
+        data.calculationType === 'heightOfCollimation' ||
+        data.calculationType === 'hoc'
+      ) {
+        surveyCalcType = 'hoc';
+      } else if (
+        data.calculations?.calculationType === 'heightOfCollimation' ||
+        data.calculations?.calculationType === 'hoc'
+      ) {
+        surveyCalcType = 'hoc';
+      }
+
+      // Update the selected method to match the survey's calculation type
+      if (surveyCalcType !== selectedCalculationMethod) {
+        console.log(
+          `Setting calculation method to ${surveyCalcType} based on survey data`
+        );
+        setSelectedCalculationMethod(surveyCalcType);
+      }
+
+      setIsRecalculating(false);
+    },
   });
+
+  // Function to recalculate the survey with the selected method
+  const recalculateSurvey = async (method) => {
+    try {
+      setIsRecalculating(true);
+
+      console.log('Starting recalculation with method:', method);
+
+      // Get the display name for messages
+      const displayMethodName =
+        method === 'hoc' || method === 'heightOfCollimation'
+          ? 'Height of Collimation'
+          : 'Rise and Fall';
+
+      // Use the dedicated recalculate function which is optimized for calculation operations
+      const updateResponse = await recalculateSurveyApi(surveyId, method);
+
+      console.log('Recalculation response:', updateResponse);
+
+      // Force clear cache and refetch with new data
+      await queryClient.removeQueries(['survey', surveyId]);
+      await queryClient.invalidateQueries(['survey', surveyId]);
+
+      // Set a new timestamp to force a refetch
+      setLastCalculationTime(Date.now());
+
+      // Refetch survey data
+      setTimeout(async () => {
+        const data = await refetch();
+        console.log('Refetched data:', data);
+        setIsRecalculating(false);
+
+        toast({
+          title: 'Calculation Complete',
+          description: `Survey calculated using ${displayMethodName} method`,
+        });
+      }, 300);
+    } catch (error) {
+      console.error('Calculation error:', error);
+      toast({
+        title: 'Calculation Failed',
+        description: error.message || 'Failed to calculate survey',
+        variant: 'destructive',
+      });
+      setIsRecalculating(false);
+    }
+  };
+
+  const handleCalculationMethodChange = (method) => {
+    console.log('Setting calculation method:', method);
+
+    // Just update the selected method without triggering calculation
+    setSelectedCalculationMethod(method);
+
+    // Get the display name for the calculation method
+    const displayMethodName =
+      method === 'hoc' || method === 'heightOfCollimation'
+        ? 'Height of Collimation'
+        : 'Rise and Fall';
+
+    toast({
+      title: 'Calculation Method Changed',
+      description: `Selected method: ${displayMethodName}. Click "Recalculate" to apply.`,
+    });
+  };
+
+  // Handler to calculate using current method
+  const handleRecalculate = () => {
+    recalculateSurvey(selectedCalculationMethod);
+  };
 
   if (isLoading) {
     return (
@@ -119,380 +298,473 @@ const ViewSurveyContent = () => {
   }
 
   const surveyData = survey;
-  const summary = {
-    totalDistance: surveyData.totalDistance || 0,
-    totalPoints: surveyData.surveyPoints?.length || 0,
-    totalRise: surveyData.calculations?.rise || 0,
-    totalFall: surveyData.calculations?.fall || 0,
-    closingError: surveyData.closingError || 0,
-    allowableError: surveyData.calculations?.allowableError || 0,
-    isWithinTolerance: surveyData.calculations?.isWithinTolerance || false,
-    isLoop: false, // Default value if not available
-  };
+  const summary = surveyData.summary || {};
+  const isDraft = surveyData.status === 'draft';
+
+  // Use the selectedCalculationMethod instead of looking at the survey data
+  const isHeightOfCollimation =
+    selectedCalculationMethod === 'hoc' ||
+    selectedCalculationMethod === 'heightOfCollimation' ||
+    surveyData?.calculationType === 'heightOfCollimation' ||
+    surveyData?.calculationType === 'hoc' ||
+    surveyData?.calculations?.calculationType === 'heightOfCollimation' ||
+    surveyData?.calculations?.calculationType === 'hoc';
+
+  // Debug the current calculation method
+  console.log('Current calculation method state:', {
+    selectedMethod: selectedCalculationMethod,
+    surveyCalculationType: surveyData?.calculations?.calculationType,
+    isHeightOfCollimation: isHeightOfCollimation,
+  });
+
+  // Check if data was already calculated
+  const hasCalculationResults = Boolean(
+    summary?.arithmeticCheck ||
+      summary?.calculations ||
+      (surveyData.points &&
+        surveyData.points.some(
+          (p) =>
+            p.heightOfCollimation !== undefined ||
+            p.heightDifference !== undefined ||
+            p.rise !== undefined ||
+            p.fall !== undefined ||
+            p.reducedLevel !== undefined
+        ))
+  );
+
+  // Check if survey has reduced levels calculated
+  const hasReducedLevels = Boolean(
+    surveyData.points &&
+      surveyData.points.some(
+        (p) =>
+          p.reducedLevel !== undefined &&
+          p.reducedLevel !== null &&
+          // For first point, it would match benchmark elevation
+          (p.pointId !== 'P1'
+            ? p.reducedLevel !== surveyData.benchmarkElevation
+            : true)
+      )
+  );
+
+  // Check if this is a completed survey missing calculation data
+  const isIncompleteCompletedSurvey =
+    surveyData.status === 'completed' &&
+    (!hasCalculationResults || !hasReducedLevels);
+
+  // Always show recalculate button
+  const shouldShowRecalculateButton = true;
+
+  // Calculate formatted date if available
+  const formattedDate = surveyData.date
+    ? format(new Date(surveyData.date), 'MMMM do, yyyy')
+    : null;
+
+  // Extract survey ID from _id if needed
+  const displaySurveyId =
+    surveyData.surveyId ||
+    (surveyData._id
+      ? surveyData._id.toString().slice(-6).toUpperCase()
+      : 'Unknown');
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+    <div className="space-y-6 pb-10">
+      {/* Header section with back button, title and actions */}
+      <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={() => navigate('/level')}
-            className="border-gray-300"
+            title="Back to Surveys List"
           >
-            <ArrowLeft size={16} className="mr-2" /> Back
+            <ArrowLeft size={18} />
           </Button>
-          <h1 className="text-lg sm:text-2xl font-semibold text-gray-800 truncate">
-            {surveyData.projectName}
-          </h1>
+          <h1 className="text-2xl font-bold">Levelling Survey</h1>
         </div>
-        <div className="flex gap-2 w-full sm:w-auto justify-end">
-          <Button variant="outline" className="border-gray-300 hidden sm:flex">
-            <Printer size={16} className="mr-2" /> Print
+        <div className="flex gap-2">
+          <Button variant="outline" title="Print Survey">
+            <Printer size={18} className="mr-2" />
+            Print
           </Button>
-          <Button variant="outline" className="border-gray-300 hidden sm:flex">
-            <Download size={16} className="mr-2" /> Export
+          <Button variant="outline" title="Export Survey">
+            <Download size={18} className="mr-2" />
+            Export
           </Button>
           <Button
-            className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 w-full sm:w-auto"
-            onClick={() => navigate(`/level/edit/${surveyData._id}`)}
+            onClick={() => navigate(`/level/edit/${surveyId}`)}
+            className="bg-yellow-500 hover:bg-yellow-600 text-white"
           >
-            <Edit size={16} className="mr-2" /> Edit
+            <Edit size={18} className="mr-2" />
+            Edit
           </Button>
         </div>
       </div>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-            <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-300 font-medium"
-              >
-                Leveling
-              </Badge>
-              <CardTitle className="text-xl font-semibold text-gray-800">
-                Survey Details
-              </CardTitle>
-            </div>
-            <Badge
-              className={`px-3 py-1 ${
-                summary.isWithinTolerance
-                  ? 'bg-green-100 text-green-800 border-green-300'
-                  : 'bg-red-100 text-red-800 border-red-300'
-              }`}
-            >
-              {summary.isWithinTolerance
-                ? 'Within Tolerance'
-                : 'Outside Tolerance'}
-            </Badge>
-          </div>
-          <CardDescription className="text-gray-600 mt-1">
-            ID: {surveyData.surveyId} •{' '}
-            {surveyData.surveyDate &&
-            !isNaN(new Date(surveyData.surveyDate).getTime())
-              ? format(new Date(surveyData.surveyDate), 'PPP')
-              : 'No date available'}
-          </CardDescription>
-        </CardHeader>
+      {/* Survey details and badges */}
+      <div className="flex flex-wrap gap-2 items-center">
+        <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200">
+          Leveling
+        </Badge>
+        <h2 className="text-lg font-semibold">Survey Details</h2>
+        {isDraft && (
+          <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200">
+            Draft
+          </Badge>
+        )}
+        {summary.isWithinTolerance === false && (
+          <Badge className="bg-red-100 text-red-800 hover:bg-red-200">
+            Outside Tolerance
+          </Badge>
+        )}
+      </div>
 
-        <CardContent className="p-4 sm:p-6 space-y-8">
-          {/* Survey metadata */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-4">
-              <h3 className="text-base font-medium text-gray-800 mb-2 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
-                Project Information
-              </h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Project:</span>
-                  <span className="font-medium">{surveyData.projectName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Location:</span>
-                  <span className="font-medium">
-                    {surveyData.projectLocation}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Company:</span>
-                  <span className="font-medium">{surveyData.company}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Surveyor:</span>
-                  <span className="font-medium">{surveyData.surveyor}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Weather:</span>
-                  <span className="font-medium">{surveyData.weather}</span>
-                </div>
-              </div>
-            </div>
+      <div className="text-gray-600">
+        ID: {displaySurveyId} {formattedDate && <span>• {formattedDate}</span>}
+      </div>
 
-            <div className="space-y-4">
-              <h3 className="text-base font-medium text-gray-800 mb-2 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
-                Survey Setup
-              </h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Benchmark Elevation:</span>
-                  <span className="font-medium">
-                    {surveyData.startBenchMark.toFixed(3)} m
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Total Distance:</span>
-                  <span className="font-medium">{summary.totalDistance} m</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Points:</span>
-                  <span className="font-medium">{summary.totalPoints}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Survey Type:</span>
-                  <span className="font-medium">
-                    {summary.isLoop ? 'Loop' : 'Traverse'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <h3 className="text-base font-medium text-gray-800 mb-2 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
-                Calculations
-              </h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Total Rise:</span>
-                  <span className="font-medium text-green-600">
-                    <ChevronUp size={16} className="inline mr-1" />
-                    {summary.totalRise.toFixed(3)} m
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Total Fall:</span>
-                  <span className="font-medium text-red-600">
-                    <ChevronDown size={16} className="inline mr-1" />
-                    {summary.totalFall.toFixed(3)} m
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Closing Error:</span>
-                  <span
-                    className={`font-medium ${
-                      summary.isWithinTolerance
-                        ? 'text-green-600'
-                        : 'text-red-600'
-                    }`}
-                  >
-                    {summary.closingError.toFixed(3)} m
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">Allowable Error:</span>
-                  <span className="font-medium">
-                    {summary.allowableError.toFixed(3)} m
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Survey Points Table */}
-          <div>
-            <h3 className="text-base font-medium text-gray-800 mb-4 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
-              Survey Points
-            </h3>
-            <div className="rounded-lg border border-gray-300 shadow-sm overflow-hidden">
-              {/* Desktop table */}
-              <div className="hidden md:block">
-                <Table>
-                  <TableHeader className="bg-gray-100">
-                    <TableRow className="border-b border-gray-300">
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        Point
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        Station
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        BS (m)
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        FS (m)
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        RL (m)
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        Rise (m)
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        Fall (m)
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700 border-r border-gray-300">
-                        Distance (m)
-                      </TableHead>
-                      <TableHead className="font-medium text-gray-700">
-                        Remarks
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {surveyData.surveyPoints.map((point, index) => (
-                      <TableRow
-                        key={point._id}
-                        className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}
-                      >
-                        <TableCell className="border-r border-gray-300">
-                          {point.pointId}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300">
-                          {point.stationName}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300">
-                          {point.backSight !== null
-                            ? point.backSight.toFixed(3)
-                            : '-'}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300">
-                          {point.foreSight !== null
-                            ? point.foreSight.toFixed(3)
-                            : '-'}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300 font-medium">
-                          {point.reducedLevel.toFixed(3)}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300 text-green-600">
-                          {point.rise !== null ? point.rise.toFixed(3) : '-'}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300 text-red-600">
-                          {point.fall !== null ? point.fall.toFixed(3) : '-'}
-                        </TableCell>
-                        <TableCell className="border-r border-gray-300">
-                          {point.interval}
-                        </TableCell>
-                        <TableCell>{point.remarks}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Mobile card view for survey points */}
-              <div className="md:hidden space-y-4 p-4">
-                {surveyData.surveyPoints.map((point, index) => (
-                  <div
-                    key={point._id}
-                    className={`p-4 rounded-lg border border-gray-200 ${
-                      index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
-                    }`}
-                  >
-                    <div className="flex justify-between items-center mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-medium">
-                          {point.pointId}
-                        </span>
-                        <span className="font-medium">{point.stationName}</span>
-                      </div>
-                      <span className="text-xs text-gray-500">
-                        {point.remarks}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4 mt-3">
-                      <div>
-                        <div className="text-xs text-gray-500">BS (m)</div>
-                        <div className="font-medium">
-                          {point.backSight !== null
-                            ? point.backSight.toFixed(3)
-                            : '-'}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-gray-500">FS (m)</div>
-                        <div className="font-medium">
-                          {point.foreSight !== null
-                            ? point.foreSight.toFixed(3)
-                            : '-'}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-gray-500">RL (m)</div>
-                        <div className="font-medium">
-                          {point.reducedLevel.toFixed(3)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-gray-500">
-                          Distance (m)
-                        </div>
-                        <div className="font-medium">{point.interval}</div>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-between mt-3">
-                      {point.rise !== null && (
-                        <div className="text-green-600 flex items-center">
-                          <ChevronUp size={14} className="mr-1" />
-                          Rise: {point.rise.toFixed(3)} m
-                        </div>
-                      )}
-                      {point.fall !== null && (
-                        <div className="text-red-600 flex items-center">
-                          <ChevronDown size={14} className="mr-1" />
-                          Fall: {point.fall.toFixed(3)} m
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {!summary.isWithinTolerance && (
-            <div className="bg-red-50 border border-red-200 rounded-md p-4 flex items-start gap-3">
+      {/* Warning for incomplete calculation data - only show this if it has some calculation data */}
+      {hasCalculationResults && !hasReducedLevels && (
+        <Card className="bg-yellow-50 border-yellow-200">
+          <CardContent className="py-4">
+            <div className="flex items-start gap-3">
               <AlertTriangle
                 size={20}
-                className="text-red-600 flex-shrink-0 mt-0.5"
+                className="text-yellow-600 flex-shrink-0 mt-0.5"
               />
               <div>
-                <h4 className="text-red-700 font-medium">
-                  Survey Outside Tolerance
-                </h4>
-                <p className="text-red-600 text-sm mt-1">
-                  This survey's closing error ({summary.closingError.toFixed(3)}
-                  m) exceeds the allowable tolerance (
-                  {summary.allowableError.toFixed(3)}m). Consider rechecking
-                  your measurements or adjusting the survey data.
+                <h3 className="font-medium text-yellow-800">
+                  Incomplete Calculation Data
+                </h3>
+                <p className="text-sm text-yellow-700">
+                  This survey has some calculation data but appears to be
+                  incomplete. Click the "Calculate" button to fully calculate
+                  all values.
                 </p>
               </div>
             </div>
-          )}
+          </CardContent>
+        </Card>
+      )}
 
-          {summary.isWithinTolerance && (
-            <div className="bg-green-50 border border-green-200 rounded-md p-4 flex items-start gap-3">
-              <CheckCircle
-                size={20}
-                className="text-green-600 flex-shrink-0 mt-0.5"
-              />
-              <div>
-                <h4 className="text-green-700 font-medium">
-                  Survey Within Tolerance
-                </h4>
-                <p className="text-green-600 text-sm mt-1">
-                  This survey's closing error ({summary.closingError.toFixed(3)}
-                  m) is within the allowable tolerance (
-                  {summary.allowableError.toFixed(3)}m).
-                </p>
+      {/* Survey Calculation Section */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+        <div className="p-6">
+          <CalculationMethodSelector
+            currentMethod={selectedCalculationMethod}
+            onMethodChange={handleCalculationMethodChange}
+            isLoading={isRecalculating}
+            hasCalculationResults={hasCalculationResults}
+            onRecalculate={handleRecalculate}
+          />
+        </div>
+      </div>
+
+      {/* Main content grid with 3 sections */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Project Information */}
+        <Card className="md:col-span-1">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Project Information</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Project:</span>
+                <span className="font-medium">{surveyData.projectName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Location:</span>
+                <span className="font-medium">
+                  {surveyData.projectLocation}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Company:</span>
+                <span className="font-medium">{surveyData.company}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Surveyor:</span>
+                <span className="font-medium">{surveyData.surveyor}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Weather:</span>
+                <span className="font-medium">{surveyData.weather}</span>
               </div>
             </div>
-          )}
+          </CardContent>
+        </Card>
+
+        {/* Survey Setup */}
+        <Card className="md:col-span-1">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Survey Setup</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Benchmark Elevation:</span>
+                <span className="font-medium">
+                  {formatValue(surveyData.benchmarkElevation)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Total Distance:</span>
+                <span className="font-medium">
+                  {formatValue(summary.totalDistance || 0)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Points:</span>
+                <span className="font-medium">
+                  {surveyData.points?.length || 0}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Survey Type:</span>
+                <span className="font-medium">
+                  {summary.isLoop ? 'Loop' : 'Traverse'}
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Calculations */}
+        <Card className="md:col-span-1">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Calculations</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Total Rise:</span>
+                <span className="font-medium text-green-600 flex items-center">
+                  <ChevronUp size={14} className="mr-1" />
+                  {formatValue(summary.calculations?.totalRise || 0)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Total Fall:</span>
+                <span className="font-medium text-red-600 flex items-center">
+                  <ChevronDown size={14} className="mr-1" />
+                  {formatValue(summary.calculations?.totalFall || 0)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Calculation Method:</span>
+                <span className="font-medium">
+                  {isHeightOfCollimation
+                    ? 'Height of Collimation'
+                    : 'Rise and Fall'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Closing Error:</span>
+                <span
+                  className={`font-medium ${
+                    summary.isWithinTolerance
+                      ? 'text-green-600'
+                      : 'text-red-600'
+                  }`}
+                >
+                  {formatValue(summary.closingError)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Allowable Error:</span>
+                <span className="font-medium">
+                  {formatValue(summary.allowableError)} m
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Arithmetic Check and Calculation Sums */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Arithmetic Check */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Arithmetic Check</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-gray-500">BS - FS:</span>
+                <span className="font-medium">
+                  {formatValue(summary.arithmeticCheck?.bsMinusFs)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Last - First RL:</span>
+                <span className="font-medium">
+                  {formatValue(summary.arithmeticCheck?.lastMinusFirstRL)} m
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Calculation Sums */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Calculation Sums</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-gray-500">BS Sum:</span>
+                <span className="font-medium">
+                  {formatValue(summary.calculations?.backSightSum)} m
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">FS Sum:</span>
+                <span className="font-medium">
+                  {formatValue(summary.calculations?.foreSightSum)} m
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Survey Points Table */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle>Survey Points</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-gray-50">
+                  <TableHead>Point</TableHead>
+                  <TableHead>Station</TableHead>
+                  <TableHead>BS (m)</TableHead>
+                  <TableHead>IS (m)</TableHead>
+                  <TableHead>FS (m)</TableHead>
+                  <TableHead>RL (m)</TableHead>
+                  {!isHeightOfCollimation && (
+                    <>
+                      <TableHead>Rise (m)</TableHead>
+                      <TableHead>Fall (m)</TableHead>
+                    </>
+                  )}
+                  {isHeightOfCollimation && (
+                    <TableHead>Height of Collimation (m)</TableHead>
+                  )}
+                  <TableHead>Distance (m)</TableHead>
+                  <TableHead>Movement</TableHead>
+                  <TableHead>Remarks</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {surveyData.points &&
+                  surveyData.points.map((point, index) => {
+                    const movementType = getMovementType(
+                      point,
+                      index,
+                      isHeightOfCollimation
+                    );
+
+                    return (
+                      <TableRow key={point.pointId || index}>
+                        <TableCell>
+                          {point.pointId || `P${index + 1}`}
+                        </TableCell>
+                        <TableCell>{point.stationName || '-'}</TableCell>
+                        <TableCell>{formatValue(point.backSight)}</TableCell>
+                        <TableCell>
+                          {formatValue(point.intermediateSight)}
+                        </TableCell>
+                        <TableCell>{formatValue(point.foreSight)}</TableCell>
+                        <TableCell className="font-medium">
+                          {formatValue(point.reducedLevel)}
+                        </TableCell>
+                        {!isHeightOfCollimation && (
+                          <>
+                            <TableCell
+                              className={point.rise ? 'text-green-600' : ''}
+                            >
+                              {point.rise !== null &&
+                              point.rise !== undefined &&
+                              point.rise !== 0
+                                ? formatValue(point.rise)
+                                : '-'}
+                            </TableCell>
+                            <TableCell
+                              className={point.fall ? 'text-red-600' : ''}
+                            >
+                              {point.fall !== null &&
+                              point.fall !== undefined &&
+                              point.fall !== 0
+                                ? formatValue(point.fall)
+                                : '-'}
+                            </TableCell>
+                          </>
+                        )}
+                        {isHeightOfCollimation && (
+                          <TableCell className="font-medium">
+                            {formatValue(point.heightOfCollimation)}
+                          </TableCell>
+                        )}
+                        <TableCell>{point.interval || '0'}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`
+                            ${
+                              movementType === 'benchmark'
+                                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                : movementType === 'rise'
+                                ? 'bg-green-50 text-green-700 border-green-200'
+                                : movementType === 'fall'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-gray-50 text-gray-700 border-gray-200'
+                            }
+                          `}
+                            title={
+                              isHeightOfCollimation &&
+                              (movementType === 'rise' ||
+                                movementType === 'fall')
+                                ? `Height difference: ${formatValue(
+                                    point.heightDifference
+                                  )} m`
+                                : ''
+                            }
+                          >
+                            {movementType === 'benchmark'
+                              ? 'Benchmark'
+                              : movementType === 'rise'
+                              ? 'Rise'
+                              : movementType === 'fall'
+                              ? 'Fall'
+                              : 'Level'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{point.remarks || '-'}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+              </TableBody>
+            </Table>
+
+            {isHeightOfCollimation && (
+              <div className="p-4 text-sm text-blue-700 bg-blue-50 border-t border-blue-200">
+                <p className="flex items-center">
+                  <InfoIcon size={16} className="mr-2" />
+                  <span>
+                    <strong>Note:</strong> For Height of Collimation method, the
+                    movement type (Rise/Fall) is determined by the height
+                    difference between points. A positive height difference is
+                    shown as "Rise" and a negative height difference as "Fall".
+                  </span>
+                </p>
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -502,7 +774,9 @@ const ViewSurveyContent = () => {
 const ViewSurvey = () => {
   return (
     <DashboardLayout>
-      <ViewSurveyContent />
+      <div className="container mx-auto px-4 py-6">
+        <ViewSurveyContent />
+      </div>
     </DashboardLayout>
   );
 };
