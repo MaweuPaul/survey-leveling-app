@@ -16,16 +16,27 @@ import {
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/Hooks/useAuth';
 import { Navigate } from 'react-router-dom';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const DashboardLayout = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading, logoutUser } = useAuth();
   const [expandedItems, setExpandedItems] = useState({
     levels: location.pathname.includes('/levels'),
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
   // Authentication check - redirect to login if not authenticated
   if (loading) {
@@ -74,6 +85,16 @@ const DashboardLayout = ({ children }) => {
       ...prev,
       [itemId]: !prev[itemId],
     }));
+  };
+
+  // Logout handlers
+  const handleLogoutClick = () => {
+    setLogoutDialogOpen(true);
+  };
+
+  const confirmLogout = async () => {
+    setLogoutDialogOpen(false);
+    await logoutUser();
   };
 
   const sidebarItems = [
@@ -274,7 +295,9 @@ const DashboardLayout = ({ children }) => {
             </div>
             <button
               className="text-gray-500 hover:text-gray-700"
-              onClick={() => navigate('/logout')}
+              onClick={handleLogoutClick}
+              title="Log out"
+              aria-label="Log out"
             >
               <LogOut size={18} />
             </button>
@@ -295,6 +318,27 @@ const DashboardLayout = ({ children }) => {
         )}
         <div className="w-full">{children}</div>
       </div>
+
+      {/* Logout Confirmation Dialog */}
+      <AlertDialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Log out</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to log out of your account?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmLogout}
+              className="bg-yellow-500 hover:bg-yellow-600 text-black"
+            >
+              Log out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
-import { register, login } from '@/services/auth';
+import { register, login, logout } from '@/services/auth';
 import { instance, setAccessToken } from '@/services/axios';
 
 const AuthContext = createContext(null);
@@ -153,13 +153,12 @@ export const AuthProvider = ({ children }) => {
 
   const logoutUser = async () => {
     try {
-      await instance.post('/users/logout');
+      // Use the logout service instead of directly calling the API
+      await logout();
     } catch (err) {
-      // Continue with logout even if API call fails
+      // The logout service already handles errors, so we don't need to do anything here
+      console.error('Error during logout:', err);
     } finally {
-      // Clear API token
-      setAccessToken(null);
-
       // Clear state
       setAccessTokenState(null);
       setUser(null);

@@ -312,10 +312,9 @@ export const userController = {
   // Logout user
   logout: async (req, res) => {
     try {
-      const refreshToken = req.cookies.refreshToken;
+      // Get refresh token from body or cookie
+      const refreshToken = req.body.refreshToken || req.cookies.refreshToken;
       const userId = req.user.id;
-      const userAgent = req.headers['user-agent'];
-      const ipAddress = req.ip;
 
       if (!refreshToken) {
         return res.status(400).json({
@@ -324,13 +323,11 @@ export const userController = {
         });
       }
 
-      // Find and update the token record in one operation
+      // Find and update the token record using just userId and refreshToken
       const token = await Token.findOneAndUpdate(
         {
           userId,
           refreshToken,
-          userAgent,
-          ipAddress,
           isRevoked: false, // Only update if not already revoked
         },
         {
@@ -341,7 +338,7 @@ export const userController = {
         { new: true } // Return updated document
       );
 
-      // Clear cookies even if token not found
+      // Clear cookies
       const cookieOptions = {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -354,6 +351,7 @@ export const userController = {
 
       // If token wasn't found, user might be already logged out
       if (!token) {
+        console.log('Token not found or already revoked');
         return res.status(200).json({
           success: true,
           message: 'Already logged out',

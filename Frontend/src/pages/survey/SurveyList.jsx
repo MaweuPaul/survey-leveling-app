@@ -87,30 +87,23 @@ const LevelSurveyList = () => {
   const { data, isLoading, error } = useQuery({
     queryKey: ['surveys'],
     queryFn: async () => {
-      console.log('Fetching surveys data...');
       try {
         // Always fetch with calculate=true to get calculation status
         const result = await getSurveys({ calculate: true });
-        console.log('Complete API Response:', result);
 
         // The API response has this structure: { success: true, count: 30, surveys: [...] }
         if (result && result.success && Array.isArray(result.surveys)) {
-          console.log('Survey count from API:', result.count);
-          console.log('Surveys array from API:', result.surveys);
           return result.surveys;
         } else {
-          console.error('Unexpected API response structure:', result);
           return [];
         }
       } catch (err) {
-        console.error('Error in query function:', err);
         throw err;
       }
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     cacheTime: 10 * 60 * 1000, // 10 minutes
     onError: (error) => {
-      console.error('Error fetching surveys:', error);
       toast({
         title: 'Error',
         description: error.message || 'Failed to fetch level surveys',
@@ -120,12 +113,9 @@ const LevelSurveyList = () => {
   });
 
   const surveysData = data || [];
-  console.log('Current surveysData state:', surveysData);
 
   useEffect(() => {
-    console.log('Processing survey data in useEffect');
     let result = [...surveysData];
-    console.log('Initial result array:', result);
 
     // Apply search filter
     if (searchQuery) {
@@ -138,13 +128,11 @@ const LevelSurveyList = () => {
           survey.company.toLowerCase().includes(query) ||
           survey.surveyId.toLowerCase().includes(query)
       );
-      console.log('After search filter:', result);
     }
 
     // Apply status filter
     if (statusFilter !== 'all') {
       result = result.filter((survey) => survey.status === statusFilter);
-      console.log('After status filter:', result);
     }
 
     // Apply sorting
@@ -175,11 +163,9 @@ const LevelSurveyList = () => {
 
       return 0;
     });
-    console.log('After sorting:', result);
 
     // Only update filteredSurveys, don't update surveys state
     setFilteredSurveys(result);
-    console.log('FilteredSurveys set to:', result);
   }, [surveysData, searchQuery, statusFilter, sortConfig]);
 
   const handleViewSurvey = (surveyId) => {
