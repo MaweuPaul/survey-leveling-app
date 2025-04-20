@@ -5,8 +5,6 @@ import morgan from 'morgan';
 import routes from './src/routes/index.js';
 import cookieParser from 'cookie-parser';
 
-console.log('Configuring Express app...');
-
 const app = express();
 
 // Middleware
@@ -18,8 +16,8 @@ app.use(express.urlencoded({ extended: true }));
 
 // CORS Configuration
 const allowedOrigins = [
-  'http://localhost:5173',
-  'http://localhost:5174',
+  // 'http://localhost:5173',
+  // 'http://localhost:5174',
   process.env.CLIENT_URL,
 ].filter(Boolean);
 
