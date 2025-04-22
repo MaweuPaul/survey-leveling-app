@@ -8,6 +8,7 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
+import { LoadingSpinner } from '../loadingSpinner';
 
 const DashboardLayout = ({ children }) => {
   const location = useLocation();
@@ -15,11 +16,7 @@ const DashboardLayout = ({ children }) => {
 
   // Authentication check - redirect to login if not authenticated
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>
-      </div>
-    );
+    return <LoadingSpinner />;
   }
 
   if (!isAuthenticated) {
