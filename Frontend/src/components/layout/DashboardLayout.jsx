@@ -28,11 +28,11 @@ const DashboardLayout = ({ children }) => {
 
   return (
     <SidebarProvider defaultCollapsed={false}>
-      <div className="flex min-h-screen bg-gray-50">
+      <div className="flex min-h-screen w-[calc(100%-50px)] bg-gray-50">
         <AppSidebar />
         <SidebarRail />
-        <main className="flex-1 overflow-auto transition-all duration-200">
-          <div className="max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 p-4 overflow-auto transition-all duration-200">
+          <div className=" mx-auto ">
             {/* Mobile Header with SidebarTrigger */}
             <div className="sticky top-0 z-10 flex items-center justify-between mb-4 lg:hidden bg-white py-3 px-4 rounded-lg shadow-sm border border-gray-200">
               <SidebarTrigger className="text-gray-500 hover:bg-gray-100 rounded-md" />
@@ -43,7 +43,7 @@ const DashboardLayout = ({ children }) => {
             </div>
 
             {/* Main content */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6">
+            <div className=" border border-gray-200 rounded-lg shadow-sm   sm:p-6">
               {children}
             </div>
           </div>

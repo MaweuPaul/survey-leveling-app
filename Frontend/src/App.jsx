@@ -3,13 +3,9 @@ import { lazy, Suspense } from 'react';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
 import { useAuth } from './hooks/useAuth';
+import { LoadingSpinner } from './components/loadingSpinner';
 
 // Loading spinner component for Suspense fallback
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center h-screen">
-    <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>
-  </div>
-);
 
 // Lazy load all components
 const Home = lazy(() => import('./pages/home'));
