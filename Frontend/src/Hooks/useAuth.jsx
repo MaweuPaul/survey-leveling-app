@@ -80,7 +80,6 @@ export const AuthProvider = ({ children }) => {
       navigate(`/login?reason=${reason || 'session_expired'}`);
     };
 
-    // Cleanup function to remove handler when component unmounts
     return () => {
       authEvents.onLogout = null;
     };
@@ -101,31 +100,22 @@ export const AuthProvider = ({ children }) => {
       const tokenData = response._token;
       const userData = response.user;
 
-      // Always update the API service token
       setAccessToken(tokenData);
       setAccessTokenState(tokenData);
 
-      // Store the user data
       setUser(userData);
 
       if (rememberMe) {
-        // Store in persistent cookies if "Remember Me" is selected
-        Cookies.set('accessToken', tokenData, COOKIE_OPTIONS);
-        Cookies.set('userData', JSON.stringify(userData), COOKIE_OPTIONS);
-        // You might also want to store the refresh token in a more secure cookie
         if (response.refreshToken) {
           Cookies.set('refreshToken', response.refreshToken, COOKIE_OPTIONS);
         }
 
-        // Clear session storage to avoid duplication
         sessionStorage.removeItem('accessToken');
         sessionStorage.removeItem('user');
       } else {
-        // Store in session storage for temporary login
         sessionStorage.setItem('accessToken', tokenData);
         sessionStorage.setItem('user', JSON.stringify(userData));
 
-        // Clear any existing cookies
         Cookies.remove('accessToken', { path: '/' });
         Cookies.remove('userData', { path: '/' });
         Cookies.remove('refreshToken', { path: '/' });
