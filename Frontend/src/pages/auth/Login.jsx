@@ -9,9 +9,9 @@ import {
   Loader2,
   AlertTriangle,
 } from 'lucide-react';
-import { useAuth } from '@/Hooks/useAuth';
+import { useAuth } from '@/hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
-import { useToast } from '@/Hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 
 import image2 from '../../../public/image2.png';
 
@@ -102,11 +102,6 @@ const Login = () => {
       });
     } catch (err) {
       // Error handling is already done in useAuth
-      toast({
-        title: 'Login failed',
-        description: 'Please check your credentials and try again.',
-        variant: 'destructive',
-      });
     }
   };
 
@@ -159,7 +154,7 @@ const Login = () => {
           </motion.div>
 
           {/* Session expiration message */}
-          {sessionMessage && (
+          {/* {sessionMessage && (
             <motion.div
               className="bg-amber-100 text-amber-800 p-3 rounded-lg mb-4 flex items-start"
               variants={itemVariants}
@@ -167,7 +162,7 @@ const Login = () => {
               <AlertTriangle className="h-5 w-5 mr-2 flex-shrink-0 mt-0.5" />
               <span>{sessionMessage}</span>
             </motion.div>
-          )}
+          )} */}
 
           {error && (
             <motion.div

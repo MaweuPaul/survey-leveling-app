@@ -10,9 +10,9 @@ import {
   XCircle,
   EyeOffIcon,
 } from 'lucide-react';
-import { useAuth } from '@/Hooks/useAuth';
+import { useAuth } from '@/hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
-import { useToast } from '@/Hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 
 import image1 from '../../../public/image1.png';
 
@@ -241,9 +241,6 @@ const Register = () => {
             <h1 className="text-2xl font-semibold text-gray-800">
               Create your account
             </h1>
-            <p className="text-gray-500 text-sm mt-1">
-              Start your surveying journey today
-            </p>
           </motion.div>
 
           {Array.isArray(error) ? (
@@ -575,10 +572,7 @@ const Register = () => {
 
           <div className="absolute bottom-0 left-0 right-0 p-10 bg-gradient-to-t from-black/80 to-transparent text-white">
             <h2 className="text-3xl font-bold mb-3">Precision Surveying</h2>
-            <p className="mb-5">
-              Join thousands of professional surveyors who trust our platform
-              for accurate leveling and precision measurements.
-            </p>
+            <p className="mb-5">Accurate and precision calculations.</p>
             <div className="flex space-x-2">
               <div className="w-2 h-2 rounded-full bg-white"></div>
               <div className="w-2 h-2 rounded-full bg-white/50"></div>

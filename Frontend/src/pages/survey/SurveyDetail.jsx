@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useToast } from '@/Hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { getSurveyById, recalculateSurvey } from '@/services/surveyService';
 import { getSurveyByIdTest } from '@/services/surveyTestService';

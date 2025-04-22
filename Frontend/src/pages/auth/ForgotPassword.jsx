@@ -6,8 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
 import SurveyorLogo from '@/components/logo';
 import { forgotPassword } from '@/services/auth';
-import { useToast } from '@/Hooks/use-toast';
-import { useAuth } from '@/Hooks/useAuth';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
