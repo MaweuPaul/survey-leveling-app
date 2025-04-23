@@ -82,24 +82,6 @@ const LevelSurveyList = () => {
   const { toast } = useToast();
 
   // Check authentication on component mount
-  useEffect(() => {
-    const token = getAccessToken();
-    console.log(
-      'Current authentication token:',
-      token ? 'Token exists' : 'No token'
-    );
-    setIsAuthenticated(!!token);
-
-    // Redirect to login if not authenticated
-    if (!token) {
-      toast({
-        title: 'Authentication required',
-        description: 'Please log in to view your surveys',
-        variant: 'destructive',
-      });
-      navigate('/login');
-    }
-  }, [navigate, toast]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['surveys'],

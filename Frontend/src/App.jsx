@@ -5,8 +5,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingSpinner } from './components/loadingSpinner';
 
-// Loading spinner component for Suspense fallback
-
 // Lazy load all components
 const Home = lazy(() => import('./pages/home'));
 const Login = lazy(() => import('./pages/auth/Login'));
@@ -17,6 +15,12 @@ const InstrumentDetails = lazy(() => import('./pages/auth/instrumentDetails'));
 const LevelingSurveyForm = lazy(() => import('./pages/survey/levellingForm'));
 const ViewSurvey = lazy(() => import('./pages/survey/ViewSurvey'));
 const LevelSurveyList = lazy(() => import('./pages/survey/SurveyList'));
+const LongitudinalProfile = lazy(() =>
+  import('./pages/survey/LongitudinalProfile')
+);
+const LongitudinalProfileDetail = lazy(() =>
+  import('./pages/survey/LongitudinalProfileDetail')
+);
 const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 
@@ -122,6 +126,26 @@ function App() {
               <ProtectedRoute>
                 <Suspense fallback={<LoadingSpinner />}>
                   <ViewSurvey />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="longitudinal"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <LongitudinalProfile />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="longitudinal/:surveyId"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <LongitudinalProfileDetail />
                 </Suspense>
               </ProtectedRoute>
             }
