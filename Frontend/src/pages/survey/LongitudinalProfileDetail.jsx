@@ -127,11 +127,11 @@ const LongitudinalProfileDetail = () => {
   const [showCustomizationPanel, setShowCustomizationPanel] = useState(false);
   const [chartOptions, setChartOptions] = useState({
     colors: {
-      profile: '#2563eb',
-      benchmarks: '#dc2626',
-      grid: '#e5e7eb',
-      axis: '#6b7280',
-      verticalLine: '#d1d5db',
+      profile: '#1e293b',
+      benchmarks: '#000000',
+      grid: '#e2e8f0',
+      axis: '#475569',
+      verticalLine: '#cbd5e1',
     },
     showElements: {
       benchmarks: true,
@@ -143,8 +143,8 @@ const LongitudinalProfileDetail = () => {
       intervals: true,
       cumulative: true,
     },
-    lineThickness: 2,
-    pointSize: 6,
+    lineThickness: 2.8,
+    pointSize: 7,
   });
 
   // State for chart presets
@@ -188,11 +188,11 @@ const LongitudinalProfileDetail = () => {
         const defaultPreset = {
           default: {
             colors: {
-              profile: '#2563eb',
-              benchmarks: '#dc2626',
-              grid: '#e5e7eb',
-              axis: '#6b7280',
-              verticalLine: '#d1d5db',
+              profile: '#1e293b',
+              benchmarks: '#000000', // Pure black for benchmarks
+              grid: '#e2e8f0',
+              axis: '#475569',
+              verticalLine: '#cbd5e1', // Light gray vertical lines
             },
             showElements: {
               benchmarks: true,
@@ -204,7 +204,49 @@ const LongitudinalProfileDetail = () => {
               intervals: true,
               cumulative: true,
             },
-            lineThickness: 2,
+            lineThickness: 2.8,
+            pointSize: 7,
+          },
+          'Professional Dark': {
+            colors: {
+              profile: '#334155',
+              benchmarks: '#1e293b',
+              grid: '#e2e8f0',
+              axis: '#475569',
+              verticalLine: '#cbd5e1',
+            },
+            showElements: {
+              benchmarks: true,
+              grid: true,
+              labels: true,
+              legend: true,
+              horizontalLines: true,
+              changePoints: true,
+              intervals: true,
+              cumulative: true,
+            },
+            lineThickness: 2.5,
+            pointSize: 6,
+          },
+          'Earth Tones': {
+            colors: {
+              profile: '#65a30d',
+              benchmarks: '#3f6212',
+              grid: '#f5f5dc',
+              axis: '#713f12',
+              verticalLine: '#d9f99d',
+            },
+            showElements: {
+              benchmarks: true,
+              grid: true,
+              labels: true,
+              legend: true,
+              horizontalLines: true,
+              changePoints: true,
+              intervals: true,
+              cumulative: true,
+            },
+            lineThickness: 2.5,
             pointSize: 6,
           },
         };
@@ -518,13 +560,13 @@ const LongitudinalProfileDetail = () => {
                         className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
                         style={{
                           backgroundColor:
-                            localOptions.colors?.profile || '#2563eb',
+                            localOptions.colors?.profile || '#1e293b',
                         }}
                       />
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-3">
                       <HexColorPicker
-                        color={localOptions.colors?.profile || '#2563eb'}
+                        color={localOptions.colors?.profile || '#1e293b'}
                         onChange={(color) => {
                           setLocalOptions((prev) => ({
                             ...prev,
@@ -537,7 +579,7 @@ const LongitudinalProfileDetail = () => {
                       />
                       <Input
                         type="text"
-                        value={localOptions.colors?.profile || '#2563eb'}
+                        value={localOptions.colors?.profile || '#1e293b'}
                         onChange={(e) => {
                           setLocalOptions((prev) => ({
                             ...prev,
@@ -553,7 +595,7 @@ const LongitudinalProfileDetail = () => {
                   </Popover>
                   <Input
                     type="text"
-                    value={localOptions.colors?.profile || '#2563eb'}
+                    value={localOptions.colors?.profile || '#1e293b'}
                     onChange={(e) => {
                       setLocalOptions((prev) => ({
                         ...prev,
@@ -572,7 +614,7 @@ const LongitudinalProfileDetail = () => {
                 <label className="text-sm font-medium">Line Width</label>
                 <div className="flex items-center gap-2">
                   <Slider
-                    value={[localOptions.lineThickness || 2]}
+                    value={[localOptions.lineThickness || 2.5]}
                     min={1}
                     max={5}
                     step={0.5}
@@ -585,7 +627,7 @@ const LongitudinalProfileDetail = () => {
                     className="flex-1"
                   />
                   <span className="text-sm min-w-[40px] text-right">
-                    {localOptions.lineThickness || 2}px
+                    {localOptions.lineThickness || 2.5}px
                   </span>
                 </div>
               </div>
@@ -621,13 +663,13 @@ const LongitudinalProfileDetail = () => {
                         className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
                         style={{
                           backgroundColor:
-                            localOptions.colors?.grid || '#e5e7eb',
+                            localOptions.colors?.grid || '#e2e8f0',
                         }}
                       />
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-3">
                       <HexColorPicker
-                        color={localOptions.colors?.grid || '#e5e7eb'}
+                        color={localOptions.colors?.grid || '#e2e8f0'}
                         onChange={(color) => {
                           setLocalOptions((prev) => ({
                             ...prev,
@@ -640,7 +682,7 @@ const LongitudinalProfileDetail = () => {
                       />
                       <Input
                         type="text"
-                        value={localOptions.colors?.grid || '#e5e7eb'}
+                        value={localOptions.colors?.grid || '#e2e8f0'}
                         onChange={(e) => {
                           setLocalOptions((prev) => ({
                             ...prev,
@@ -656,13 +698,74 @@ const LongitudinalProfileDetail = () => {
                   </Popover>
                   <Input
                     type="text"
-                    value={localOptions.colors?.grid || '#e5e7eb'}
+                    value={localOptions.colors?.grid || '#e2e8f0'}
                     onChange={(e) => {
                       setLocalOptions((prev) => ({
                         ...prev,
                         colors: {
                           ...prev.colors,
                           grid: e.target.value,
+                        },
+                      }));
+                    }}
+                    className="h-8"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium">
+                  Vertical Line Color
+                </label>
+                <div className="flex items-center gap-2">
+                  <Popover>
+                    <PopoverTrigger>
+                      <div
+                        className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
+                        style={{
+                          backgroundColor:
+                            localOptions.colors?.verticalLine || '#cbd5e1',
+                        }}
+                      />
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-3">
+                      <HexColorPicker
+                        color={localOptions.colors?.verticalLine || '#cbd5e1'}
+                        onChange={(color) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              verticalLine: color,
+                            },
+                          }));
+                        }}
+                      />
+                      <Input
+                        type="text"
+                        value={localOptions.colors?.verticalLine || '#cbd5e1'}
+                        onChange={(e) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              verticalLine: e.target.value,
+                            },
+                          }));
+                        }}
+                        className="h-8 mt-2"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Input
+                    type="text"
+                    value={localOptions.colors?.verticalLine || '#cbd5e1'}
+                    onChange={(e) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        colors: {
+                          ...prev.colors,
+                          verticalLine: e.target.value,
                         },
                       }));
                     }}
@@ -1321,7 +1424,7 @@ const LongitudinalProfileDetail = () => {
           <p>Interval: {formatDistance(dataPoint.interval)} m</p>
         )}
         {dataPoint.isBenchmark && (
-          <p className="text-blue-600 font-medium">Benchmark Point</p>
+          <p className="text-gray-800 font-medium">Benchmark Point</p>
         )}
         {dataPoint.isChangePoint && (
           <p className="text-orange-600 font-medium">Change Point</p>
@@ -1413,6 +1516,11 @@ const LongitudinalProfileDetail = () => {
                         <div className="font-mono">
                           {formatElevation(datumElevation)} m
                         </div>
+                        <div className="col-span-2 text-xs text-gray-500 mb-2">
+                          Floor of minimum elevation rounded to nearest 5 or 10
+                          units
+                        </div>
+
                         <div className="text-gray-600">Minimum Elevation:</div>
                         <div className="font-mono">
                           {chartData.length > 0
@@ -1422,6 +1530,7 @@ const LongitudinalProfileDetail = () => {
                             : '0.000'}{' '}
                           m
                         </div>
+
                         <div className="text-gray-600">Maximum Elevation:</div>
                         <div className="font-mono">
                           {chartData.length > 0
@@ -1442,8 +1551,13 @@ const LongitudinalProfileDetail = () => {
                         <div className="font-mono">
                           {formatDistance(totalDistance)} m
                         </div>
+                        <div className="col-span-2 text-xs text-gray-500 mb-2">
+                          Sum of all interval distances between survey points
+                        </div>
+
                         <div className="text-gray-600">Number of Points:</div>
                         <div className="font-mono">{chartData.length}</div>
+
                         <div className="text-gray-600">Benchmarks:</div>
                         <div className="font-mono">{benchmarkData.length}</div>
                       </div>
@@ -1457,15 +1571,23 @@ const LongitudinalProfileDetail = () => {
                         <div className="font-mono">
                           {formatElevation(elevationDifference)} m
                         </div>
+                        <div className="col-span-2 text-xs text-gray-500 mb-2">
+                          Last point elevation minus first point elevation
+                        </div>
+
                         <div className="text-gray-600">Average Grade:</div>
                         <div className="font-mono">
                           {formatGrade(averageGrade)}%
                         </div>
+                        <div className="col-span-2 text-xs text-gray-500 mb-2">
+                          (Elevation difference ÷ Total distance) × 100
+                        </div>
+
                         <div className="text-gray-600">Survey Date:</div>
                         <div className="font-mono">
-                          {surveyData.surveyDate
+                          {surveyData
                             ? new Date(
-                                surveyData.surveyDate
+                                surveyData.createdAt
                               ).toLocaleDateString()
                             : 'Unknown'}
                         </div>
@@ -1481,12 +1603,26 @@ const LongitudinalProfileDetail = () => {
               <CardHeader className="pb-2">
                 <div className="flex justify-between items-center">
                   <CardTitle>Longitudinal Profile</CardTitle>
-                  <div className="flex space-x-2">
+                  <div className="flex items-center space-x-2">
+                    <div className="flex items-center">
+                      <span className="text-sm mr-2">Style:</span>
+                      <select
+                        value={currentPreset}
+                        onChange={(e) => loadPreset(e.target.value)}
+                        className="h-8 rounded-md border border-gray-300 px-2 py-1 text-sm bg-white"
+                      >
+                        {Object.keys(savedPresets).map((presetName) => (
+                          <option key={presetName} value={presetName}>
+                            {presetName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       onClick={() => setShowPresetManager(!showPresetManager)}
-                      className="px-3 py-1 bg-indigo-500 text-white rounded hover:bg-indigo-600"
+                      className="px-3 py-1 bg-indigo-500 text-white rounded hover:bg-indigo-600 text-sm"
                     >
-                      Presets
+                      Manage
                     </button>
                     <Button
                       variant="outline"
@@ -1501,9 +1637,16 @@ const LongitudinalProfileDetail = () => {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="relative h-[650px]" ref={chartRef}>
+                <div
+                  className="relative h-[650px] overflow-x-auto"
+                  ref={chartRef}
+                >
                   {/* The chart */}
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer
+                    width="100%"
+                    height="100%"
+                    minWidth={800}
+                  >
                     <LineChart
                       data={chartData}
                       margin={{
@@ -1623,7 +1766,7 @@ const LongitudinalProfileDetail = () => {
                           label={{
                             value: `BM ${index + 1}`,
                             position: 'top',
-                            fill: '#00529B',
+                            fill: chartOptions.colors.benchmarks,
                             fontSize: 10,
                             dy: -10,
                           }}
@@ -1669,7 +1812,7 @@ const LongitudinalProfileDetail = () => {
                               key={`dist-${point.pointId}`}
                               x={point.xPosition}
                               label={{
-                                value: `${point.interval}m`,
+                                value: `${formatDistance(point.interval)}m`,
                                 position: 'bottom',
                                 fill: '#000',
                                 fontSize: 12,
@@ -1700,7 +1843,9 @@ const LongitudinalProfileDetail = () => {
                               key={`cum-${point.pointId}`}
                               x={point.xPosition}
                               label={{
-                                value: `Total: ${point.rawDistance}m`,
+                                value: `Total: ${formatDistance(
+                                  point.rawDistance
+                                )}m`,
                                 position: 'bottom',
                                 fill: '#333',
                                 fontSize: 11,
@@ -1783,7 +1928,8 @@ const LongitudinalProfileDetail = () => {
                         benchmarkData.length > 0 && (
                           <Scatter
                             data={benchmarkData}
-                            fill="#00529B"
+                            fill={chartOptions.colors.profile}
+                            stroke={chartOptions.colors.profile}
                             dataKey="elevation"
                             shape="circle"
                             name="Benchmark"
@@ -1798,7 +1944,8 @@ const LongitudinalProfileDetail = () => {
                             data={chartData.filter(
                               (point) => point.isChangePoint
                             )}
-                            fill="#FF6B00"
+                            fill={chartOptions.colors.profile}
+                            stroke={chartOptions.colors.profile}
                             dataKey="elevation"
                             shape="diamond"
                             name="Change Point"
@@ -1838,7 +1985,7 @@ const LongitudinalProfileDetail = () => {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto max-h-[500px] border rounded">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b bg-gray-50">
@@ -1882,7 +2029,7 @@ const LongitudinalProfileDetail = () => {
                             </td>
                             <td className="py-2 px-4">
                               {point.isBenchmark ? (
-                                <span className="text-blue-700 font-medium">
+                                <span className="text-gray-800 font-medium">
                                   Benchmark
                                 </span>
                               ) : point.isChangePoint ? (
