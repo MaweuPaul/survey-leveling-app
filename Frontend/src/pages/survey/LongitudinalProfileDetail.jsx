@@ -1,4 +1,5 @@
 import { imports } from '@/utils/imports';
+import { useRef } from 'react';
 
 const {
   React,
@@ -27,14 +28,93 @@ const {
   Label,
   Text,
   Scatter,
+  Button,
+  Switch,
+  Input,
+  Slider,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  HexColorPicker,
 } = imports;
 
+// Simple icon components
+const Settings = ({ className }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg>
+);
+
+const Save = ({ className }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+    <polyline points="7 3 7 8 15 8"></polyline>
+  </svg>
+);
+
+const Download = ({ className }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+    <polyline points="7 10 12 15 17 10"></polyline>
+    <line x1="12" y1="15" x2="12" y2="3"></line>
+  </svg>
+);
+
+/**
+ * LongitudinalProfileDetail Component
+ *
+ * Displays a detailed view of a longitudinal survey profile, including:
+ * - A visual chart representation of the profile with elevation data
+ * - Information about the survey (datum, distances, elevations)
+ * - Interactive customization options for the chart
+ * - A data table showing all survey points
+ *
+ * The component fetches survey data based on the surveyId route parameter,
+ * processes the data to calculate metrics like distances and elevations,
+ * and provides tools for visualization and data export.
+ */
 const LongitudinalProfileDetail = () => {
+  // State for the survey data and derived calculations
   const [surveyData, setSurveyData] = useState(null);
   const [chartData, setChartData] = useState([]);
   const [benchmarkData, setBenchmarkData] = useState([]);
   const [profileData, setProfileData] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  // State for elevation and distance calculations
   const [minElevation, setMinElevation] = useState(0);
   const [maxElevation, setMaxElevation] = useState(0);
   const [datumElevation, setDatumElevation] = useState(0);
@@ -42,14 +122,120 @@ const LongitudinalProfileDetail = () => {
   const [elevationDifference, setElevationDifference] = useState(0);
   const [averageGrade, setAverageGrade] = useState(0);
 
+  // Chart customization state
+  const [showCustomizationPanel, setShowCustomizationPanel] = useState(false);
+  const [chartOptions, setChartOptions] = useState({
+    colors: {
+      profile: '#2563eb',
+      benchmarks: '#dc2626',
+      grid: '#e5e7eb',
+      axis: '#6b7280',
+      verticalLine: '#d1d5db',
+    },
+    showElements: {
+      benchmarks: true,
+      grid: true,
+      labels: true,
+      legend: true,
+      horizontalLines: true,
+      changePoints: true,
+      intervals: true,
+      cumulative: true,
+    },
+    lineThickness: 2,
+    pointSize: 6,
+  });
+
+  // State for chart presets
+  const [savedPresets, setSavedPresets] = useState({});
+  const [currentPreset, setCurrentPreset] = useState('default');
+  const [newPresetName, setNewPresetName] = useState('');
+  const [showPresetManager, setShowPresetManager] = useState(false);
+
+  // Reference for accessing the chart DOM element (for export)
+  const chartRef = useRef(null);
+
+  // Hooks for navigation and route parameters
   const { surveyId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  // Redirect if no survey ID is provided
   useEffect(() => {
     if (!surveyId) navigate('/level/longitudinal');
   }, [navigate, surveyId]);
 
+  // Load saved presets from localStorage on component mount
+  useEffect(() => {
+    // Fetch survey data
+    fetchSurveyID();
+
+    // Load saved presets from localStorage
+    try {
+      const savedPresetsString = localStorage.getItem('chartPresets');
+      if (savedPresetsString) {
+        const loadedPresets = JSON.parse(savedPresetsString);
+        setSavedPresets(loadedPresets);
+
+        // Set default preset as initial chart options
+        if (loadedPresets.default) {
+          setCurrentPreset('default');
+          setChartOptions(loadedPresets.default);
+        }
+      } else {
+        // If no presets exist, create a default preset
+        const defaultPreset = {
+          default: {
+            colors: {
+              profile: '#2563eb',
+              benchmarks: '#dc2626',
+              grid: '#e5e7eb',
+              axis: '#6b7280',
+              verticalLine: '#d1d5db',
+            },
+            showElements: {
+              benchmarks: true,
+              grid: true,
+              labels: true,
+              legend: true,
+              horizontalLines: true,
+              changePoints: true,
+              intervals: true,
+              cumulative: true,
+            },
+            lineThickness: 2,
+            pointSize: 6,
+          },
+        };
+        setSavedPresets(defaultPreset);
+        setCurrentPreset('default');
+        setChartOptions(defaultPreset.default);
+        localStorage.setItem('chartPresets', JSON.stringify(defaultPreset));
+      }
+    } catch (error) {
+      console.error('Error loading presets from localStorage:', error);
+      // Create a default preset if there's an error
+      const defaultPreset = {
+        default: chartOptions,
+      };
+      setSavedPresets(defaultPreset);
+      setCurrentPreset('default');
+      localStorage.setItem('chartPresets', JSON.stringify(defaultPreset));
+    }
+  }, []);
+
+  /**
+   * Process survey point data to prepare it for display on the chart
+   *
+   * This function takes the raw survey points and:
+   * 1. Calculates cumulative distances
+   * 2. Formats data for chart display
+   * 3. Identifies benchmark and change points
+   * 4. Calculates key metrics (min/max elevation, grade, etc.)
+   * 5. Separates points into different datasets (profile, benchmarks)
+   *
+   * @param {Array} points - Array of raw survey points from API
+   */
   const processChartData = (points) => {
     if (!Array.isArray(points)) return;
 
@@ -110,15 +296,6 @@ const LongitudinalProfileDetail = () => {
     setBenchmarkData(bmData);
     setProfileData(profData);
 
-    // Debug logging
-    console.log('All points:', formattedData);
-    console.log('Profile points (excludes change points):', profData);
-    console.log(
-      'Change points:',
-      formattedData.filter((p) => p.isChangePoint)
-    );
-    console.log('Benchmark points:', bmData);
-
     // Find elevations for calculations
     const elevations = formattedData.map((point) => point.elevation);
     const minElev = Math.min(...elevations);
@@ -146,11 +323,20 @@ const LongitudinalProfileDetail = () => {
     setAverageGrade(grade);
   };
 
+  /**
+   * Fetch survey data from the API using the surveyId parameter
+   *
+   * This function:
+   * 1. Calls the API to get survey data by ID
+   * 2. Updates state with the fetched data
+   * 3. Processes the survey points for charting
+   * 4. Handles loading states and errors
+   */
   const fetchSurveyID = async () => {
     setIsLoading(true);
     try {
       const response = await getSurveyById(surveyId, {});
-      console.log('API Response:', response);
+
       if (response && response.success) {
         setSurveyData(response.data);
 
@@ -173,18 +359,36 @@ const LongitudinalProfileDetail = () => {
     }
   };
 
+  // Fetch data when survey ID changes
   useEffect(() => {
     if (surveyId) {
       fetchSurveyID();
     }
   }, [surveyId]);
 
-  // Format numbers for display
-  const formatElevation = (value) => value.toFixed(3);
-  const formatDistance = (value) => value.toFixed(3);
-  const formatGrade = (value) => value.toFixed(2);
+  // Formatting helper functions for consistent number display
+  const formatElevation = (value) => {
+    if (value === undefined || value === null) return 'N/A';
+    return value.toFixed(3);
+  };
+  const formatDistance = (value) => {
+    if (value === undefined || value === null) return 'N/A';
+    return value.toFixed(3);
+  };
+  const formatGrade = (value) => {
+    if (value === undefined || value === null) return 'N/A';
+    return value.toFixed(2);
+  };
 
-  // Generate tick values for x-axis based on point indices
+  /**
+   * Generate tick values for the x-axis based on point indices
+   *
+   * Calculates appropriate tick positions to avoid overcrowding:
+   * - For small datasets: shows all points
+   * - For large datasets: shows subset including start, end, benchmarks, and evenly-spaced points
+   *
+   * @returns {Array} Array of x-position values to use as ticks
+   */
   const generateXAxisTicks = () => {
     if (chartData.length === 0) return [];
 
@@ -206,12 +410,915 @@ const LongitudinalProfileDetail = () => {
     return chartData.map((_, index) => index);
   };
 
-  // Format the station labels for the X-axis
+  /**
+   * Format station labels for X-axis based on position
+   *
+   * @param {number} value - The x-position value to find a label for
+   * @returns {string} The station name for the position, or empty string if not found
+   */
   const formatStationLabel = (value) => {
     // Find the corresponding data point
     const point = chartData.find((p) => p.xPosition === value);
     return point ? point.stationName : '';
   };
+
+  const ChartCustomizationPanel = ({
+    options,
+    setOptions,
+    onClose,
+    savedPresets,
+    currentPreset,
+    onSavePreset,
+    onLoadPreset,
+    onExportSVG,
+    onExportPNG,
+  }) => {
+    // Local state to track changes before applying them to the chart
+    const [localOptions, setLocalOptions] = useState({ ...options });
+    const [newPresetName, setNewPresetName] = useState('');
+
+    const handleChange = (key, value) => {
+      // Handle nested properties
+      if (key === 'lineColor') {
+        setLocalOptions((prev) => ({
+          ...prev,
+          colors: { ...prev.colors, profile: value },
+        }));
+      } else if (key === 'lineWidth') {
+        setLocalOptions((prev) => ({
+          ...prev,
+          lineThickness: value,
+        }));
+      } else if (key === 'pointRadius') {
+        setLocalOptions((prev) => ({
+          ...prev,
+          pointSize: value,
+        }));
+      } else if (key === 'gridColor') {
+        setLocalOptions((prev) => ({
+          ...prev,
+          colors: { ...prev.colors, grid: value },
+        }));
+      } else if (key === 'verticalLineColor') {
+        setLocalOptions((prev) => ({
+          ...prev,
+          colors: { ...prev.colors, verticalLine: value },
+        }));
+      } else if (key.startsWith('show')) {
+        const element = key.replace('show', '').toLowerCase();
+        setLocalOptions((prev) => ({
+          ...prev,
+          showElements: {
+            ...prev.showElements,
+            [element]: value,
+          },
+        }));
+      } else {
+        // Handle direct properties
+        setLocalOptions((prev) => ({ ...prev, [key]: value }));
+      }
+    };
+
+    const applyChanges = () => {
+      setOptions(localOptions);
+    };
+
+    return (
+      <Card className="absolute top-0 right-0 z-10 w-72 shadow-lg bg-white">
+        <CardHeader className="pb-2">
+          <div className="flex justify-between items-center">
+            <CardTitle className="text-md">Chart Customization</CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="h-8 w-8 p-0"
+            >
+              ✕
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Tabs defaultValue="appearance">
+            <TabsList className="grid grid-cols-3">
+              <TabsTrigger value="appearance">Style</TabsTrigger>
+              <TabsTrigger value="elements">Elements</TabsTrigger>
+              <TabsTrigger value="export">Export</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="appearance" className="space-y-3 pt-2">
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Line Color</label>
+                <div className="flex items-center gap-2">
+                  <Popover>
+                    <PopoverTrigger>
+                      <div
+                        className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
+                        style={{
+                          backgroundColor:
+                            localOptions.colors?.profile || '#2563eb',
+                        }}
+                      />
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-3">
+                      <HexColorPicker
+                        color={localOptions.colors?.profile || '#2563eb'}
+                        onChange={(color) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              profile: color,
+                            },
+                          }));
+                        }}
+                      />
+                      <Input
+                        type="text"
+                        value={localOptions.colors?.profile || '#2563eb'}
+                        onChange={(e) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              profile: e.target.value,
+                            },
+                          }));
+                        }}
+                        className="h-8 mt-2"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Input
+                    type="text"
+                    value={localOptions.colors?.profile || '#2563eb'}
+                    onChange={(e) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        colors: {
+                          ...prev.colors,
+                          profile: e.target.value,
+                        },
+                      }));
+                    }}
+                    className="h-8"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Line Width</label>
+                <div className="flex items-center gap-2">
+                  <Slider
+                    value={[localOptions.lineThickness || 2]}
+                    min={1}
+                    max={5}
+                    step={0.5}
+                    onValueChange={([value]) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        lineThickness: value,
+                      }));
+                    }}
+                    className="flex-1"
+                  />
+                  <span className="text-sm">
+                    {localOptions.lineThickness || 2}px
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Point Size</label>
+                <div className="flex items-center gap-2">
+                  <Slider
+                    value={[localOptions.pointSize || 6]}
+                    min={1}
+                    max={8}
+                    step={1}
+                    onValueChange={([value]) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        pointSize: value,
+                      }));
+                    }}
+                    className="flex-1"
+                  />
+                  <span className="text-sm">
+                    {localOptions.pointSize || 6}px
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Grid Color</label>
+                <div className="flex items-center gap-2">
+                  <Popover>
+                    <PopoverTrigger>
+                      <div
+                        className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
+                        style={{
+                          backgroundColor:
+                            localOptions.colors?.grid || '#e5e7eb',
+                        }}
+                      />
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-3">
+                      <HexColorPicker
+                        color={localOptions.colors?.grid || '#e5e7eb'}
+                        onChange={(color) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              grid: color,
+                            },
+                          }));
+                        }}
+                      />
+                      <Input
+                        type="text"
+                        value={localOptions.colors?.grid || '#e5e7eb'}
+                        onChange={(e) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              grid: e.target.value,
+                            },
+                          }));
+                        }}
+                        className="h-8 mt-2"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Input
+                    type="text"
+                    value={localOptions.colors?.grid || '#e5e7eb'}
+                    onChange={(e) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        colors: {
+                          ...prev.colors,
+                          grid: e.target.value,
+                        },
+                      }));
+                    }}
+                    className="h-8"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-sm font-medium">
+                  Vertical Line Color
+                </label>
+                <div className="flex items-center gap-2">
+                  <Popover>
+                    <PopoverTrigger>
+                      <div
+                        className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
+                        style={{
+                          backgroundColor:
+                            localOptions.colors?.verticalLine ||
+                            localOptions.colors?.grid ||
+                            '#d1d5db',
+                        }}
+                      />
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-3">
+                      <HexColorPicker
+                        color={
+                          localOptions.colors?.verticalLine ||
+                          localOptions.colors?.grid ||
+                          '#d1d5db'
+                        }
+                        onChange={(color) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              verticalLine: color,
+                            },
+                          }));
+                        }}
+                      />
+                      <Input
+                        type="text"
+                        value={
+                          localOptions.colors?.verticalLine ||
+                          localOptions.colors?.grid ||
+                          '#d1d5db'
+                        }
+                        onChange={(e) => {
+                          setLocalOptions((prev) => ({
+                            ...prev,
+                            colors: {
+                              ...prev.colors,
+                              verticalLine: e.target.value,
+                            },
+                          }));
+                        }}
+                        className="h-8 mt-2"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Input
+                    type="text"
+                    value={
+                      localOptions.colors?.verticalLine ||
+                      localOptions.colors?.grid ||
+                      '#d1d5db'
+                    }
+                    onChange={(e) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        colors: {
+                          ...prev.colors,
+                          verticalLine: e.target.value,
+                        },
+                      }));
+                    }}
+                    className="h-8"
+                  />
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="elements" className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Elevation Labels</label>
+                <Switch
+                  checked={localOptions.showElements?.labels || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        labels: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Vertical Lines</label>
+                <Switch
+                  checked={localOptions.showElements?.grid || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        grid: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Horizontal Lines</label>
+                <Switch
+                  checked={localOptions.showElements?.horizontalLines || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        horizontalLines: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Benchmarks</label>
+                <Switch
+                  checked={localOptions.showElements?.benchmarks || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        benchmarks: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Change Points</label>
+                <Switch
+                  checked={localOptions.showElements?.changePoints || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        changePoints: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Interval Labels</label>
+                <Switch
+                  checked={localOptions.showElements?.intervals || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        intervals: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium">Cumulative Labels</label>
+                <Switch
+                  checked={localOptions.showElements?.cumulative || false}
+                  onCheckedChange={(value) => {
+                    setLocalOptions((prev) => ({
+                      ...prev,
+                      showElements: {
+                        ...prev.showElements,
+                        cumulative: value,
+                      },
+                    }));
+                  }}
+                />
+              </div>
+            </TabsContent>
+
+            <TabsContent value="export" className="space-y-4 pt-2">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Saved Presets</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {Object.keys(savedPresets).map((presetName) => (
+                    <Button
+                      key={presetName}
+                      variant={
+                        presetName === currentPreset ? 'default' : 'outline'
+                      }
+                      size="sm"
+                      onClick={() => onLoadPreset(presetName)}
+                      className="h-8 text-xs"
+                    >
+                      {presetName}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Save Current Settings
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Preset name"
+                    value={newPresetName}
+                    onChange={(e) => setNewPresetName(e.target.value)}
+                    className="h-8 text-sm"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (newPresetName.trim()) {
+                        onSavePreset(newPresetName.trim(), localOptions);
+                        setNewPresetName('');
+                      }
+                    }}
+                    disabled={!newPresetName.trim()}
+                    className={`whitespace-nowrap`}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Export Chart</label>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={onExportSVG}
+                    className="flex-1"
+                  >
+                    SVG
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={onExportPNG}
+                    className="flex-1"
+                  >
+                    PNG
+                  </Button>
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={applyChanges}>
+              Apply
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  // Function to save a new preset
+  const savePreset = (presetName, presetOptions = null) => {
+    // If no specific options provided, use current chart options
+    const optionsToSave = presetOptions || chartOptions;
+
+    const updatedPresets = {
+      ...savedPresets,
+      [presetName]: optionsToSave,
+    };
+    setSavedPresets(updatedPresets);
+    setCurrentPreset(presetName);
+
+    try {
+      localStorage.setItem('chartPresets', JSON.stringify(updatedPresets));
+      toast({
+        title: 'Preset Saved',
+        description: `Preset "${presetName}" has been saved successfully.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Error Saving Preset',
+        description: 'There was an error saving your preset.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Function to load a preset
+  const loadPreset = (presetName) => {
+    if (savedPresets[presetName]) {
+      setChartOptions(savedPresets[presetName]);
+      setCurrentPreset(presetName);
+      toast({
+        title: 'Preset Loaded',
+        description: `Preset "${presetName}" has been loaded.`,
+      });
+    }
+  };
+
+  // Function to delete a preset
+  const deletePreset = (presetName) => {
+    if (presetName !== 'default') {
+      const { [presetName]: _, ...remainingPresets } = savedPresets;
+      setSavedPresets(remainingPresets);
+      setCurrentPreset('default');
+      setChartOptions(remainingPresets.default);
+      localStorage.setItem('chartPresets', JSON.stringify(remainingPresets));
+    }
+  };
+
+  // Function to export chart as SVG
+  const exportChartAsSVG = () => {
+    if (!chartRef.current) return;
+
+    // Get the SVG element
+    const svgElement = chartRef.current.querySelector('svg');
+    if (!svgElement) return;
+
+    // Clone the SVG to avoid modifying the displayed one
+    const svgClone = svgElement.cloneNode(true);
+
+    // Convert SVG to string
+    const svgData = new XMLSerializer().serializeToString(svgClone);
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(svgBlob);
+
+    // Create download link
+    const downloadLink = document.createElement('a');
+    downloadLink.href = url;
+    downloadLink.download = `profile-chart-${surveyId}.svg`;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    URL.revokeObjectURL(url);
+  };
+
+  // Function to export chart as PNG
+  const exportChartAsPNG = () => {
+    if (!chartRef.current) return;
+
+    // Get the SVG element
+    const svgElement = chartRef.current.querySelector('svg');
+    if (!svgElement) return;
+
+    // Clone the SVG to avoid modifying the displayed one
+    const svgClone = svgElement.cloneNode(true);
+
+    // Set dimensions
+    const bbox = svgElement.getBBox();
+    const width = svgElement.width.baseVal.value || bbox.width;
+    const height = svgElement.height.baseVal.value || bbox.height;
+
+    // Convert SVG to string with dimensions
+    const svgData = new XMLSerializer().serializeToString(svgClone);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    // Create image from SVG
+    const img = new Image();
+    img.onload = () => {
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0);
+
+      // Create download link
+      const downloadLink = document.createElement('a');
+      downloadLink.href = canvas.toDataURL('image/png');
+      downloadLink.download = `profile-chart-${surveyId}.png`;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+    };
+
+    img.src =
+      'data:image/svg+xml;base64,' +
+      btoa(unescape(encodeURIComponent(svgData)));
+  };
+
+  // Handle export button clicks
+  const handleExportSVG = () => {
+    exportChartAsSVG();
+  };
+
+  const handleExportPNG = () => {
+    exportChartAsPNG();
+  };
+
+  /**
+   * Preset Management Panel Component
+   *
+   * Provides UI for managing chart customization presets:
+   * - Listing all saved presets
+   * - Applying presets to the chart
+   * - Deleting saved presets
+   *
+   * @param {Object} props - Component props
+   * @param {Object} props.savedPresets - Object containing all saved presets
+   * @param {string} props.currentPreset - Currently active preset name
+   * @param {Function} props.onLoadPreset - Function to load a preset
+   * @param {Function} props.onClose - Function to close the panel
+   */
+  const PresetManagementPanel = ({
+    savedPresets,
+    currentPreset,
+    onLoadPreset,
+    onClose,
+    onDeletePreset,
+    onSavePreset,
+  }) => {
+    const [presets, setPresets] = useState(savedPresets || {});
+    const [localPresetName, setLocalPresetName] = useState('');
+
+    // Update UI when savedPresets changes externally
+    useEffect(() => {
+      setPresets(savedPresets || {});
+    }, [savedPresets]);
+
+    return (
+      <div className="bg-white p-4 rounded-lg shadow-md mb-4">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="text-lg font-medium">Preset Management</h3>
+          <button
+            onClick={onClose}
+            className="text-gray-500 hover:text-gray-700"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-5 w-5"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path
+                fillRule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </button>
+        </div>
+
+        {/* Current Preset */}
+        <div className="mb-4">
+          <p className="text-sm text-gray-600 mb-1">Current Preset</p>
+          <div className="flex items-center">
+            <select
+              value={currentPreset}
+              onChange={(e) => onLoadPreset(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1 mr-2 flex-grow"
+            >
+              {Object.keys(presets).map((presetName) => (
+                <option key={presetName} value={presetName}>
+                  {presetName}
+                </option>
+              ))}
+            </select>
+
+            <button
+              onClick={() =>
+                currentPreset !== 'default' && onDeletePreset(currentPreset)
+              }
+              disabled={currentPreset === 'default'}
+              className={`p-1 rounded ${
+                currentPreset === 'default'
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-red-500 text-white hover:bg-red-600'
+              }`}
+              title={
+                currentPreset === 'default'
+                  ? 'Cannot delete default preset'
+                  : 'Delete preset'
+              }
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Save New Preset */}
+        <div>
+          <p className="text-sm text-gray-600 mb-1">
+            Save Current Settings as New Preset
+          </p>
+          <div className="flex">
+            <input
+              type="text"
+              value={localPresetName}
+              onChange={(e) => setLocalPresetName(e.target.value)}
+              placeholder="Preset name"
+              className="border border-gray-300 rounded px-2 py-1 mr-2 flex-grow"
+            />
+            <button
+              onClick={() => {
+                if (localPresetName.trim()) {
+                  onSavePreset(localPresetName.trim());
+                  setLocalPresetName('');
+                }
+              }}
+              disabled={!localPresetName.trim()}
+              className={`px-3 py-1 rounded ${
+                !localPresetName.trim()
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'bg-blue-500 text-white hover:bg-blue-600'
+              }`}
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  /**
+   * Custom Tooltip Component for Chart
+   *
+   * Displays detailed information about a point when hovering over it:
+   * - Station name/point number
+   * - Elevation and height information
+   * - Distance measurements (interval and cumulative)
+   * - Special point indicators (benchmark, change point)
+   * - Remarks if available
+   *
+   * @param {Object} props - Component props from Recharts
+   * @param {boolean} props.active - Whether tooltip is currently active
+   * @param {Array} props.payload - Data payload for the tooltip
+   * @param {string} props.label - X-axis position label
+   * @returns {React.ReactElement|null} Tooltip component or null if inactive
+   */
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (!active || !payload || !payload.length) return null;
+
+    // Find the corresponding data point using the label (xPosition)
+    const dataPoint = chartData.find((point) => point.xPosition === label);
+    if (!dataPoint) return null;
+
+    return (
+      <div className="custom-tooltip bg-white p-2 border border-gray-200 shadow-md rounded-md">
+        <p className="font-semibold">
+          {dataPoint.stationName || `Point ${dataPoint.pointNumber || ''}`}
+        </p>
+        <p>
+          Elevation:{' '}
+          {dataPoint.elevation !== undefined
+            ? formatElevation(dataPoint.elevation)
+            : 'N/A'}{' '}
+          m
+        </p>
+        {dataPoint.heightAboveDatum !== undefined && (
+          <p>
+            Height Above Datum: {formatElevation(dataPoint.heightAboveDatum)} m
+          </p>
+        )}
+        <p>
+          Distance:{' '}
+          {dataPoint.rawDistance !== undefined
+            ? formatDistance(dataPoint.rawDistance)
+            : 'N/A'}{' '}
+          m
+        </p>
+        {dataPoint.interval !== undefined && dataPoint.interval > 0 && (
+          <p>Interval: {formatDistance(dataPoint.interval)} m</p>
+        )}
+        {dataPoint.isBenchmark && (
+          <p className="text-blue-600 font-medium">Benchmark Point</p>
+        )}
+        {dataPoint.isChangePoint && (
+          <p className="text-orange-600 font-medium">Change Point</p>
+        )}
+        {dataPoint.remarks && (
+          <p className="italic mt-1">Note: {dataPoint.remarks}</p>
+        )}
+      </div>
+    );
+  };
+
+  /**
+   * Renders the chart customization actions toolbar
+   * Contains buttons for toggling customization panel, showing presets, and exporting
+   *
+   * @returns {React.ReactElement} Toolbar component with action buttons
+   */
+  const renderChartActions = () => (
+    <div className="flex justify-between items-center mb-3">
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setShowCustomizationPanel(!showCustomizationPanel)}
+        >
+          <Settings className="h-4 w-4 mr-1" />
+          {showCustomizationPanel ? 'Hide Options' : 'Customize Chart'}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setShowPresetManager(!showPresetManager)}
+        >
+          <Save className="h-4 w-4 mr-1" />
+          Presets
+        </Button>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleExportSVG}
+          disabled={isLoading}
+        >
+          <Download className="h-4 w-4 mr-1" />
+          Export SVG
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleExportPNG}
+          disabled={isLoading}
+        >
+          <Download className="h-4 w-4 mr-1" />
+          Export PNG
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
     <DashboardLayout>
@@ -304,167 +1411,190 @@ const LongitudinalProfileDetail = () => {
             )}
 
             {/* Profile Chart */}
-            <Card>
-              <CardContent className="pt-6">
-                {chartData.length > 0 ? (
-                  <div className="w-full h-[650px]  rounded-md bg-white ">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
-                        data={chartData}
-                        margin={{
-                          top: 50,
-                          right: 50,
-                          left: 60,
-                          bottom: 100,
-                        }}
-                      >
-                        {/* Light gray background grid - horizontal only */}
+            <Card className="relative">
+              <CardHeader className="pb-2">
+                <div className="flex justify-between items-center">
+                  <CardTitle>Longitudinal Profile</CardTitle>
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={() => setShowPresetManager(!showPresetManager)}
+                      className="px-3 py-1 bg-indigo-500 text-white rounded hover:bg-indigo-600"
+                    >
+                      Presets
+                    </button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setShowCustomizationPanel(!showCustomizationPanel)
+                      }
+                    >
+                      Customize
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="relative h-[650px]" ref={chartRef}>
+                  {/* The chart */}
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={chartData}
+                      margin={{
+                        top: 50,
+                        right: 50,
+                        left: 60,
+                        bottom: 100,
+                      }}
+                    >
+                      {/* Light gray background grid - horizontal only */}
+                      {chartOptions.showElements.horizontalLines && (
                         <CartesianGrid
                           vertical={false}
                           horizontal={true}
-                          stroke="#e5e5e5"
+                          stroke={chartOptions.colors.grid}
                           strokeWidth={0.4}
                         />
+                      )}
 
-                        {/* No custom vertical lines here - we'll handle them differently */}
+                      {/* X Axis with custom ticks to avoid overlapping */}
+                      <XAxis
+                        dataKey="xPosition"
+                        axisLine={{ stroke: '#333', strokeWidth: 1 }}
+                        tick={{
+                          fontSize: 13,
+                          fontWeight: 500,
+                          textAnchor: 'middle',
+                          fill: '#000',
+                          dy: 5,
+                        }}
+                        tickLine={{ stroke: '#333' }}
+                        domain={[0, chartData.length - 1]}
+                        type="number"
+                        ticks={generateXAxisTicks()}
+                        tickFormatter={formatStationLabel}
+                        allowDecimals={false}
+                        height={60}
+                        label={{
+                          value: 'STATIONS',
+                          position: 'insideBottom',
+                          offset: 0,
+                          dy: 40,
+                          fontSize: 14,
+                          fontWeight: 'bold',
+                        }}
+                      />
 
-                        {/* X Axis with custom ticks to avoid overlapping */}
-                        <XAxis
-                          dataKey="xPosition"
-                          axisLine={{ stroke: '#333', strokeWidth: 1 }}
-                          tick={{
-                            fontSize: 13,
-                            fontWeight: 500,
+                      {/* Y Axis */}
+                      <YAxis
+                        domain={[minElevation, maxElevation]}
+                        axisLine={{ stroke: '#333', strokeWidth: 1 }}
+                        tick={{
+                          fontSize: 12,
+                          fontWeight: 500,
+                          fill: '#000',
+                        }}
+                        tickLine={{ stroke: '#333' }}
+                        label={{
+                          value: 'ELEVATIONS (m)',
+                          angle: -90,
+                          position: 'insideLeft',
+                          offset: -45,
+                          fontStyle: 'italic',
+                          style: {
                             textAnchor: 'middle',
-                            fill: '#000',
-                            dy: 5,
-                          }}
-                          tickLine={{ stroke: '#333' }}
-                          domain={[0, chartData.length - 1]}
-                          type="number"
-                          ticks={generateXAxisTicks()}
-                          tickFormatter={formatStationLabel}
-                          allowDecimals={false}
-                          height={60}
-                          label={{
-                            value: 'STATIONS',
-                            position: 'insideBottom',
-                            offset: 0,
-                            dy: 40,
                             fontSize: 14,
                             fontWeight: 'bold',
-                          }}
-                        />
+                          },
+                        }}
+                      />
 
-                        {/* Y Axis */}
-                        <YAxis
-                          domain={[minElevation, maxElevation]}
-                          axisLine={{ stroke: '#333', strokeWidth: 1 }}
-                          tick={{
-                            fontSize: 12,
-                            fontWeight: 500,
-                            fill: '#000',
-                          }}
-                          tickLine={{ stroke: '#333' }}
-                          label={{
-                            value: 'ELEVATIONS (m)',
-                            angle: -90,
-                            position: 'insideLeft',
-                            offset: -45,
-                            fontStyle: 'italic',
-                            style: {
-                              textAnchor: 'middle',
-                              fontSize: 14,
-                              fontWeight: 'bold',
-                            },
-                          }}
-                        />
+                      {/* Numbered points at top - filter to avoid clutter */}
+                      {chartData
+                        .filter((point, index, arr) => {
+                          // For small datasets, show all numbers
+                          if (arr.length <= 8) return true;
 
-                        {/* Numbered points at top - filter to avoid clutter */}
-                        {chartData
-                          .filter((point, index, arr) => {
-                            // For small datasets, show all numbers
-                            if (arr.length <= 8) return true;
+                          // For large datasets, be more selective
+                          // Always show first and last point
+                          if (index === 0) return true;
+                          if (index === arr.length - 1) return true;
 
-                            // For large datasets, be more selective
-                            // Always show first and last point
-                            if (index === 0) return true;
-                            if (index === arr.length - 1) return true;
+                          // Show benchmarks and change points
+                          if (point.isBenchmark || point.isChangePoint)
+                            return true;
 
-                            // Show benchmarks and change points
-                            if (point.isBenchmark || point.isChangePoint)
-                              return true;
+                          // Show some regular points but not all
+                          if (index % Math.ceil(arr.length / 7) === 0)
+                            return true;
 
-                            // Show some regular points but not all
-                            if (index % Math.ceil(arr.length / 7) === 0)
-                              return true;
-
-                            return false;
-                          })
-                          .map((point, index, filteredArr) => (
-                            <ReferenceLine
-                              key={`pt-${point.pointId}`}
-                              x={point.xPosition}
-                              label={{
-                                value:
-                                  chartData.findIndex(
-                                    (p) => p.pointId === point.pointId
-                                  ) + 1,
-                                position: 'top',
-                                fill: '#333',
-                                fontSize: 12,
-                                fontWeight: 'bold',
-                                dy: -25,
-                              }}
-                              stroke="transparent"
-                            />
-                          ))}
-
-                        {/* Station IDs at very top for benchmarks */}
-                        {benchmarkData.map((point, index) => (
+                          return false;
+                        })
+                        .map((point, index, filteredArr) => (
                           <ReferenceLine
-                            key={`bm-label-${point.pointId}`}
+                            key={`pt-${point.pointId}`}
                             x={point.xPosition}
                             label={{
-                              value: `BM ${index + 1}`,
+                              value:
+                                chartData.findIndex(
+                                  (p) => p.pointId === point.pointId
+                                ) + 1,
                               position: 'top',
-                              fill: '#00529B',
-                              fontSize: 10,
-                              dy: -10,
+                              fill: '#333',
+                              fontSize: 12,
+                              fontWeight: 'bold',
+                              dy: -25,
                             }}
                             stroke="transparent"
                           />
                         ))}
 
-                        {/* Elevation values below chart - filter to avoid overlaps */}
-                        {chartData
-                          .filter((point, index, arr) => {
-                            // Similar filtering as with distance labels
-                            if (arr.length <= 5) return true;
-                            if (index === 0) return true;
-                            if (index === arr.length - 1) return true;
-                            // Use different modulo to stagger the labels
-                            if (index % Math.ceil(arr.length / 6) === 0)
-                              return true;
-                            return false;
-                          })
-                          .map((point) => (
-                            <ReferenceLine
-                              key={`elev-${point.pointId}`}
-                              x={point.xPosition}
-                              label={{
-                                value: point.elevation.toFixed(3),
-                                position: 'bottom',
-                                fill: '#555',
-                                fontSize: 10,
-                                dy: 25,
-                              }}
-                              stroke="transparent"
-                            />
-                          ))}
+                      {/* Station IDs at very top for benchmarks */}
+                      {benchmarkData.map((point, index) => (
+                        <ReferenceLine
+                          key={`bm-label-${point.pointId}`}
+                          x={point.xPosition}
+                          label={{
+                            value: `BM ${index + 1}`,
+                            position: 'top',
+                            fill: '#00529B',
+                            fontSize: 10,
+                            dy: -10,
+                          }}
+                          stroke="transparent"
+                        />
+                      ))}
 
-                        {/* Distance values at bottom - with better formatting */}
-                        {chartData.map((point) => {
+                      {/* Elevation values below chart - filter to avoid overlaps */}
+                      {chartData
+                        .filter((point, index, arr) => {
+                          // Similar filtering as with distance labels
+                          if (arr.length <= 5) return true;
+                          if (index === 0) return true;
+                          if (index === arr.length - 1) return true;
+                          // Use different modulo to stagger the labels
+                          if (index % Math.ceil(arr.length / 6) === 0)
+                            return true;
+                          return false;
+                        })
+                        .map((point) => (
+                          <ReferenceLine
+                            key={`elev-${point.pointId}`}
+                            x={point.xPosition}
+                            label={{
+                              value: point.elevation.toFixed(3),
+                              position: 'bottom',
+                              fill: '#555',
+                              fontSize: 10,
+                              dy: 25,
+                            }}
+                            stroke="transparent"
+                          />
+                        ))}
+
+                      {/* Distance values at bottom - with better formatting */}
+                      {chartOptions.showElements.intervals &&
+                        chartData.map((point) => {
                           // Only show non-zero intervals
                           if (point.interval <= 0) return null;
 
@@ -485,8 +1615,9 @@ const LongitudinalProfileDetail = () => {
                           );
                         })}
 
-                        {/* Add labels for cumulative distances below */}
-                        {chartData
+                      {/* Add labels for cumulative distances below */}
+                      {chartOptions.showElements.cumulative &&
+                        chartData
                           .filter((point, index, arr) => {
                             // Only show for first, last and a few key points
                             if (index === 0) return true;
@@ -514,38 +1645,9 @@ const LongitudinalProfileDetail = () => {
                             />
                           ))}
 
-                        {/* Ground profile line with STRAIGHT segments */}
-                        <Line
-                          type="linear"
-                          dataKey="elevation"
-                          data={profileData}
-                          stroke="#333"
-                          strokeWidth={2}
-                          dot={{
-                            r: 4,
-                            fill: '#333',
-                            strokeWidth: 1,
-                          }}
-                          activeDot={{
-                            r: 6,
-                            stroke: '#333',
-                            strokeWidth: 1,
-                            fill: '#fff',
-                          }}
-                          name="Ground Profile"
-                          connectNulls={false}
-                          isAnimationActive={false}
-                          label={{
-                            position: 'top',
-                            value: (data) => data.elevation.toFixed(3),
-                            fontSize: 10,
-                            fill: '#444',
-                            offset: 10,
-                          }}
-                        />
-
-                        {/* Add dashed vertical lines from minimum elevation to each point as custom shape */}
-                        {profileData.map((point) => (
+                      {/* Add dashed vertical lines from minimum elevation to each point as custom shape */}
+                      {chartOptions.showElements.grid &&
+                        profileData.map((point) => (
                           <Line
                             key={`vline-${point.pointId}`}
                             data={[
@@ -565,7 +1667,10 @@ const LongitudinalProfileDetail = () => {
                             activeDot={false}
                             label={false}
                             type="linear"
-                            stroke="#d0d0d0"
+                            stroke={
+                              chartOptions.colors.verticalLine ||
+                              chartOptions.colors.grid
+                            }
                             strokeDasharray="3 3"
                             strokeWidth={0.7}
                             isAnimationActive={false}
@@ -573,8 +1678,43 @@ const LongitudinalProfileDetail = () => {
                           />
                         ))}
 
-                        {/* Benchmark points shown as dots */}
-                        {benchmarkData.length > 0 && (
+                      {/* Ground profile line with STRAIGHT segments */}
+                      <Line
+                        type="linear"
+                        dataKey="elevation"
+                        data={profileData}
+                        stroke={chartOptions.colors.profile}
+                        strokeWidth={chartOptions.lineThickness}
+                        dot={{
+                          r: chartOptions.pointSize,
+                          fill: chartOptions.colors.profile,
+                          strokeWidth: 1,
+                        }}
+                        activeDot={{
+                          r: chartOptions.pointSize + 2,
+                          stroke: chartOptions.colors.profile,
+                          strokeWidth: 1,
+                          fill: '#fff',
+                        }}
+                        name="Ground Profile"
+                        connectNulls={false}
+                        isAnimationActive={false}
+                        label={
+                          chartOptions.showElements.labels
+                            ? {
+                                position: 'top',
+                                value: (data) => data.elevation.toFixed(3),
+                                fontSize: 10,
+                                fill: '#444',
+                                offset: 10,
+                              }
+                            : null
+                        }
+                      />
+
+                      {/* Benchmark points shown as dots */}
+                      {chartOptions.showElements.benchmarks &&
+                        benchmarkData.length > 0 && (
                           <Scatter
                             data={benchmarkData}
                             fill="#00529B"
@@ -584,8 +1724,9 @@ const LongitudinalProfileDetail = () => {
                           />
                         )}
 
-                        {/* Change points shown as orange dots */}
-                        {chartData.filter((point) => point.isChangePoint)
+                      {/* Change points shown as orange dots */}
+                      {chartOptions.showElements.changePoints &&
+                        chartData.filter((point) => point.isChangePoint)
                           .length > 0 && (
                           <Scatter
                             data={chartData.filter(
@@ -598,56 +1739,25 @@ const LongitudinalProfileDetail = () => {
                           />
                         )}
 
-                        {/* Tooltip content */}
-                        <Tooltip
-                          formatter={(value, name) => {
-                            if (name === 'elevation') {
-                              return [`${value.toFixed(3)} m`, 'Elevation'];
-                            }
-                            return [value, name];
-                          }}
-                          labelFormatter={(xPosition) => {
-                            // Find the corresponding data point
-                            const point = chartData.find(
-                              (p) => p.xPosition === xPosition
-                            );
-                            if (!point) return '';
+                      {/* Tooltip content */}
+                      <Tooltip content={CustomTooltip} />
+                    </LineChart>
+                  </ResponsiveContainer>
 
-                            return `Station: ${
-                              point.stationName
-                            }\nInterval: ${point.interval.toFixed(
-                              3
-                            )} m\nCumulative: ${point.rawDistance.toFixed(
-                              3
-                            )} m`;
-                          }}
-                          contentStyle={{
-                            backgroundColor: 'white',
-                            border: '1px solid #ccc',
-                            fontSize: '12px',
-                            padding: '8px',
-                            whiteSpace: 'pre-line',
-                          }}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
-
-                    {/* Traditional style caption below */}
-                    <div className="text-center text-sm -mt-11">
-                      <span className="italic font-medium">
-                        Station-Based Longitudinal Profile -{' '}
-                        {surveyData?.projectName}
-                      </span>
-                      <div className="text-xs text-gray-600 mt-1">
-                        DATUM: {formatElevation(datumElevation)} m
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-center p-8 text-gray-500">
-                    No points data available for profile generation
-                  </div>
-                )}
+                  {showCustomizationPanel && (
+                    <ChartCustomizationPanel
+                      options={chartOptions}
+                      setOptions={setChartOptions}
+                      onClose={() => setShowCustomizationPanel(false)}
+                      savedPresets={savedPresets}
+                      currentPreset={currentPreset}
+                      onSavePreset={savePreset}
+                      onLoadPreset={loadPreset}
+                      onExportSVG={exportChartAsSVG}
+                      onExportPNG={exportChartAsPNG}
+                    />
+                  )}
+                </div>
               </CardContent>
             </Card>
 
@@ -724,6 +1834,18 @@ const LongitudinalProfileDetail = () => {
                   </div>
                 </CardContent>
               </Card>
+            )}
+
+            {/* Preset Management Panel */}
+            {showPresetManager && (
+              <PresetManagementPanel
+                savedPresets={savedPresets}
+                currentPreset={currentPreset}
+                onLoadPreset={loadPreset}
+                onClose={() => setShowPresetManager(false)}
+                onDeletePreset={deletePreset}
+                onSavePreset={savePreset}
+              />
             )}
           </>
         )}
