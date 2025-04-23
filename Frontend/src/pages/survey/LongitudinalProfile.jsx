@@ -69,10 +69,7 @@ const LongitudinalProfile = () => {
       )
     : [];
 
-  // Function to view longitudinal profile for a survey
   const handleViewProfile = (surveyId) => {
-    // For now, just navigate to the survey detail page
-    // This will be replaced with a specific longitudinal profile view
     navigate(`/level/longitudinal/${surveyId}`);
   };
 

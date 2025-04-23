@@ -25,7 +25,7 @@ const DashboardLayout = ({ children }) => {
 
   return (
     <SidebarProvider defaultCollapsed={false}>
-      <div className="flex min-h-screen w-[calc(100%-50px)] bg-gray-50">
+      <div className="flex min-h-screen w-[calc(100%)]  lg:w-[calc(100%-50px)] bg-gray-50">
         <AppSidebar />
         <SidebarRail />
         <main className="flex-1 p-4 overflow-auto transition-all duration-200">
@@ -36,13 +36,10 @@ const DashboardLayout = ({ children }) => {
               <div className="text-lg font-bold">
                 <span className="text-yellow-500">S</span>urveyor
               </div>
-              <div className="w-10"></div> {/* Empty div for balance */}
             </div>
 
             {/* Main content */}
-            <div className=" border border-gray-200 rounded-lg shadow-sm   sm:p-6">
-              {children}
-            </div>
+            <div className="  rounded-lg   sm:p-6">{children}</div>
           </div>
         </main>
       </div>

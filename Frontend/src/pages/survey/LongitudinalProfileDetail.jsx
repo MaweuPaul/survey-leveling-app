@@ -1498,7 +1498,7 @@ const LongitudinalProfileDetail = () => {
           <>
             {/* Survey Metadata Card */}
             {surveyData && (
-              <Card>
+              <Card className="border-none md:border-solid shadow-none md:shadow-sm">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-2xl text-center">
                     Longitudinal Profile (Station-Based)
@@ -1601,10 +1601,10 @@ const LongitudinalProfileDetail = () => {
             {/* Profile Chart */}
             <Card className="relative">
               <CardHeader className="pb-2">
-                <div className="flex justify-between items-center">
+                <div className="flex-col md:flex-row gap-3 justify-between items-center">
                   <CardTitle>Longitudinal Profile</CardTitle>
-                  <div className="flex items-center space-x-2">
-                    <div className="flex items-center">
+                  <div className="flex items-center mt-5 md:mt-0 lg:mt-0 space-x-2">
+                    <div className="flex items-center ">
                       <span className="text-sm mr-2">Style:</span>
                       <select
                         value={currentPreset}
