@@ -91,7 +91,6 @@ const LevelSurveyList = () => {
         // Always fetch with calculate=true to get calculation status
         const result = await getSurveys({ calculate: true });
 
-        // The API response has this structure: { success: true, count: 30, surveys: [...] }
         if (result && result.success && Array.isArray(result.surveys)) {
           return result.surveys;
         } else {
