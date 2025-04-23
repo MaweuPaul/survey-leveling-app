@@ -449,7 +449,7 @@ const ViewSurveyContent = () => {
   return (
     <div className="space-y-6 pb-10">
       {/* Header section with back button, title and actions */}
-      <div className="flex justify-between items-center">
+      <div className="flex-col md:flex-row flex-start md:justify-between items-center">
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -461,7 +461,7 @@ const ViewSurveyContent = () => {
           </Button>
           <h1 className="text-2xl font-bold">Levelling Survey</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 mt-2 md:mt-0">
           <Button
             variant="outline"
             title="Print Survey"
