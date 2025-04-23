@@ -40,6 +40,7 @@ const LongitudinalProfile = () => {
     queryFn: async () => {
       try {
         const result = await getSurveys({ calculate: true });
+
         return result && result.success ? result.surveys : [];
       } catch (err) {
         throw err;
@@ -143,7 +144,7 @@ const LongitudinalProfile = () => {
                   <TableRow className="bg-gray-50">
                     <TableHead>Project Name</TableHead>
                     <TableHead>Location</TableHead>
-                    <TableHead>Points</TableHead>
+
                     <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
@@ -155,7 +156,7 @@ const LongitudinalProfile = () => {
                         {survey.projectName}
                       </TableCell>
                       <TableCell>{survey.projectLocation}</TableCell>
-                      <TableCell>{survey.points?.length || 0} points</TableCell>
+
                       <TableCell>
                         <Badge
                           className={`
