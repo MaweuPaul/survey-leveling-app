@@ -12,9 +12,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import SurveyorLogo from '@/components/logo';
-import { resetPassword } from '@/services/auth';
-import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
+import { resetPassword } from '../../services/index.js';
+import { useToast, useAuth } from '../../hooks/index.js';
 
 const ResetPassword = () => {
   const [password, setPassword] = useState('');
