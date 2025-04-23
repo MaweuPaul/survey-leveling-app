@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/Hooks/use-toast';
 import { getSurveyById } from '@/services/surveyService';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { LoadingSpinner } from '@/components/loadingSpinner';
