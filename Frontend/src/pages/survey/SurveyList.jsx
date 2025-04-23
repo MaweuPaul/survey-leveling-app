@@ -20,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/Hooks/use-toast';
 import {
   Trash2 as DeleteIcon,
   PenSquare as EditIcon,

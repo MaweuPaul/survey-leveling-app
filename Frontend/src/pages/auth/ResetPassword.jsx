@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import SurveyorLogo from '@/components/logo';
 import { resetPassword } from '../../services/index.js';
-import { useToast, useAuth } from '../../hooks/index.js';
+import { useToast, useAuth } from '../../Hooks/index.js';
 
 const ResetPassword = () => {
   const [password, setPassword] = useState('');

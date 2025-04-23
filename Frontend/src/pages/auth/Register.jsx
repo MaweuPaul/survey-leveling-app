@@ -10,9 +10,9 @@ import {
   XCircle,
   EyeOffIcon,
 } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/Hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@/Hooks/use-toast';
 
 import image1 from '../../../public/image1.png';
 

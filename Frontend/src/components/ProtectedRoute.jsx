@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth, useToast } from '../hooks/index.js';
+import { useAuth, useToast } from '../Hooks/index.js';
 import { LoadingSpinner } from './loadingSpinner';
 import { useEffect } from 'react';
 
