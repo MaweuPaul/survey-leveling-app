@@ -14,7 +14,7 @@ const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const InstrumentDetails = lazy(() => import('./pages/auth/instrumentDetails'));
 const LevelingSurveyForm = lazy(() => import('./pages/survey/levellingForm'));
 const ViewSurvey = lazy(() => import('./pages/survey/ViewSurvey'));
-const LevelSurveyList = lazy(() => import('./pages/survey/SurveyList'));
+const LevelSurveyList = lazy(() => import('./pages/survey/LevelSurveyList'));
 const LongitudinalProfile = lazy(() =>
   import('./pages/survey/LongitudinalProfile')
 );
@@ -121,16 +121,6 @@ function App() {
             }
           />
           <Route
-            path=":surveyId"
-            element={
-              <ProtectedRoute>
-                <Suspense fallback={<LoadingSpinner />}>
-                  <ViewSurvey />
-                </Suspense>
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="longitudinal"
             element={
               <ProtectedRoute>
@@ -160,6 +150,17 @@ function App() {
               </ProtectedRoute>
             }
           />
+          {/* Make surveyId route more specific with a pattern */}
+          <Route
+            path=":surveyId([0-9a-fA-F]{24})"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <ViewSurvey />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
           {/* 404 within dashboard area */}
           <Route
             path="*"
@@ -172,7 +173,6 @@ function App() {
             }
           />
         </Route>
-
         {/* Error routes - also protect them */}
         <Route
           path="/error"
