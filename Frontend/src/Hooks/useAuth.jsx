@@ -106,6 +106,8 @@ export const AuthProvider = ({ children }) => {
       setUser(userData);
 
       if (rememberMe) {
+        Cookies.set('accessToken', tokenData, COOKIE_OPTIONS);
+        Cookies.set('userData', JSON.stringify(userData), COOKIE_OPTIONS);
         if (response.refreshToken) {
           Cookies.set('refreshToken', response.refreshToken, COOKIE_OPTIONS);
         }
@@ -189,7 +191,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Create the context value object
+  // context value object
   const authContextValue = {
     user,
     accessToken,
@@ -199,7 +201,6 @@ export const AuthProvider = ({ children }) => {
     registerUser,
     loginUser,
     logoutUser,
-    // Add useful user data getters
     getUserId: () => {
       return user?.id;
     },
