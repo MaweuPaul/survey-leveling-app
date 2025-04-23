@@ -2,7 +2,25 @@
     "rewrites": [
         {
             "source": "/(.*)",
-            "destination": "/"
+            "destination": "/index.html"
         }
-    ]
+    ],
+    "buildCommand": "cd Frontend && npm run build",
+    "outputDirectory": "Frontend/dist",
+    "installCommand": "cd Frontend && npm install",
+    "framework": "vite",
+    "routes": [
+        {
+            "handle": "filesystem"
+        },
+        {
+            "src": "/assets/(.*)",
+            "dest": "/assets/$1"
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/index.html"
+        }
+    ],
+    "cleanUrls": true
 }
