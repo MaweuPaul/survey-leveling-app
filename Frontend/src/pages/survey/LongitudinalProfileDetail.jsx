@@ -40,6 +40,7 @@ const {
   PopoverContent,
   PopoverTrigger,
   HexColorPicker,
+  toast,
 } = imports;
 
 // Simple icon components
@@ -432,6 +433,7 @@ const LongitudinalProfileDetail = () => {
     onLoadPreset,
     onExportSVG,
     onExportPNG,
+    onDeletePreset,
   }) => {
     // Local state to track changes before applying them to the chart
     const [localOptions, setLocalOptions] = useState({ ...options });
@@ -484,8 +486,8 @@ const LongitudinalProfileDetail = () => {
     };
 
     return (
-      <Card className="absolute top-0 right-0 z-10 w-72 shadow-lg bg-white">
-        <CardHeader className="pb-2">
+      <Card className="absolute top-0 right-0 z-10 shadow-lg bg-white w-72 sm:w-80 md:w-96 max-w-[90vw] max-h-[90vh] overflow-auto">
+        <CardHeader className="pb-2 sticky top-0 bg-white z-10 border-b">
           <div className="flex justify-between items-center">
             <CardTitle className="text-md">Chart Customization</CardTitle>
             <Button
@@ -498,12 +500,12 @@ const LongitudinalProfileDetail = () => {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-4 p-3 sm:p-4">
           <Tabs defaultValue="appearance">
-            <TabsList className="grid grid-cols-3">
+            <TabsList className="grid grid-cols-3 w-full">
               <TabsTrigger value="appearance">Style</TabsTrigger>
               <TabsTrigger value="elements">Elements</TabsTrigger>
-              <TabsTrigger value="export">Export</TabsTrigger>
+              <TabsTrigger value="export">Presets</TabsTrigger>
             </TabsList>
 
             <TabsContent value="appearance" className="space-y-3 pt-2">
@@ -582,7 +584,7 @@ const LongitudinalProfileDetail = () => {
                     }}
                     className="flex-1"
                   />
-                  <span className="text-sm">
+                  <span className="text-sm min-w-[40px] text-right">
                     {localOptions.lineThickness || 2}px
                   </span>
                 </div>
@@ -604,7 +606,7 @@ const LongitudinalProfileDetail = () => {
                     }}
                     className="flex-1"
                   />
-                  <span className="text-sm">
+                  <span className="text-sm min-w-[40px] text-right">
                     {localOptions.pointSize || 6}px
                   </span>
                 </div>
@@ -668,213 +670,162 @@ const LongitudinalProfileDetail = () => {
                   />
                 </div>
               </div>
-
-              <div className="space-y-1">
-                <label className="text-sm font-medium">
-                  Vertical Line Color
-                </label>
-                <div className="flex items-center gap-2">
-                  <Popover>
-                    <PopoverTrigger>
-                      <div
-                        className="w-8 h-8 rounded border cursor-pointer hover:shadow-md"
-                        style={{
-                          backgroundColor:
-                            localOptions.colors?.verticalLine ||
-                            localOptions.colors?.grid ||
-                            '#d1d5db',
-                        }}
-                      />
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-3">
-                      <HexColorPicker
-                        color={
-                          localOptions.colors?.verticalLine ||
-                          localOptions.colors?.grid ||
-                          '#d1d5db'
-                        }
-                        onChange={(color) => {
-                          setLocalOptions((prev) => ({
-                            ...prev,
-                            colors: {
-                              ...prev.colors,
-                              verticalLine: color,
-                            },
-                          }));
-                        }}
-                      />
-                      <Input
-                        type="text"
-                        value={
-                          localOptions.colors?.verticalLine ||
-                          localOptions.colors?.grid ||
-                          '#d1d5db'
-                        }
-                        onChange={(e) => {
-                          setLocalOptions((prev) => ({
-                            ...prev,
-                            colors: {
-                              ...prev.colors,
-                              verticalLine: e.target.value,
-                            },
-                          }));
-                        }}
-                        className="h-8 mt-2"
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <Input
-                    type="text"
-                    value={
-                      localOptions.colors?.verticalLine ||
-                      localOptions.colors?.grid ||
-                      '#d1d5db'
-                    }
-                    onChange={(e) => {
-                      setLocalOptions((prev) => ({
-                        ...prev,
-                        colors: {
-                          ...prev.colors,
-                          verticalLine: e.target.value,
-                        },
-                      }));
-                    }}
-                    className="h-8"
-                  />
-                </div>
-              </div>
             </TabsContent>
 
             <TabsContent value="elements" className="space-y-3 pt-2">
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Elevation Labels</label>
-                <Switch
-                  checked={localOptions.showElements?.labels || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        labels: value,
-                      },
-                    }));
-                  }}
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">
+                    Elevation Labels
+                  </label>
+                  <Switch
+                    checked={localOptions.showElements?.labels || false}
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          labels: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Vertical Lines</label>
-                <Switch
-                  checked={localOptions.showElements?.grid || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        grid: value,
-                      },
-                    }));
-                  }}
-                />
-              </div>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Vertical Lines</label>
+                  <Switch
+                    checked={localOptions.showElements?.grid || false}
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          grid: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Horizontal Lines</label>
-                <Switch
-                  checked={localOptions.showElements?.horizontalLines || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        horizontalLines: value,
-                      },
-                    }));
-                  }}
-                />
-              </div>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">
+                    Horizontal Lines
+                  </label>
+                  <Switch
+                    checked={
+                      localOptions.showElements?.horizontalLines || false
+                    }
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          horizontalLines: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Benchmarks</label>
-                <Switch
-                  checked={localOptions.showElements?.benchmarks || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        benchmarks: value,
-                      },
-                    }));
-                  }}
-                />
-              </div>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Benchmarks</label>
+                  <Switch
+                    checked={localOptions.showElements?.benchmarks || false}
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          benchmarks: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Change Points</label>
-                <Switch
-                  checked={localOptions.showElements?.changePoints || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        changePoints: value,
-                      },
-                    }));
-                  }}
-                />
-              </div>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Change Points</label>
+                  <Switch
+                    checked={localOptions.showElements?.changePoints || false}
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          changePoints: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Interval Labels</label>
-                <Switch
-                  checked={localOptions.showElements?.intervals || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        intervals: value,
-                      },
-                    }));
-                  }}
-                />
-              </div>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Interval Labels</label>
+                  <Switch
+                    checked={localOptions.showElements?.intervals || false}
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          intervals: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between">
-                <label className="text-sm font-medium">Cumulative Labels</label>
-                <Switch
-                  checked={localOptions.showElements?.cumulative || false}
-                  onCheckedChange={(value) => {
-                    setLocalOptions((prev) => ({
-                      ...prev,
-                      showElements: {
-                        ...prev.showElements,
-                        cumulative: value,
-                      },
-                    }));
-                  }}
-                />
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">
+                    Cumulative Labels
+                  </label>
+                  <Switch
+                    checked={localOptions.showElements?.cumulative || false}
+                    onCheckedChange={(value) => {
+                      setLocalOptions((prev) => ({
+                        ...prev,
+                        showElements: {
+                          ...prev.showElements,
+                          cumulative: value,
+                        },
+                      }));
+                    }}
+                  />
+                </div>
               </div>
             </TabsContent>
 
             <TabsContent value="export" className="space-y-4 pt-2">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Saved Presets</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {Object.keys(savedPresets).map((presetName) => (
-                    <Button
-                      key={presetName}
-                      variant={
-                        presetName === currentPreset ? 'default' : 'outline'
-                      }
-                      size="sm"
-                      onClick={() => onLoadPreset(presetName)}
-                      className="h-8 text-xs"
-                    >
-                      {presetName}
-                    </Button>
+                    <div key={presetName} className="flex items-center">
+                      <Button
+                        variant={
+                          presetName === currentPreset ? 'default' : 'outline'
+                        }
+                        size="sm"
+                        onClick={() => onLoadPreset(presetName)}
+                        className="h-8 text-xs flex-grow truncate"
+                      >
+                        {presetName}
+                      </Button>
+                      {presetName !== 'default' && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            onDeletePreset && onDeletePreset(presetName)
+                          }
+                          className="h-8 w-8 p-0 ml-1 text-red-500 hover:text-red-700 hover:bg-red-100"
+                          title={`Delete ${presetName} preset`}
+                        >
+                          ×
+                        </Button>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>
@@ -899,7 +850,7 @@ const LongitudinalProfileDetail = () => {
                       }
                     }}
                     disabled={!newPresetName.trim()}
-                    className={`whitespace-nowrap`}
+                    className="whitespace-nowrap"
                   >
                     Save
                   </Button>
@@ -908,21 +859,23 @@ const LongitudinalProfileDetail = () => {
 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Export Chart</label>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={onExportSVG}
-                    className="flex-1"
+                    className="flex items-center justify-center"
                   >
+                    <Download className="h-4 w-4 mr-1" />
                     SVG
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={onExportPNG}
-                    className="flex-1"
+                    className="flex items-center justify-center"
                   >
+                    <Download className="h-4 w-4 mr-1" />
                     PNG
                   </Button>
                 </div>
@@ -930,12 +883,12 @@ const LongitudinalProfileDetail = () => {
             </TabsContent>
           </Tabs>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t mt-4">
             <Button variant="outline" size="sm" onClick={onClose}>
               Cancel
             </Button>
             <Button size="sm" onClick={applyChanges}>
-              Apply
+              Apply Changes
             </Button>
           </div>
         </CardContent>
@@ -1096,115 +1049,224 @@ const LongitudinalProfileDetail = () => {
   }) => {
     const [presets, setPresets] = useState(savedPresets || {});
     const [localPresetName, setLocalPresetName] = useState('');
+    const [confirmDelete, setConfirmDelete] = useState(null);
 
     // Update UI when savedPresets changes externally
     useEffect(() => {
       setPresets(savedPresets || {});
     }, [savedPresets]);
 
+    // Handle confirm delete
+    const handleConfirmDelete = (presetName) => {
+      if (presetName === 'default') {
+        toast({
+          title: 'Cannot Delete Default',
+          description: 'The default preset cannot be deleted',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      setConfirmDelete(presetName);
+
+      // Auto-clear confirmation after 3 seconds
+      setTimeout(() => {
+        setConfirmDelete(null);
+      }, 3000);
+    };
+
+    // Handle actual delete after confirmation
+    const handleDelete = (presetName) => {
+      if (presetName === confirmDelete) {
+        onDeletePreset(presetName);
+        setConfirmDelete(null);
+        toast({
+          title: 'Preset Deleted',
+          description: `The preset "${presetName}" has been deleted`,
+        });
+      }
+    };
+
     return (
-      <div className="bg-white p-4 rounded-lg shadow-md mb-4">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-medium">Preset Management</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5"
-              viewBox="0 0 20 20"
-              fill="currentColor"
+      <Card className="bg-white shadow-md mb-4 max-w-4xl mx-auto">
+        <CardHeader className="pb-2 border-b">
+          <div className="flex justify-between items-center">
+            <CardTitle className="text-lg font-medium">
+              Preset Management
+            </CardTitle>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="h-8 w-8 p-0 text-gray-500 hover:text-gray-700"
             >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </button>
-        </div>
-
-        {/* Current Preset */}
-        <div className="mb-4">
-          <p className="text-sm text-gray-600 mb-1">Current Preset</p>
-          <div className="flex items-center">
-            <select
-              value={currentPreset}
-              onChange={(e) => onLoadPreset(e.target.value)}
-              className="border border-gray-300 rounded px-2 py-1 mr-2 flex-grow"
-            >
-              {Object.keys(presets).map((presetName) => (
-                <option key={presetName} value={presetName}>
-                  {presetName}
-                </option>
-              ))}
-            </select>
-
-            <button
-              onClick={() =>
-                currentPreset !== 'default' && onDeletePreset(currentPreset)
-              }
-              disabled={currentPreset === 'default'}
-              className={`p-1 rounded ${
-                currentPreset === 'default'
-                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  : 'bg-red-500 text-white hover:bg-red-600'
-              }`}
-              title={
-                currentPreset === 'default'
-                  ? 'Cannot delete default preset'
-                  : 'Delete preset'
-              }
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
+              ✕
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4">
+          {/* Current Preset */}
+          <div className="mb-6">
+            <h3 className="text-sm font-medium text-gray-700 mb-2">
+              Current Preset
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={currentPreset}
+                onChange={(e) => onLoadPreset(e.target.value)}
+                className="h-9 rounded-md border border-gray-300 px-3 py-1 text-sm flex-grow bg-white"
               >
-                <path
-                  fillRule="evenodd"
-                  d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
+                {Object.keys(presets).map((presetName) => (
+                  <option key={presetName} value={presetName}>
+                    {presetName}
+                  </option>
+                ))}
+              </select>
 
-        {/* Save New Preset */}
-        <div>
-          <p className="text-sm text-gray-600 mb-1">
-            Save Current Settings as New Preset
-          </p>
-          <div className="flex">
-            <input
-              type="text"
-              value={localPresetName}
-              onChange={(e) => setLocalPresetName(e.target.value)}
-              placeholder="Preset name"
-              className="border border-gray-300 rounded px-2 py-1 mr-2 flex-grow"
-            />
-            <button
-              onClick={() => {
-                if (localPresetName.trim()) {
-                  onSavePreset(localPresetName.trim());
-                  setLocalPresetName('');
-                }
-              }}
-              disabled={!localPresetName.trim()}
-              className={`px-3 py-1 rounded ${
-                !localPresetName.trim()
-                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  : 'bg-blue-500 text-white hover:bg-blue-600'
-              }`}
-            >
-              Save
-            </button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onLoadPreset(currentPreset)}
+                className="h-9"
+              >
+                Load
+              </Button>
+
+              {currentPreset !== 'default' && (
+                <Button
+                  variant={
+                    confirmDelete === currentPreset ? 'destructive' : 'outline'
+                  }
+                  size="sm"
+                  onClick={() =>
+                    confirmDelete === currentPreset
+                      ? handleDelete(currentPreset)
+                      : handleConfirmDelete(currentPreset)
+                  }
+                  className="h-9"
+                >
+                  {confirmDelete === currentPreset
+                    ? 'Confirm Delete'
+                    : 'Delete'}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
+
+          {/* All Presets */}
+          <div className="mb-6">
+            <h3 className="text-sm font-medium text-gray-700 mb-2">
+              All Saved Presets
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+              {Object.keys(presets).map((presetName) => (
+                <div
+                  key={presetName}
+                  className="flex items-center gap-1 border rounded-md p-1 pl-3"
+                >
+                  <span className="text-sm truncate flex-grow">
+                    {presetName}
+                  </span>
+                  <div className="flex items-center">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onLoadPreset(presetName)}
+                      className="h-7 w-7 p-0"
+                      title="Load preset"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                      </svg>
+                    </Button>
+                    {presetName !== 'default' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          confirmDelete === presetName
+                            ? handleDelete(presetName)
+                            : handleConfirmDelete(presetName)
+                        }
+                        className={`h-7 w-7 p-0 ${
+                          confirmDelete === presetName
+                            ? 'text-red-600'
+                            : 'text-gray-500'
+                        }`}
+                        title={
+                          confirmDelete === presetName
+                            ? 'Confirm delete'
+                            : 'Delete preset'
+                        }
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M3 6h18"></path>
+                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                        </svg>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Save New Preset */}
+          <div>
+            <h3 className="text-sm font-medium text-gray-700 mb-2">
+              Save Current Settings as New Preset
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              <Input
+                type="text"
+                value={localPresetName}
+                onChange={(e) => setLocalPresetName(e.target.value)}
+                placeholder="Enter preset name"
+                className="h-9 flex-grow"
+              />
+              <Button
+                onClick={() => {
+                  if (localPresetName.trim()) {
+                    onSavePreset(localPresetName.trim());
+                    setLocalPresetName('');
+                    toast({
+                      title: 'Preset Saved',
+                      description: `Preset "${localPresetName.trim()}" has been saved.`,
+                    });
+                  }
+                }}
+                disabled={!localPresetName.trim()}
+                className="h-9"
+              >
+                Save Current Settings
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     );
   };
 
@@ -1278,12 +1340,13 @@ const LongitudinalProfileDetail = () => {
    * @returns {React.ReactElement} Toolbar component with action buttons
    */
   const renderChartActions = () => (
-    <div className="flex justify-between items-center mb-3">
-      <div className="flex gap-2">
+    <div className="flex flex-wrap justify-between items-center mb-3 gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           size="sm"
           onClick={() => setShowCustomizationPanel(!showCustomizationPanel)}
+          className="flex items-center"
         >
           <Settings className="h-4 w-4 mr-1" />
           {showCustomizationPanel ? 'Hide Options' : 'Customize Chart'}
@@ -1292,17 +1355,19 @@ const LongitudinalProfileDetail = () => {
           variant="outline"
           size="sm"
           onClick={() => setShowPresetManager(!showPresetManager)}
+          className="flex items-center"
         >
           <Save className="h-4 w-4 mr-1" />
           Presets
         </Button>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           size="sm"
           onClick={handleExportSVG}
           disabled={isLoading}
+          className="flex items-center"
         >
           <Download className="h-4 w-4 mr-1" />
           Export SVG
@@ -1312,6 +1377,7 @@ const LongitudinalProfileDetail = () => {
           size="sm"
           onClick={handleExportPNG}
           disabled={isLoading}
+          className="flex items-center"
         >
           <Download className="h-4 w-4 mr-1" />
           Export PNG
@@ -1755,6 +1821,7 @@ const LongitudinalProfileDetail = () => {
                       onLoadPreset={loadPreset}
                       onExportSVG={exportChartAsSVG}
                       onExportPNG={exportChartAsPNG}
+                      onDeletePreset={deletePreset}
                     />
                   )}
                 </div>
