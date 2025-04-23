@@ -9,9 +9,9 @@
             "destination": "/index.html"
         }
     ],
-    "buildCommand": "cd Frontend && npm run build",
+    "buildCommand": "npm run build",
     "outputDirectory": "Frontend/dist",
-    "installCommand": "cd Frontend && npm install",
+    "installCommand": "npm install",
     "framework": "vite",
     "cleanUrls": true
 }
