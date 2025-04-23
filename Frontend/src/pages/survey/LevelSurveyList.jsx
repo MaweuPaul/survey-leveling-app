@@ -20,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '../../Hooks/use-toast.js';
+import { useToast } from '@/Hooks/use-toast';
 import {
   Trash2 as DeleteIcon,
   PenSquare as EditIcon,
@@ -39,7 +39,8 @@ import {
   User,
   AlertTriangle,
   CheckCircle,
-  Calculator,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
 import { getSurveys, deleteSurvey } from '../../services/surveyService';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -64,10 +65,10 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '@/lib/react-query';
-import { getAccessToken } from '../../services/axios';
 
 const LevelSurveyList = () => {
   const [filteredSurveys, setFilteredSurveys] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [surveyToDelete, setSurveyToDelete] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -77,37 +78,31 @@ const LevelSurveyList = () => {
     direction: 'desc',
   });
   const [showFilters, setShowFilters] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [selectedSurveys, setSelectedSurveys] = useState([]);
+  const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+  const [isDeletingMultiple, setIsDeletingMultiple] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Check authentication on component mount
-
   const { data, isLoading, error } = useQuery({
     queryKey: ['surveys'],
-    enabled: isAuthenticated, // Only run query if authenticated
     queryFn: async () => {
-      const response = await getSurveys();
-      console.log('API Response:', response);
+      try {
+        // Always fetch with calculate=true to get calculation status
+        const result = await getSurveys({ calculate: true });
 
-      // Handle different response formats gracefully
-      if (response.surveys) {
-        return response.surveys;
-      } else if (response.data && Array.isArray(response.data.surveys)) {
-        return response.data.surveys;
-      } else if (response.data && Array.isArray(response.data)) {
-        return response.data;
-      } else if (Array.isArray(response)) {
-        return response;
+        if (result && result.success && Array.isArray(result.surveys)) {
+          return result.surveys;
+        } else {
+          return [];
+        }
+      } catch (err) {
+        throw err;
       }
-
-      console.warn('Unexpected API response format:', response);
-      return [];
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     cacheTime: 10 * 60 * 1000, // 10 minutes
     onError: (error) => {
-      console.error('Query error:', error);
       toast({
         title: 'Error',
         description: error.message || 'Failed to fetch level surveys',
@@ -117,18 +112,8 @@ const LevelSurveyList = () => {
   });
 
   const surveysData = data || [];
-  console.log('Survey data after processing:', surveysData);
 
   useEffect(() => {
-    console.log('useEffect triggered with surveysData:', surveysData);
-
-    // Guard against invalid data
-    if (!Array.isArray(surveysData)) {
-      console.warn('surveysData is not an array:', surveysData);
-      setFilteredSurveys([]);
-      return;
-    }
-
     let result = [...surveysData];
 
     // Apply search filter
@@ -136,13 +121,11 @@ const LevelSurveyList = () => {
       const query = searchQuery.toLowerCase();
       result = result.filter(
         (survey) =>
-          (survey.projectName &&
-            survey.projectName.toLowerCase().includes(query)) ||
-          (survey.projectLocation &&
-            survey.projectLocation.toLowerCase().includes(query)) ||
-          (survey.surveyor && survey.surveyor.toLowerCase().includes(query)) ||
-          (survey.company && survey.company.toLowerCase().includes(query)) ||
-          (survey.surveyId && survey.surveyId.toLowerCase().includes(query))
+          survey.projectName.toLowerCase().includes(query) ||
+          survey.projectLocation.toLowerCase().includes(query) ||
+          survey.surveyor.toLowerCase().includes(query) ||
+          survey.company.toLowerCase().includes(query) ||
+          survey.surveyId.toLowerCase().includes(query)
       );
     }
 
@@ -155,11 +138,6 @@ const LevelSurveyList = () => {
     result.sort((a, b) => {
       const aValue = a[sortConfig.key];
       const bValue = b[sortConfig.key];
-
-      // Handle missing values
-      if (aValue === undefined && bValue === undefined) return 0;
-      if (aValue === undefined) return sortConfig.direction === 'asc' ? -1 : 1;
-      if (bValue === undefined) return sortConfig.direction === 'asc' ? 1 : -1;
 
       // Handle dates appropriately
       if (sortConfig.key === 'surveyDate' || sortConfig.key === 'createdAt') {
@@ -185,7 +163,7 @@ const LevelSurveyList = () => {
       return 0;
     });
 
-    console.log('Filtered surveys result:', result);
+    // Only update filteredSurveys, don't update surveys state
     setFilteredSurveys(result);
   }, [surveysData, searchQuery, statusFilter, sortConfig]);
 
@@ -227,6 +205,75 @@ const LevelSurveyList = () => {
     setSurveyToDelete(null);
   };
 
+  const handleBulkDeleteClick = () => {
+    if (selectedSurveys.length === 0) {
+      toast({
+        title: 'Selection Required',
+        description: 'Please select at least one survey to delete',
+        variant: 'default',
+      });
+      return;
+    }
+    setBulkDeleteDialogOpen(true);
+  };
+
+  const handleBulkDeleteConfirm = async () => {
+    if (selectedSurveys.length === 0) return;
+
+    setIsDeletingMultiple(true);
+    try {
+      // Use Promise.all to delete multiple surveys in parallel
+      await Promise.all(
+        selectedSurveys.map((surveyId) => deleteSurvey(surveyId))
+      );
+
+      toast({
+        title: 'Success',
+        description: `${selectedSurveys.length} surveys deleted successfully`,
+      });
+
+      // Reset selection
+      setSelectedSurveys([]);
+
+      // Refresh survey list
+      queryClient.invalidateQueries(['surveys']);
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to delete some surveys',
+        variant: 'destructive',
+      });
+    } finally {
+      setBulkDeleteDialogOpen(false);
+      setIsDeletingMultiple(false);
+    }
+  };
+
+  const handleBulkDeleteCancel = () => {
+    setBulkDeleteDialogOpen(false);
+  };
+
+  const handleSelectSurvey = (surveyId, isChecked) => {
+    if (isChecked) {
+      setSelectedSurveys((prev) => [...prev, surveyId]);
+    } else {
+      setSelectedSurveys((prev) => prev.filter((id) => id !== surveyId));
+    }
+  };
+
+  const handleSelectAllSurveys = (isChecked) => {
+    if (isChecked) {
+      const allSurveyIds = filteredSurveys.map((survey) => survey._id);
+      setSelectedSurveys(allSurveyIds);
+    } else {
+      setSelectedSurveys([]);
+    }
+  };
+
+  const isAllSelected =
+    filteredSurveys.length > 0 &&
+    selectedSurveys.length === filteredSurveys.length;
+
   const handleCreateSurvey = () => {
     navigate('/level/new');
   };
@@ -250,70 +297,20 @@ const LevelSurveyList = () => {
     });
   };
 
-  const getCalculationTypeLabel = (calculationType) => {
-    if (calculationType === 'riseAndFall') {
-      return 'Rise & Fall';
-    } else if (
-      calculationType === 'heightOfCollimation' ||
-      calculationType === 'hoc'
-    ) {
-      return 'Height of Collimation';
-    } else {
-      return calculationType || 'None';
-    }
-  };
-
-  const getCalculationTypeIcon = (calculationType) => {
-    return (
-      <Calculator
-        size={16}
-        className={
-          calculationType === 'heightOfCollimation' || calculationType === 'hoc'
-            ? 'text-purple-500'
-            : 'text-blue-500'
-        }
-      />
-    );
-  };
-
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="space-y-4 p-6">
-          <div className="flex justify-center items-center h-48">
-            <Loader2 className="h-8 w-8 animate-spin text-yellow-500" />
-          </div>
+        <div className="flex justify-center items-center h-48">
+          <Loader2 className="h-8 w-8 animate-spin text-yellow-500" />
         </div>
       </DashboardLayout>
     );
   }
-
-  if (error) {
-    console.error('Query error detected:', error);
-    return (
-      <DashboardLayout>
-        <div className="space-y-4 p-6">
-          <div className="p-6 text-center text-gray-500">
-            <AlertTriangle className="h-12 w-12 mx-auto mb-3 text-red-500" />
-            <p>Error loading surveys. Please try again later.</p>
-            <pre className="mt-4 p-4 bg-gray-100 rounded text-xs text-left overflow-auto">
-              {error.message || 'Unknown error'}
-            </pre>
-          </div>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
-  console.log(
-    'Before rendering condition check - filteredSurveys:',
-    filteredSurveys
-  );
-  console.log('Raw data from query:', data);
 
   return (
     <DashboardLayout>
-      <div className="space-y-4 p-6">
+      {/* Header Section */}
+      <div className="bg-white w-full p-4">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
             <div>
@@ -322,13 +319,25 @@ const LevelSurveyList = () => {
                 Browse and manage your level surveys
               </p>
             </div>
-            <Button
-              onClick={handleCreateSurvey}
-              className="bg-yellow-500 hover:bg-yellow-600 text-white w-full md:w-auto"
-            >
-              <AddIcon size={18} className="mr-2" />
-              New Survey
-            </Button>
+            <div className="flex gap-2">
+              {selectedSurveys.length > 0 && (
+                <Button
+                  onClick={handleBulkDeleteClick}
+                  variant="outline"
+                  className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 w-full md:w-auto"
+                >
+                  <DeleteIcon size={18} className="mr-2" />
+                  Delete Selected ({selectedSurveys.length})
+                </Button>
+              )}
+              <Button
+                onClick={handleCreateSurvey}
+                className="bg-yellow-500 hover:bg-yellow-600 text-white w-full md:w-auto"
+              >
+                <AddIcon size={18} className="mr-2" />
+                New Survey
+              </Button>
+            </div>
           </div>
 
           <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
@@ -450,234 +459,167 @@ const LevelSurveyList = () => {
               </div>
             </div>
           )}
+
+          {/* Survey summary stats */}
+          <div className="flex flex-wrap justify-between items-center bg-gray-50 p-3 rounded-md text-sm text-gray-600">
+            <div>
+              {searchQuery || statusFilter !== 'all' ? (
+                <p>
+                  Showing{' '}
+                  <span className="font-medium">{filteredSurveys.length}</span>{' '}
+                  of <span className="font-medium">{surveysData.length}</span>{' '}
+                  total surveys
+                  {searchQuery && (
+                    <span className="ml-1">
+                      matching "<span className="italic">{searchQuery}</span>"
+                    </span>
+                  )}
+                  {statusFilter !== 'all' && (
+                    <span className="ml-1">
+                      with status "
+                      <span className="italic">{statusFilter}</span>"
+                    </span>
+                  )}
+                </p>
+              ) : (
+                <p>
+                  Showing{' '}
+                  <span className="font-medium">{filteredSurveys.length}</span>{' '}
+                  total surveys
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 mt-2 sm:mt-0">
+              {/* Calculation method */}
+              <span className="text-xs flex items-center">
+                <span className="inline-block w-2 h-2 rounded-full bg-blue-500 mr-1"></span>
+                Rise & Fall
+              </span>
+              <span className="text-xs flex items-center">
+                <span className="inline-block w-2 h-2 rounded-full bg-purple-500 mr-1"></span>
+                Height of Collimation
+              </span>
+              <div className="border-l border-gray-300 h-4 mx-2 hidden sm:block"></div>
+
+              {/* Survey status */}
+              <span className="text-xs flex items-center">
+                <span className="h-2 w-2 bg-green-500 rounded-full mr-1"></span>
+                Completed
+              </span>
+              <span className="text-xs flex items-center">
+                <span className="h-2 w-2 bg-yellow-500 rounded-full mr-1"></span>
+                Draft
+              </span>
+            </div>
+          </div>
         </div>
+      </div>
 
-        <Card>
-          <CardContent className="p-0">
-            {!data ||
-            (Array.isArray(filteredSurveys) && filteredSurveys.length === 0) ? (
-              <div className="p-6 text-center text-gray-500">
-                {searchQuery || statusFilter !== 'all' ? (
-                  <>
-                    <FileText className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                    <p>No matching surveys found.</p>
-                    <Button variant="link" onClick={clearFilters}>
-                      Clear filters
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <FileText className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                    <p>
-                      No level surveys found. Create your first level survey!
-                    </p>
-                    <Button variant="link" onClick={handleCreateSurvey}>
-                      Create new survey
-                    </Button>
-                    <div className="mt-4 text-xs text-gray-400">
-                      Debug info:
-                      <pre className="mt-1 p-2 bg-gray-50 rounded overflow-auto text-left">
-                        {JSON.stringify(
-                          {
-                            dataExists: !!data,
-                            dataLength: Array.isArray(data)
-                              ? data.length
-                              : 'N/A',
-                          },
-                          null,
-                          2
+      {/* Content Section */}
+      {filteredSurveys.length === 0 ? (
+        <div className="bg-white/10 p-6 text-center text-white w-full">
+          {searchQuery || statusFilter !== 'all' ? (
+            <>
+              <FileText className="h-12 w-12 mx-auto mb-3 text-white/70" />
+              <p>No matching surveys found.</p>
+              <Button
+                variant="outline"
+                onClick={clearFilters}
+                className="bg-white/10 text-white hover:bg-white/20 border-white/20 mt-2"
+              >
+                Clear filters
+              </Button>
+            </>
+          ) : (
+            <>
+              <FileText className="h-12 w-12 mx-auto mb-3 text-white/70" />
+              <p>No level surveys found. Create your first level survey!</p>
+              <Button
+                variant="outline"
+                onClick={handleCreateSurvey}
+                className="bg-white/10 text-white hover:bg-white/20 border-white/20 mt-2"
+              >
+                Create new survey
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="bg-white w-full">
+          <div className="overflow-x-auto">
+            {/* Desktop Table View */}
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-gray-50">
+                    <TableHead className="w-[40px]">
+                      <div
+                        className="flex items-center cursor-pointer"
+                        onClick={() => handleSelectAllSurveys(!isAllSelected)}
+                      >
+                        {isAllSelected ? (
+                          <CheckSquare size={16} className="text-yellow-500" />
+                        ) : (
+                          <Square size={16} className="text-gray-400" />
                         )}
-                      </pre>
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                {/* Desktop Table View */}
-                <div className="hidden md:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-gray-50">
-                        <TableHead className="w-[250px]">
-                          Project / Survey ID
-                        </TableHead>
-                        <TableHead>Date / Location</TableHead>
-                        <TableHead>Company / Surveyor</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Points</TableHead>
-                        <TableHead>Calculation</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredSurveys.map((survey) => (
-                        <TableRow
-                          key={survey._id}
-                          className="group hover:bg-gray-50"
-                        >
-                          <TableCell className="font-medium">
-                            <div className="flex flex-col">
-                              <span
-                                className="text-blue-600 hover:underline cursor-pointer"
-                                onClick={() => handleViewSurvey(survey._id)}
-                              >
-                                {survey.projectName}
-                              </span>
-                              <span className="text-xs text-gray-500 mt-1 flex items-center">
-                                <Tag size={12} className="mr-1" />
-                                {survey.surveyId}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="flex items-center text-gray-700">
-                                <Calendar
-                                  size={14}
-                                  className="mr-1 text-gray-400"
-                                />
-                                {survey.surveyDate
-                                  ? format(new Date(survey.surveyDate), 'PPP')
-                                  : 'No date'}
-                              </span>
-                              <span className="text-xs text-gray-500 mt-1 flex items-center">
-                                <MapPin size={12} className="mr-1" />
-                                {survey.projectLocation}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="flex items-center text-gray-700">
-                                <Building
-                                  size={14}
-                                  className="mr-1 text-gray-400"
-                                />
-                                {survey.company}
-                              </span>
-                              <span className="text-xs text-gray-500 mt-1 flex items-center">
-                                <User size={12} className="mr-1" />
-                                {survey.surveyor}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              className={`
-                                ${
-                                  survey.status === 'completed'
-                                    ? 'bg-green-100 text-green-800 hover:bg-green-200'
-                                    : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
-                                }
-                              `}
-                            >
-                              {survey.status === 'completed'
-                                ? 'Completed'
-                                : 'Draft'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="bg-gray-50">
-                              {survey.pointCount || 0} points
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-1">
-                              {survey.calculations ? (
-                                <>
-                                  {getCalculationTypeIcon(
-                                    survey.calculations.calculationType
-                                  )}
-                                  <span className="text-xs text-gray-600">
-                                    {getCalculationTypeLabel(
-                                      survey.calculations.calculationType
-                                    )}
-                                  </span>
-                                </>
-                              ) : (
-                                <span className="text-xs text-gray-400">
-                                  None
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="invisible group-hover:visible flex justify-end space-x-2">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleViewSurvey(survey._id)}
-                                className="h-8 w-8"
-                              >
-                                <ViewIcon size={16} className="text-blue-500" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleEditSurvey(survey._id)}
-                                className="h-8 w-8"
-                              >
-                                <EditIcon
-                                  size={16}
-                                  className="text-amber-500"
-                                />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleDeleteClick(survey)}
-                                className="h-8 w-8"
-                              >
-                                <DeleteIcon
-                                  size={16}
-                                  className="text-red-500"
-                                />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                      </div>
+                    </TableHead>
+                    <TableHead className="w-[250px]">
+                      Project / Survey ID
+                    </TableHead>
+                    <TableHead>Date / Location</TableHead>
+                    <TableHead>Company / Surveyor</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Calculation Method</TableHead>
 
-                {/* Mobile Card View */}
-                <div className="md:hidden">
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {filteredSurveys.map((survey) => (
-                    <div
+                    <TableRow
                       key={survey._id}
-                      className="border-b border-gray-200 p-4 hover:bg-gray-50"
-                      onClick={() => handleViewSurvey(survey._id)}
+                      className="group hover:bg-gray-50"
                     >
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <h3 className="font-medium text-blue-600">
+                      <TableCell>
+                        <div
+                          className="cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectSurvey(
+                              survey._id,
+                              !selectedSurveys.includes(survey._id)
+                            );
+                          }}
+                        >
+                          {selectedSurveys.includes(survey._id) ? (
+                            <CheckSquare
+                              size={16}
+                              className="text-yellow-500"
+                            />
+                          ) : (
+                            <Square size={16} className="text-gray-400" />
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex flex-col">
+                          <span
+                            className="text-blue-600 hover:underline cursor-pointer"
+                            onClick={() => handleViewSurvey(survey._id)}
+                          >
                             {survey.projectName}
-                          </h3>
-                          <div className="flex items-center text-xs text-gray-500 mt-1">
+                          </span>
+                          <span className="text-xs text-gray-500 mt-1 flex items-center">
                             <Tag size={12} className="mr-1" />
                             {survey.surveyId}
-                          </div>
+                          </span>
                         </div>
-                        <Badge
-                          className={`
-                            ${
-                              survey.status === 'completed'
-                                ? 'bg-green-100 text-green-800 hover:bg-green-200'
-                                : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
-                            }
-                          `}
-                        >
-                          {survey.status === 'completed'
-                            ? 'Completed'
-                            : 'Draft'}
-                        </Badge>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-sm mt-3">
-                        <div>
-                          <div className="flex items-center text-gray-700 mb-1">
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="flex items-center text-gray-700">
                             <Calendar
                               size={14}
                               className="mr-1 text-gray-400"
@@ -685,101 +627,431 @@ const LevelSurveyList = () => {
                             {survey.surveyDate
                               ? format(new Date(survey.surveyDate), 'PPP')
                               : 'No date'}
-                          </div>
-                          <div className="flex items-center text-gray-500">
+                          </span>
+                          <span className="text-xs text-gray-500 mt-1 flex items-center">
                             <MapPin size={12} className="mr-1" />
                             {survey.projectLocation}
-                          </div>
+                          </span>
                         </div>
-
-                        <div>
-                          <div className="flex items-center text-gray-700 mb-1">
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <span className="flex items-center text-gray-700">
                             <Building
                               size={14}
                               className="mr-1 text-gray-400"
                             />
                             {survey.company}
-                          </div>
-                          <div className="flex items-center text-gray-500">
+                          </span>
+                          <span className="text-xs text-gray-500 mt-1 flex items-center">
                             <User size={12} className="mr-1" />
                             {survey.surveyor}
-                          </div>
+                          </span>
                         </div>
-                      </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className={`
+                                ${
+                                  survey.status === 'completed'
+                                    ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                                    : survey.status === 'in_progress'
+                                    ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                    : survey.status === 'archived'
+                                    ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                    : survey.status === 'cancelled'
+                                    ? 'bg-red-100 text-red-800 hover:bg-red-200'
+                                    : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                                }
+                              `}
+                        >
+                          {survey.status === 'completed'
+                            ? 'Completed'
+                            : survey.status === 'in_progress'
+                            ? 'In Progress'
+                            : survey.status === 'archived'
+                            ? 'Archived'
+                            : survey.status === 'cancelled'
+                            ? 'Cancelled'
+                            : 'Draft'}
 
-                      <div className="flex justify-between items-center mt-3">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="bg-gray-50">
-                            {survey.pointCount || 0} points
-                          </Badge>
-                          <div className="flex items-center gap-1">
-                            {getCalculationTypeIcon(
-                              survey.calculations?.calculationType
+                          {survey.status === 'draft' &&
+                            survey.calculations &&
+                            survey.calculations.isCalculated && (
+                              <span className="ml-1 text-xs bg-blue-100 text-blue-800 px-1 rounded-sm">
+                                (Needs update)
+                              </span>
                             )}
-                            <span className="text-xs text-gray-600">
-                              {getCalculationTypeLabel(
-                                survey.calculations?.calculationType
-                              )}
-                            </span>
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {survey.calculations && (
+                          <div className="flex items-center gap-1">
+                            <Badge
+                              className={`
+                                    ${
+                                      survey.calculations.calculationType ===
+                                      'riseAndFall'
+                                        ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                        : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                    }
+                                  `}
+                            >
+                              {survey.calculations.calculationType ===
+                              'riseAndFall'
+                                ? 'Rise & Fall'
+                                : survey.calculations.calculationType ===
+                                  'heightOfCollimation'
+                                ? 'Height of Collimation'
+                                : survey.calculations.calculationType === 'hoc'
+                                ? 'Height of Collimation'
+                                : survey.calculations.calculationType ||
+                                  'Unknown'}
+                            </Badge>
                           </div>
-                        </div>
+                        )}
+                      </TableCell>
 
-                        <div className="flex space-x-2">
+                      <TableCell className="text-right">
+                        <div className=" flex justify-end space-x-2">
                           <Button
                             variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEditSurvey(survey._id);
-                            }}
+                            size="icon"
+                            onClick={() => handleViewSurvey(survey._id)}
+                            className="h-8 w-8"
+                          >
+                            <ViewIcon size={16} className="text-blue-500" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditSurvey(survey._id)}
                             className="h-8 w-8"
                           >
                             <EditIcon size={16} className="text-amber-500" />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteClick(survey);
-                            }}
+                            size="icon"
+                            onClick={() => handleDeleteClick(survey)}
                             className="h-8 w-8"
                           >
                             <DeleteIcon size={16} className="text-red-500" />
                           </Button>
                         </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Mobile Card View */}
+            <div className="md:hidden">
+              {/* Mobile Select All Option */}
+              <div className="flex justify-between items-center p-4 border-b border-gray-200">
+                <div
+                  className="flex items-center gap-2 cursor-pointer"
+                  onClick={() => handleSelectAllSurveys(!isAllSelected)}
+                >
+                  {isAllSelected ? (
+                    <CheckSquare size={18} className="text-yellow-500" />
+                  ) : (
+                    <Square size={18} className="text-gray-400" />
+                  )}
+                  <span className="text-sm font-medium">
+                    {isAllSelected ? 'Deselect All' : 'Select All'}
+                  </span>
+                </div>
+                {selectedSurveys.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleBulkDeleteClick}
+                    className="text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <DeleteIcon size={14} className="mr-1" />
+                    Delete ({selectedSurveys.length})
+                  </Button>
+                )}
+              </div>
+
+              {/* Survey Cards (existing code) */}
+              {filteredSurveys.map((survey) => (
+                <div
+                  key={survey._id}
+                  className="border-b border-gray-200 p-4 hover:bg-gray-50"
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectSurvey(
+                            survey._id,
+                            !selectedSurveys.includes(survey._id)
+                          );
+                        }}
+                      >
+                        {selectedSurveys.includes(survey._id) ? (
+                          <CheckSquare size={16} className="text-yellow-500" />
+                        ) : (
+                          <Square size={16} className="text-gray-400" />
+                        )}
+                      </div>
+                      <div>
+                        <h3
+                          className="font-medium text-blue-600"
+                          onClick={() => handleViewSurvey(survey._id)}
+                        >
+                          {survey.projectName}
+                        </h3>
+                        <div className="flex items-center text-xs text-gray-500 mt-1">
+                          <Tag size={12} className="mr-1" />
+                          {survey.surveyId}
+                        </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
 
-        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete the level survey "
-                {surveyToDelete?.projectName}"? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={handleDeleteCancel}>
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDeleteConfirm}
-                className="bg-red-500 hover:bg-red-600 text-white"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <Badge
+                        className={`
+                            ${
+                              survey.status === 'completed'
+                                ? 'bg-green-100 text-green-800 hover:bg-green-200'
+                                : survey.status === 'in_progress'
+                                ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                : survey.status === 'archived'
+                                ? 'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                : survey.status === 'cancelled'
+                                ? 'bg-red-100 text-red-800 hover:bg-red-200'
+                                : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                            }
+                          `}
+                      >
+                        {survey.status === 'completed'
+                          ? 'Completed'
+                          : survey.status === 'in_progress'
+                          ? 'In Progress'
+                          : survey.status === 'archived'
+                          ? 'Archived'
+                          : survey.status === 'cancelled'
+                          ? 'Cancelled'
+                          : 'Draft'}
+
+                        {survey.status === 'draft' &&
+                          survey.calculations &&
+                          survey.calculations.isCalculated && (
+                            <span className="ml-1 text-xs bg-blue-100 text-blue-800 px-1 rounded-sm">
+                              (Needs update)
+                            </span>
+                          )}
+                      </Badge>
+
+                      {survey.calculations &&
+                        survey.calculations.calculationType && (
+                          <Badge
+                            className={`
+                                ${
+                                  survey.calculations.calculationType ===
+                                  'riseAndFall'
+                                    ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                    : 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                }
+                              `}
+                          >
+                            {survey.calculations.calculationType ===
+                            'riseAndFall'
+                              ? 'Rise & Fall'
+                              : survey.calculations.calculationType ===
+                                  'heightOfCollimation' ||
+                                survey.calculations.calculationType === 'hoc'
+                              ? 'Height of Collimation'
+                              : survey.calculations.calculationType}
+                          </Badge>
+                        )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-sm mt-3">
+                    <div>
+                      <div className="flex items-center text-gray-700 mb-1">
+                        <Calendar size={14} className="mr-1 text-gray-400" />
+                        {survey.surveyDate
+                          ? format(new Date(survey.surveyDate), 'PPP')
+                          : 'No date'}
+                      </div>
+                      <div className="flex items-center text-gray-500">
+                        <MapPin size={12} className="mr-1" />
+                        {survey.projectLocation}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center text-gray-700 mb-1">
+                        <Building size={14} className="mr-1 text-gray-400" />
+                        {survey.company}
+                      </div>
+                      <div className="flex items-center text-gray-500">
+                        <User size={12} className="mr-1" />
+                        {survey.surveyor}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between items-center mt-3">
+                    <div className="flex items-center gap-1">
+                      {survey.calculations ? (
+                        <>
+                          {survey.calculations.isCalculated ? (
+                            <>
+                              {survey.calculations.isWithinTolerance !==
+                              undefined ? (
+                                <>
+                                  {survey.calculations.isWithinTolerance ? (
+                                    <CheckCircle
+                                      size={16}
+                                      className="text-green-500"
+                                    />
+                                  ) : (
+                                    <AlertTriangle
+                                      size={16}
+                                      className="text-amber-500"
+                                    />
+                                  )}
+                                  <span
+                                    className={`text-xs ${
+                                      survey.calculations.isWithinTolerance
+                                        ? 'text-green-600'
+                                        : 'text-amber-600'
+                                    }`}
+                                  >
+                                    {survey.calculations.isWithinTolerance
+                                      ? 'Within'
+                                      : 'Outside'}{' '}
+                                    tolerance
+                                    {survey.calculations.closingError && (
+                                      <span className="ml-1">
+                                        (
+                                        {survey.calculations.closingError.toFixed(
+                                          3
+                                        )}
+                                        mm)
+                                      </span>
+                                    )}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-xs text-gray-500">
+                                  Calculation incomplete
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-xs text-gray-500">
+                              Not calculated
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-gray-500">No data</span>
+                      )}
+                    </div>
+
+                    <div className="flex space-x-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleEditSurvey(survey._id);
+                        }}
+                        className="h-8 w-8"
+                      >
+                        <EditIcon size={16} className="text-amber-500" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteClick(survey);
+                        }}
+                        className="h-8 w-8"
+                      >
+                        <DeleteIcon size={16} className="text-red-500" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Delete Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Survey</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{' '}
+              <span className="font-medium">
+                {surveyToDelete?.projectName || 'this survey'}
+              </span>
+              ? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleDeleteCancel}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-red-500 hover:bg-red-600 text-white"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Delete Dialog */}
+      <AlertDialog
+        open={bulkDeleteDialogOpen}
+        onOpenChange={setBulkDeleteDialogOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Multiple Surveys</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete {selectedSurveys.length} selected
+              surveys? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleBulkDeleteCancel}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBulkDeleteConfirm}
+              className="bg-red-500 hover:bg-red-600 text-white"
+              disabled={isDeletingMultiple}
+            >
+              {isDeletingMultiple ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete All Selected'
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };
