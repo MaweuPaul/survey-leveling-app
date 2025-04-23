@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import './index.css';
-import { AuthProvider } from './hooks/useAuth.jsx';
+import { AuthProvider } from './hooks/index.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Create a client

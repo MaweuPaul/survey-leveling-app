@@ -1,8 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth, useToast } from '../hooks/index.js';
 import { LoadingSpinner } from './loadingSpinner';
 import { useEffect } from 'react';
-import { useToast } from '@/hooks/use-toast';
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();

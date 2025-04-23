@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { Toaster } from './components/ui/toaster';
 import ProtectedRoute from './components/ProtectedRoute';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from './hooks/index.js';
 import { LoadingSpinner } from './components/loadingSpinner';
 
 // Lazy load all components
