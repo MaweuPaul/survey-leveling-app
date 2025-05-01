@@ -58,6 +58,12 @@ export function AppSidebar() {
         location.pathname.startsWith('/level/')
       );
     }
+    if (path === '/traverse') {
+      return (
+        location.pathname === '/traverse' ||
+        location.pathname.startsWith('/traverse/')
+      );
+    }
     return location.pathname === path;
   };
 
@@ -98,6 +104,27 @@ export function AppSidebar() {
           icon: <TrendingUp size={16} />,
           label: 'Longitudinal Profiles',
           path: '/level/longitudinal',
+        },
+      ],
+    },
+    {
+      id: 'traverse',
+      icon: <LineChart size={18} />,
+      label: 'Traverse Surveys',
+      path: '/traverse',
+      hasChildren: true,
+      children: [
+        {
+          id: 'view-all',
+          icon: <LineChart size={16} />,
+          label: 'View All',
+          path: '/traverse',
+        },
+        {
+          id: 'new-traverse',
+          icon: <Plus size={16} />,
+          label: 'New Traverse',
+          path: '/traverse/new',
         },
       ],
     },

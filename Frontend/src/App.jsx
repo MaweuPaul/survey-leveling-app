@@ -12,16 +12,22 @@ const Register = lazy(() => import('./pages/auth/Register'));
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'));
 const InstrumentDetails = lazy(() => import('./pages/auth/instrumentDetails'));
-const LevelingSurveyForm = lazy(() => import('./pages/survey/levellingForm'));
-const ViewSurvey = lazy(() => import('./pages/survey/ViewSurvey'));
-const LevelSurveyList = lazy(() => import('./pages/survey/LevelSurveyList'));
+const LevelingSurveyForm = lazy(() =>
+  import('./pages/Levellingsurvey/levellingForm')
+);
+const ViewSurvey = lazy(() => import('./pages/Levellingsurvey/ViewSurvey'));
+const LevelSurveyList = lazy(() =>
+  import('./pages/Levellingsurvey/LevelSurveyList')
+);
 const LongitudinalProfile = lazy(() =>
-  import('./pages/survey/LongitudinalProfile')
+  import('./pages/Levellingsurvey/LongitudinalProfile')
 );
 const LongitudinalProfileDetail = lazy(() =>
-  import('./pages/survey/LongitudinalProfileDetail')
+  import('./pages/Levellingsurvey/LongitudinalProfileDetail')
 );
-const CrossectionProfile = lazy(() => import('./pages/survey/cross-sections'));
+const CrossectionProfile = lazy(() =>
+  import('./pages/Levellingsurvey/cross-sections')
+);
 const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 

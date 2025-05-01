@@ -1,4 +1,5 @@
 export { LevelingSurvey } from './LevelingSurvey.js';
+export { TraverseSurvey } from './traverseModel.js';
 
 export { User } from './user.js';
 

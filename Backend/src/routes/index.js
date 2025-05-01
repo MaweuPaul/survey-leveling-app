@@ -3,6 +3,7 @@ import userRoutes from './userRoutes.js';
 import apiKeyRoutes from './apiKeyRoute.js';
 import tokenRoutes from './tokenRoute.js';
 import instrumentRoutes from './instrumentRoutes.js';
+import traverseRoutes from './traverseRoute.js';
 import levels from './levelingRoute.js';
 const router = express.Router();
 
@@ -12,6 +13,7 @@ router.use('/api-keys', apiKeyRoutes);
 router.use('/token', tokenRoutes);
 router.use('/level', levels);
 router.use('/instruments', instrumentRoutes);
+router.use('/traverse', traverseRoutes);
 
 // Test route
 router.get('/test', (req, res) => {
