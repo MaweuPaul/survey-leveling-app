@@ -1149,6 +1149,7 @@ const LongitudinalProfileDetail = () => {
     onClose,
     onDeletePreset,
     onSavePreset,
+    className,
   }) => {
     const [presets, setPresets] = useState(savedPresets || {});
     const [localPresetName, setLocalPresetName] = useState('');
@@ -1191,7 +1192,7 @@ const LongitudinalProfileDetail = () => {
     };
 
     return (
-      <Card className="bg-white shadow-md mb-4 max-w-4xl mx-auto">
+      <Card className={`bg-white shadow-md mb-4 ${className || ''}`}>
         <CardHeader className="pb-2 border-b">
           <div className="flex justify-between items-center">
             <CardTitle className="text-lg font-medium">
@@ -1491,117 +1492,129 @@ const LongitudinalProfileDetail = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4 space-y-6">
+      <div className="p-0 m-0 space-y-0 w-full">
         {isLoading ? (
           <LoadingSpinner />
         ) : (
           <>
             {/* Survey Metadata Card */}
             {surveyData && (
-              <Card className="border-none md:border-solid shadow-none md:shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-2xl text-center">
+              <>
+                <div className="text-center py-4">
+                  <h1 className="text-2xl font-bold text-white">
                     Longitudinal Profile (Station-Based)
-                  </CardTitle>
-                  <CardDescription className="text-center">
-                    {surveyData.projectName}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm mb-4">
-                    <div className="bg-gray-50 p-3 rounded-md border">
-                      <div className="font-medium mb-1">Datum Information</div>
-                      <div className="grid grid-cols-2 gap-1">
-                        <div className="text-gray-600">Datum Elevation:</div>
-                        <div className="font-mono">
-                          {formatElevation(datumElevation)} m
+                  </h1>
+                  <p className="text-white opacity-90">
+                    {surveyData.projectName || 'Survey Project'}
+                  </p>
+                </div>
+                <Card className="rounded-none border-x-0 w-full max-w-none bg-white mb-2">
+                  <CardContent className="px-4 py-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-sm">
+                      <div className="bg-gray-50 p-3 rounded-md border">
+                        <div className="font-medium mb-1">
+                          Datum Information
                         </div>
-                        <div className="col-span-2 text-xs text-gray-500 mb-2">
-                          Floor of minimum elevation rounded to nearest 5 or 10
-                          units
-                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <div className="text-gray-600">Datum Elevation:</div>
+                          <div className="font-mono">
+                            {formatElevation(datumElevation)} m
+                          </div>
+                          <div className="col-span-2 text-xs text-gray-500 mb-2">
+                            Floor of minimum elevation rounded to nearest 5 or
+                            10 units
+                          </div>
 
-                        <div className="text-gray-600">Minimum Elevation:</div>
-                        <div className="font-mono">
-                          {chartData.length > 0
-                            ? formatElevation(
-                                Math.min(...chartData.map((p) => p.elevation))
-                              )
-                            : '0.000'}{' '}
-                          m
-                        </div>
+                          <div className="text-gray-600">
+                            Minimum Elevation:
+                          </div>
+                          <div className="font-mono">
+                            {chartData.length > 0
+                              ? formatElevation(
+                                  Math.min(...chartData.map((p) => p.elevation))
+                                )
+                              : '0.000'}{' '}
+                            m
+                          </div>
 
-                        <div className="text-gray-600">Maximum Elevation:</div>
-                        <div className="font-mono">
-                          {chartData.length > 0
-                            ? formatElevation(
-                                Math.max(...chartData.map((p) => p.elevation))
-                              )
-                            : '0.000'}{' '}
-                          m
+                          <div className="text-gray-600">
+                            Maximum Elevation:
+                          </div>
+                          <div className="font-mono">
+                            {chartData.length > 0
+                              ? formatElevation(
+                                  Math.max(...chartData.map((p) => p.elevation))
+                                )
+                              : '0.000'}{' '}
+                            m
+                          </div>
+                        </div>
+                      </div>
+                      <div className="bg-gray-50 p-3 rounded-md border">
+                        <div className="font-medium mb-1">
+                          Distance Information
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <div className="text-gray-600">Total Distance:</div>
+                          <div className="font-mono">
+                            {formatDistance(totalDistance)} m
+                          </div>
+                          <div className="col-span-2 text-xs text-gray-500 mb-2">
+                            Sum of all interval distances between survey points
+                          </div>
+
+                          <div className="text-gray-600">Number of Points:</div>
+                          <div className="font-mono">{chartData.length}</div>
+
+                          <div className="text-gray-600">Benchmarks:</div>
+                          <div className="font-mono">
+                            {benchmarkData.length}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="bg-gray-50 p-3 rounded-md border">
+                        <div className="font-medium mb-1">
+                          Elevation Analysis
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <div className="text-gray-600">
+                            Elevation Difference:
+                          </div>
+                          <div className="font-mono">
+                            {formatElevation(elevationDifference)} m
+                          </div>
+                          <div className="col-span-2 text-xs text-gray-500 mb-2">
+                            Last point elevation minus first point elevation
+                          </div>
+
+                          <div className="text-gray-600">Average Grade:</div>
+                          <div className="font-mono">
+                            {formatGrade(averageGrade)}%
+                          </div>
+                          <div className="col-span-2 text-xs text-gray-500 mb-2">
+                            (Elevation difference ÷ Total distance) × 100
+                          </div>
+
+                          <div className="text-gray-600">Survey Date:</div>
+                          <div className="font-mono">
+                            {surveyData
+                              ? new Date(
+                                  surveyData.createdAt
+                                ).toLocaleDateString()
+                              : 'Unknown'}
+                          </div>
                         </div>
                       </div>
                     </div>
-                    <div className="bg-gray-50 p-3 rounded-md border">
-                      <div className="font-medium mb-1">
-                        Distance Information
-                      </div>
-                      <div className="grid grid-cols-2 gap-1">
-                        <div className="text-gray-600">Total Distance:</div>
-                        <div className="font-mono">
-                          {formatDistance(totalDistance)} m
-                        </div>
-                        <div className="col-span-2 text-xs text-gray-500 mb-2">
-                          Sum of all interval distances between survey points
-                        </div>
-
-                        <div className="text-gray-600">Number of Points:</div>
-                        <div className="font-mono">{chartData.length}</div>
-
-                        <div className="text-gray-600">Benchmarks:</div>
-                        <div className="font-mono">{benchmarkData.length}</div>
-                      </div>
-                    </div>
-                    <div className="bg-gray-50 p-3 rounded-md border">
-                      <div className="font-medium mb-1">Elevation Analysis</div>
-                      <div className="grid grid-cols-2 gap-1">
-                        <div className="text-gray-600">
-                          Elevation Difference:
-                        </div>
-                        <div className="font-mono">
-                          {formatElevation(elevationDifference)} m
-                        </div>
-                        <div className="col-span-2 text-xs text-gray-500 mb-2">
-                          Last point elevation minus first point elevation
-                        </div>
-
-                        <div className="text-gray-600">Average Grade:</div>
-                        <div className="font-mono">
-                          {formatGrade(averageGrade)}%
-                        </div>
-                        <div className="col-span-2 text-xs text-gray-500 mb-2">
-                          (Elevation difference ÷ Total distance) × 100
-                        </div>
-
-                        <div className="text-gray-600">Survey Date:</div>
-                        <div className="font-mono">
-                          {surveyData
-                            ? new Date(
-                                surveyData.createdAt
-                              ).toLocaleDateString()
-                            : 'Unknown'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </>
             )}
 
             {/* Profile Chart */}
-            <Card className="relative">
+            <Card className="relative mt-0 rounded-none border-x-0 w-full max-w-none bg-white mb-2">
               <CardHeader className="pb-2">
-                <div className="flex-col md:flex-row gap-3 justify-between items-center">
+                <div className="flex flex-col md:flex-row mb-9 gap-3 justify-between  items-center">
                   <CardTitle>Longitudinal Profile</CardTitle>
                   <div className="flex items-center mt-5 md:mt-0 lg:mt-0 space-x-2">
                     <div className="flex items-center ">
@@ -1977,7 +1990,7 @@ const LongitudinalProfileDetail = () => {
 
             {/* Survey Points Table */}
             {chartData.length > 0 && (
-              <Card>
+              <Card className="mt-0 rounded-none border-x-0 w-full max-w-none bg-white mb-2">
                 <CardHeader>
                   <CardTitle>Survey Points Data</CardTitle>
                   <CardDescription>
@@ -2059,6 +2072,7 @@ const LongitudinalProfileDetail = () => {
                 onClose={() => setShowPresetManager(false)}
                 onDeletePreset={deletePreset}
                 onSavePreset={savePreset}
+                className="rounded-none border-x-0 w-full max-w-full mx-0"
               />
             )}
           </>
