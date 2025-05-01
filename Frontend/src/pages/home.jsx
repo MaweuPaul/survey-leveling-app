@@ -289,12 +289,7 @@ const LandingPage = () => {
                 description:
                   'Seamlessly integrate with GIS systems to enrich your survey data with additional geographic information.',
               },
-              {
-                icon: <Users className="h-8 w-8 text-yellow-500" />,
-                title: 'Team Collaboration',
-                description:
-                  'Work together with your team in real-time with shared projects, comments, and task assignments.',
-              },
+
               {
                 icon: <BarChart3 className="h-8 w-8 text-yellow-500" />,
                 title: 'Advanced Reporting',
