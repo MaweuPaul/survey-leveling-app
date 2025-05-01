@@ -21,6 +21,7 @@ const LongitudinalProfile = lazy(() =>
 const LongitudinalProfileDetail = lazy(() =>
   import('./pages/survey/LongitudinalProfileDetail')
 );
+const CrossectionProfile = lazy(() => import('./pages/survey/cross-sections'));
 const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 
@@ -141,6 +142,16 @@ function App() {
             }
           />
           <Route
+            path="cross-sections"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <CrossectionProfile />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             index
             element={
               <ProtectedRoute>
@@ -150,9 +161,9 @@ function App() {
               </ProtectedRoute>
             }
           />
-          {/* Make surveyId route more specific with a pattern */}
+
           <Route
-            path=":surveyId([0-9a-fA-F]{24})"
+            path=":surveyId"
             element={
               <ProtectedRoute>
                 <Suspense fallback={<LoadingSpinner />}>
