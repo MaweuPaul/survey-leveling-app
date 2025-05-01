@@ -1,7 +1,4 @@
-import mongoose from 'mongoose';
 import { TraverseSurvey } from '../models/modelsIndex.js';
-
-// create a traverse survey
 
 export const traverseController = {
   create: async (req, res) => {},
@@ -10,7 +7,7 @@ export const traverseController = {
   getAll: async (req, res) => {
     try {
       const traverseSurveys = await TraverseSurvey.find({
-        createdBy: req.user._id,
+        createdBy: req.user.id,
         isArchived: false,
       }).sort({ createdAt: -1 });
 
@@ -28,8 +25,8 @@ export const traverseController = {
     }
   },
 
-  //   get a single traverse by id
-  getOne: async () => {
+  // get a single traverse by id
+  getOne: async (req, res) => {
     try {
       const traverseSurvey = await TraverseSurvey.findById(req.params.id);
       if (!traverseSurvey) {
@@ -39,14 +36,13 @@ export const traverseController = {
         });
       }
 
-      if (traverseSurvey.createdAt !== req.user.id) {
-        {
-          return res.staus(403).json({
-            success: false,
-            message: ' Not authorized to access this survey',
-          });
-        }
+      if (traverseSurvey.createdBy.toString() !== req.user.id) {
+        return res.status(403).json({
+          success: false,
+          message: 'Not authorized to access this survey',
+        });
       }
+
       res.status(200).json({
         success: true,
         data: traverseSurvey,
@@ -60,15 +56,14 @@ export const traverseController = {
     }
   },
 
-  //delete a survey
-
+  // delete a survey
   deleteOne: async (req, res) => {
     try {
-      const traverseSurvey = await TraverseSurvey.findOne(req.params.id);
+      const traverseSurvey = await TraverseSurvey.findById(req.params.id);
 
       if (!traverseSurvey) {
         return res.status(404).json({
-          succcess: false,
+          success: false,
           message: 'Traverse not found',
         });
       }
@@ -83,6 +78,7 @@ export const traverseController = {
 
       traverseSurvey.isArchived = true;
       await traverseSurvey.save();
+
       res.status(200).json({
         success: true,
         message: 'Traverse survey deleted successfully',
