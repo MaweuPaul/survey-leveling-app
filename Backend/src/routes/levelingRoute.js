@@ -8,18 +8,20 @@ import {
   deleteSurvey,
 } from '../controllers/levelingSurveyController.js';
 import { validate, validationRules } from '../middleware/validateRequest.js';
+import { apiLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
 router.post(
   '/create',
   auth,
+
   validate(validationRules.createLevel),
   createSurvey
 );
 
-router.get('/list', auth, getAllSurveys);
-router.get('/:id', auth, getSurveyById);
+router.get('/list', auth, apiLimiter, getAllSurveys);
+router.get('/:id', auth, apiLimiter, getSurveyById);
 
 router.put('/:id', auth, validate(validationRules.updateSurvey), updateSurvey);
 
