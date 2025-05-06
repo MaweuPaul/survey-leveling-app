@@ -5,6 +5,7 @@
  * - PREVIOUS IS-CURRENT IS
  * - PREVIOUS IS-CURRENT FS
  * - LAST BS-CURRENT FS (for consecutive foresights)
+ * Also handles cross-section points (left and right)
  *
  * @param {Array} points - Array of survey points
  * @param {Number} startBenchMark - Starting benchmark elevation
@@ -51,6 +52,9 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     interval: point.interval || 0,
     remarks: point.remarks,
     _id: point._id,
+    // Add cross-section properties
+    crossSectionType: point.crossSectionType || 'center',
+    offset: point.offset || 0,
     rise: null,
     fall: null,
     heightDifference: null,
@@ -58,23 +62,41 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     movementType: null,
   }));
 
-  // Add readings to sums
+  // Group points by station for cross-section processing
+  const stationGroups = {};
   calculatedPoints.forEach((point) => {
-    if (point.backSight !== null) backSightSum += point.backSight;
-    if (point.foreSight !== null) foreSightSum += point.foreSight;
-    if (point.intermediateSight !== null)
-      intermediateSightSum += point.intermediateSight;
-    totalDistance += point.interval;
+    if (!stationGroups[point.stationName]) {
+      stationGroups[point.stationName] = [];
+    }
+    stationGroups[point.stationName].push(point);
   });
 
-  // First point is always the benchmark
-  calculatedPoints[0].reducedLevel = startBenchMark;
-  calculatedPoints[0].movementType = 'benchmark';
+  // Add readings to sums (only include centerline points)
+  calculatedPoints.forEach((point) => {
+    if (point.crossSectionType === 'center' || !point.crossSectionType) {
+      if (point.backSight !== null) backSightSum += point.backSight;
+      if (point.foreSight !== null) foreSightSum += point.foreSight;
+      if (point.intermediateSight !== null)
+        intermediateSightSum += point.intermediateSight;
+      totalDistance += point.interval;
+    }
+  });
 
-  // Process remaining points
-  for (let i = 1; i < calculatedPoints.length; i++) {
-    const current = calculatedPoints[i];
-    const prev = calculatedPoints[i - 1];
+  // Get centerline points in order
+  const centerlinePoints = calculatedPoints.filter(
+    (p) => p.crossSectionType === 'center' || !p.crossSectionType
+  );
+
+  // First point is always the benchmark
+  if (centerlinePoints.length > 0) {
+    centerlinePoints[0].reducedLevel = startBenchMark;
+    centerlinePoints[0].movementType = 'benchmark';
+  }
+
+  // Process remaining centerline points with Rise and Fall method
+  for (let i = 1; i < centerlinePoints.length; i++) {
+    const current = centerlinePoints[i];
+    const prev = centerlinePoints[i - 1];
     let heightDiff = null;
 
     // FORMULA 1: BS-FS (for point A)
@@ -110,13 +132,13 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
       let lastBsIndex = i - 1;
       while (
         lastBsIndex >= 0 &&
-        calculatedPoints[lastBsIndex].backSight === null
+        centerlinePoints[lastBsIndex].backSight === null
       ) {
         lastBsIndex--;
       }
 
       if (lastBsIndex >= 0) {
-        const lastBsPoint = calculatedPoints[lastBsIndex];
+        const lastBsPoint = centerlinePoints[lastBsIndex];
         heightDiff = lastBsPoint.backSight - current.foreSight;
       }
     }
@@ -156,6 +178,79 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     }
   }
 
+  // Process cross-section points
+  calculatedPoints.forEach((current) => {
+    // Skip centerline points that are already calculated
+    if (current.crossSectionType === 'center' || !current.crossSectionType) {
+      return;
+    }
+
+    // For left/right cross-section points, find their parent centerline point
+    if (
+      current.crossSectionType === 'left' ||
+      current.crossSectionType === 'right'
+    ) {
+      // Find the centerline point at the same station
+      const centerPoints = stationGroups[current.stationName]?.filter(
+        (p) => p.crossSectionType === 'center' || !p.crossSectionType
+      );
+
+      const centerPoint =
+        centerPoints && centerPoints.length > 0 ? centerPoints[0] : null;
+
+      if (centerPoint && centerPoint.reducedLevel !== null) {
+        // Calculate height difference from center point using intermediate sight
+        if (
+          current.intermediateSight !== null &&
+          centerPoint.intermediateSight !== null
+        ) {
+          const heightDiff =
+            centerPoint.intermediateSight - current.intermediateSight;
+
+          // Store height difference
+          current.heightDifference = Number(heightDiff.toFixed(3));
+
+          // Determine rise or fall based on height difference
+          if (heightDiff > 0) {
+            current.rise = Number(heightDiff.toFixed(3));
+            current.fall = null;
+            current.movementType = 'rise';
+          } else if (heightDiff < 0) {
+            current.rise = null;
+            current.fall = Number(Math.abs(heightDiff).toFixed(3));
+            current.movementType = 'fall';
+          } else {
+            current.rise = null;
+            current.fall = null;
+            current.movementType = 'level';
+          }
+
+          // Calculate reduced level
+          current.reducedLevel = Number(
+            (centerPoint.reducedLevel + heightDiff).toFixed(3)
+          );
+        }
+        // If center point has intermediate sight but cross-section doesn't, we can't calculate
+        else if (
+          centerPoint.intermediateSight !== null &&
+          current.intermediateSight === null
+        ) {
+          current.reducedLevel = null;
+          current.movementType = 'intermediate';
+        }
+        // If no intermediate sights, use centerline elevation (assuming flat cross-section)
+        else if (centerPoint.intermediateSight === null) {
+          current.reducedLevel = centerPoint.reducedLevel;
+          current.movementType = 'intermediate';
+        }
+      } else {
+        // If no center point exists or has no elevation, mark as uncalculated
+        current.reducedLevel = null;
+        current.movementType = 'unknown';
+      }
+    }
+  });
+
   // Round sums to 3 decimal places
   riseSum = Number(riseSum.toFixed(3));
   fallSum = Number(fallSum.toFixed(3));
@@ -163,12 +258,29 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
   foreSightSum = Number(foreSightSum.toFixed(3));
   intermediateSightSum = Number(intermediateSightSum.toFixed(3));
 
-  // Calculate closing errors
+  // Calculate closing errors (only for centerline points)
   const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
   const riseFallDifference = Number((riseSum - fallSum).toFixed(3));
-  const lastRL = calculatedPoints[calculatedPoints.length - 1].reducedLevel;
-  const firstRL = calculatedPoints[0].reducedLevel;
-  const levelDifference = Number((lastRL - firstRL).toFixed(3));
+
+  // Use first and last centerline points for level difference
+  const centerlinePointsSorted = calculatedPoints
+    .filter((p) => p.crossSectionType === 'center' || !p.crossSectionType)
+    .sort((a, b) => a.interval - b.interval);
+
+  const lastRL =
+    centerlinePointsSorted.length > 0
+      ? centerlinePointsSorted[centerlinePointsSorted.length - 1].reducedLevel
+      : null;
+
+  const firstRL =
+    centerlinePointsSorted.length > 0
+      ? centerlinePointsSorted[0].reducedLevel
+      : null;
+
+  const levelDifference =
+    lastRL !== null && firstRL !== null
+      ? Number((lastRL - firstRL).toFixed(3))
+      : null;
 
   // Calculate closing error
   const closingError = levelDifference;
@@ -201,6 +313,15 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
         levelDifference,
         riseSum,
         fallSum,
+      },
+      crossSections: {
+        stations: Object.keys(stationGroups).length,
+        leftPoints: calculatedPoints.filter(
+          (p) => p.crossSectionType === 'left'
+        ).length,
+        rightPoints: calculatedPoints.filter(
+          (p) => p.crossSectionType === 'right'
+        ).length,
       },
     },
   };

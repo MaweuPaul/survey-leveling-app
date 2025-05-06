@@ -97,7 +97,7 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       currentHoC = current.reducedLevel + current.backSight;
       current.heightOfCollimation = Number(currentHoC.toFixed(3));
     }
-    // If point has foresight or intermediate sight, calculate RL using current HoC
+    // If point has foresight or intermediate sight, calculate RL
     else if (currentHoC !== null) {
       if (current.foreSight !== null) {
         current.reducedLevel = Number(

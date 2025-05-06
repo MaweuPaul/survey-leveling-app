@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
+import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -9,234 +10,438 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Trash2 } from 'lucide-react';
 import BorderedInput from './BorderedInput';
 
-const SurveyPointsTable = ({ fields, control, handleDeletePoint }) => {
-  return (
-    <div className="rounded-lg border border-gray-300 shadow-sm overflow-hidden w-full">
-      <Table className="border-collapse">
-        <TableHeader className="bg-gray-100">
-          <TableRow className="border-b border-gray-300">
-            <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              Point ID
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Unique identifier for each survey point (e.g., P1, P2, etc.)
-              </div>
-            </TableHead>
-            <TableHead className="w-[12%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              Station
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Location name or description (BM for benchmark, CP for change
-                point)
-              </div>
-            </TableHead>
-            <TableHead className="w-[13%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              BS (m)
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Back Sight - Reading taken looking back toward a point of known
-                elevation
-              </div>
-            </TableHead>
-            <TableHead className="w-[13%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              IS (m)
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Intermediate Sight - Used to record readings at points between
-                main setup points without changing the instrument position.
-              </div>
-            </TableHead>
-            <TableHead className="w-[13%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              FS (m)
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Fore Sight - Reading taken looking forward to determine a new
-                elevation
-              </div>
-            </TableHead>
-            <TableHead className="w-[13%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              Interval (m)
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Distance between consecutive surveying points
-              </div>
-            </TableHead>
-            <TableHead className="w-[18%] font-semibold text-sm text-gray-700 border-r border-gray-300 relative group p-2">
-              Remarks
-              <span className="ml-1 text-gray-500 text-xs cursor-help">
-                (?)
-              </span>
-              <div className="absolute left-0 top-full mt-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50 hidden group-hover:block">
-                Additional notes about the survey point (e.g., description of
-                location or special conditions)
-              </div>
-            </TableHead>
-            <TableHead className="w-[10%] font-semibold text-sm text-gray-700 p-2 text-center"></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {fields.length > 0 ? (
-            fields.map((field, index) => {
-              const isFirstPoint = index === 0;
-              const isLastPoint = index === fields.length - 1;
+const SurveyPointsTable = ({
+  fields,
+  control,
+  handleDeletePoint,
+  append,
+  showCalculations = false,
+}) => {
+  // Group points by station
+  const stationGroups = {};
+  fields.forEach((field) => {
+    const station = field.stationName || 'Unknown';
+    if (!stationGroups[station]) {
+      stationGroups[station] = [];
+    }
+    stationGroups[station].push(field);
+  });
 
-              return (
-                <TableRow
-                  key={field.id}
-                  className={
-                    index % 2 === 0
-                      ? 'bg-white border-b border-gray-300'
-                      : 'bg-gray-50 border-b border-gray-300'
-                  }
-                >
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.pointId`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput {...field} readOnly={index === 0} />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.stationName`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput {...field} readOnly={index === 0} />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.backSight`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput
-                          {...field}
-                          type="number"
-                          step="0.001"
-                          value={field.value === null ? '' : field.value}
-                          onChange={(e) => {
-                            field.onChange(
-                              e.target.value === '' ? null : e.target.value
-                            );
-                          }}
-                          disabled={isLastPoint}
-                        />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.intermediateSight`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput
-                          {...field}
-                          type="number"
-                          step="0.001"
-                          value={field.value === null ? '' : field.value}
-                          onChange={(e) => {
-                            field.onChange(
-                              e.target.value === '' ? null : e.target.value
-                            );
-                          }}
-                          disabled={index === 0}
-                        />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.foreSight`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput
-                          {...field}
-                          type="number"
-                          step="0.001"
-                          value={field.value === null ? '' : field.value}
-                          onChange={(e) => {
-                            field.onChange(
-                              e.target.value === '' ? null : e.target.value
-                            );
-                          }}
-                          disabled={isFirstPoint}
-                        />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.interval`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput
-                          {...field}
-                          type="number"
-                          step="0.001"
-                          value={field.value === null ? '' : field.value}
-                          onChange={(e) => {
-                            field.onChange(
-                              e.target.value === '' ? null : e.target.value
-                            );
-                          }}
-                        />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 border-r border-gray-300">
-                    <Controller
-                      name={`surveyPoints.${index}.remarks`}
-                      control={control}
-                      render={({ field }) => (
-                        <BorderedInput {...field} readOnly={index === 0} />
-                      )}
-                    />
-                  </TableCell>
-                  <TableCell className="p-1 text-center">
-                    <Button
-                      type="button"
-                      onClick={() => handleDeletePoint(index)}
-                      size="sm"
-                      className={
-                        index === 0
-                          ? 'bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 px-3 py-1 h-8'
-                          : 'bg-red-500 hover:bg-red-600 text-white border border-red-600 px-3 py-1 h-8'
-                      }
-                    >
-                      <Trash2 size={15} className="mr-1" />
-                      {index === 0 ? 'Delete BM' : 'Delete'}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })
-          ) : (
-            <TableRow>
-              <TableCell colSpan={9} className="text-center py-8 text-gray-500">
-                No survey points added yet.
-              </TableCell>
+  // State to track expanded stations
+  const [expandedStations, setExpandedStations] = useState({});
+
+  const toggleStation = (station) => {
+    setExpandedStations((prev) => ({
+      ...prev,
+      [station]: !prev[station],
+    }));
+  };
+
+  // Adds a cross-section point for a station
+  const addCrossSectionPoint = (station, side, offset = 10) => {
+    // Find the next available point ID
+    const pointId = `P${fields.length + 1}`;
+
+    if (typeof append === 'function') {
+      append({
+        pointId,
+        stationName: station,
+        backSight: null,
+        intermediateSight: null,
+        foreSight: null,
+        interval: 0,
+        remarks: `${side} Point`,
+        crossSectionType: side.toLowerCase(),
+        offset: offset,
+        isIntermediate: true,
+      });
+    } else {
+      console.error('append is not a function', append);
+    }
+  };
+
+  // Calculate the total number of columns
+  const totalColumns = showCalculations ? 12 : 9;
+
+  return (
+    <div>
+      <div className="rounded-lg border border-gray-300 shadow-sm overflow-hidden w-full">
+        <Table className="border-collapse">
+          <TableHeader className="bg-gray-100">
+            <TableRow className="border-b border-gray-300">
+              <TableHead className="w-[5%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                Station
+              </TableHead>
+              <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                Point ID
+              </TableHead>
+              <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                Distance (m)
+              </TableHead>
+              <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                Side
+              </TableHead>
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                BS (m)
+              </TableHead>
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                IS (m)
+              </TableHead>
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                FS (m)
+              </TableHead>
+
+              {/* Only show calculation columns when showCalculations is true */}
+              {showCalculations && (
+                <>
+                  <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                    Rise
+                  </TableHead>
+                  <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                    Fall
+                  </TableHead>
+                  <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                    RL (m)
+                  </TableHead>
+                </>
+              )}
+
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+                Remarks
+              </TableHead>
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 p-2">
+                Actions
+              </TableHead>
             </TableRow>
-          )}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {Object.entries(stationGroups).length > 0 ? (
+              Object.entries(stationGroups).map(([station, stationPoints]) => {
+                // Sort points: centerline first, then left, then right, by offset
+                const sortedPoints = [...stationPoints].sort((a, b) => {
+                  // Priority: center > left > right
+                  const typeOrder = { center: 0, left: 1, right: 2 };
+                  const typeA = a.crossSectionType || 'center';
+                  const typeB = b.crossSectionType || 'center';
+
+                  if (typeA !== typeB) {
+                    return typeOrder[typeA] - typeOrder[typeB];
+                  }
+
+                  // If same type, sort by offset
+                  return (a.offset || 0) - (b.offset || 0);
+                });
+
+                const isExpanded = expandedStations[station] !== false; // Default to expanded
+
+                return (
+                  <React.Fragment key={station}>
+                    {/* Station header row */}
+                    <TableRow className="bg-yellow-50 border-b border-gray-300">
+                      <TableCell
+                        colSpan={totalColumns}
+                        className="py-2 px-4 font-medium"
+                        onClick={() => toggleStation(station)}
+                      >
+                        <div className="flex items-center cursor-pointer">
+                          {isExpanded ? (
+                            <ChevronDown size={16} />
+                          ) : (
+                            <ChevronRight size={16} />
+                          )}
+                          <span className="ml-2">Station {station}</span>
+
+                          {/* Add cross-section buttons */}
+                          <div className="ml-auto flex space-x-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                addCrossSectionPoint(station, 'Left');
+                              }}
+                              className="text-xs h-7"
+                            >
+                              + Left Point
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                addCrossSectionPoint(station, 'Right');
+                              }}
+                              className="text-xs h-7"
+                            >
+                              + Right Point
+                            </Button>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+
+                    {/* Station points (shown when expanded) */}
+                    {isExpanded &&
+                      sortedPoints.map((field, pointIndex) => {
+                        const index = fields.findIndex(
+                          (f) => f.id === field.id
+                        );
+                        const isCenterline =
+                          field.crossSectionType === 'center' ||
+                          !field.crossSectionType;
+
+                        return (
+                          <TableRow
+                            key={field.id}
+                            className={`${
+                              isCenterline
+                                ? 'bg-white'
+                                : field.crossSectionType === 'left'
+                                ? 'bg-blue-50'
+                                : 'bg-green-50'
+                            } border-b border-gray-300`}
+                          >
+                            {/* Make Station name editable for all points */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.stationName`}
+                                control={control}
+                                render={({ field }) => (
+                                  <BorderedInput {...field} />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* Point ID */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.pointId`}
+                                control={control}
+                                render={({ field }) => (
+                                  <BorderedInput {...field} />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* Distance */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.offset`}
+                                control={control}
+                                render={({ field }) => (
+                                  <BorderedInput
+                                    {...field}
+                                    type="number"
+                                    step="0.001"
+                                    value={
+                                      field.value === null ? '' : field.value
+                                    }
+                                    onChange={(e) => {
+                                      field.onChange(
+                                        e.target.value === ''
+                                          ? null
+                                          : parseFloat(e.target.value)
+                                      );
+                                    }}
+                                  />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* Side */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.crossSectionType`}
+                                control={control}
+                                render={({ field }) => (
+                                  <select
+                                    {...field}
+                                    className="w-full border border-gray-300 rounded-md p-1 text-sm"
+                                    onChange={(e) =>
+                                      field.onChange(e.target.value)
+                                    }
+                                  >
+                                    <option value="center">-</option>
+                                    <option value="left">L</option>
+                                    <option value="right">R</option>
+                                  </select>
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* BS */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.backSight`}
+                                control={control}
+                                render={({ field: inputField }) => (
+                                  <BorderedInput
+                                    {...inputField}
+                                    type="number"
+                                    step="0.001"
+                                    value={
+                                      inputField.value === null
+                                        ? ''
+                                        : inputField.value
+                                    }
+                                    onChange={(e) => {
+                                      inputField.onChange(
+                                        e.target.value === ''
+                                          ? null
+                                          : parseFloat(e.target.value)
+                                      );
+                                    }}
+                                  />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* IS */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.intermediateSight`}
+                                control={control}
+                                render={({ field }) => (
+                                  <BorderedInput
+                                    {...field}
+                                    type="number"
+                                    step="0.001"
+                                    value={
+                                      field.value === null ? '' : field.value
+                                    }
+                                    onChange={(e) => {
+                                      field.onChange(
+                                        e.target.value === ''
+                                          ? null
+                                          : parseFloat(e.target.value)
+                                      );
+                                    }}
+                                  />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* FS */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.foreSight`}
+                                control={control}
+                                render={({ field }) => (
+                                  <BorderedInput
+                                    {...field}
+                                    type="number"
+                                    step="0.001"
+                                    value={
+                                      field.value === null ? '' : field.value
+                                    }
+                                    onChange={(e) => {
+                                      field.onChange(
+                                        e.target.value === ''
+                                          ? null
+                                          : parseFloat(e.target.value)
+                                      );
+                                    }}
+                                  />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* Calculation results - only shown when showCalculations is true */}
+                            {showCalculations && (
+                              <>
+                                {/* Rise */}
+                                <TableCell className="border-r border-gray-300 p-1 text-center">
+                                  <Controller
+                                    name={`surveyPoints.${index}.rise`}
+                                    control={control}
+                                    render={({ field }) => (
+                                      <span>
+                                        {field.value != null
+                                          ? field.value.toFixed(3)
+                                          : ''}
+                                      </span>
+                                    )}
+                                  />
+                                </TableCell>
+
+                                {/* Fall */}
+                                <TableCell className="border-r border-gray-300 p-1 text-center">
+                                  <Controller
+                                    name={`surveyPoints.${index}.fall`}
+                                    control={control}
+                                    render={({ field }) => (
+                                      <span>
+                                        {field.value != null
+                                          ? field.value.toFixed(3)
+                                          : ''}
+                                      </span>
+                                    )}
+                                  />
+                                </TableCell>
+
+                                {/* RL */}
+                                <TableCell className="border-r border-gray-300 p-1 text-center">
+                                  <Controller
+                                    name={`surveyPoints.${index}.reducedLevel`}
+                                    control={control}
+                                    render={({ field }) => (
+                                      <span>
+                                        {field.value != null
+                                          ? field.value.toFixed(3)
+                                          : ''}
+                                      </span>
+                                    )}
+                                  />
+                                </TableCell>
+                              </>
+                            )}
+
+                            {/* Remarks */}
+                            <TableCell className="border-r border-gray-300 p-1">
+                              <Controller
+                                name={`surveyPoints.${index}.remarks`}
+                                control={control}
+                                render={({ field }) => (
+                                  <BorderedInput {...field} />
+                                )}
+                              />
+                            </TableCell>
+
+                            {/* Actions */}
+                            <TableCell className="p-1 text-center">
+                              <Button
+                                type="button"
+                                onClick={() => handleDeletePoint(index)}
+                                size="sm"
+                                className="bg-red-500 hover:bg-red-600 text-white border border-red-600 px-3 py-1 h-8"
+                              >
+                                <Trash2 size={15} className="mr-1" />
+                                Delete
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                  </React.Fragment>
+                );
+              })
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={totalColumns}
+                  className="text-center py-8 text-gray-500"
+                >
+                  No survey points added yet.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 };

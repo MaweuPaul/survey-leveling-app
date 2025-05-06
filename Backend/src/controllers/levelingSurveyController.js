@@ -50,6 +50,13 @@ const validateCalculationType = (type) => {
  * @param {String} calculationType - The calculation type used
  * @returns {Object} - Sanitized survey data
  */
+/**
+ * Sanitize survey response to remove duplicated and unnecessary data
+ * @param {Object} survey - The survey object to sanitize
+ * @param {Object} calculatedData - The calculated data for the survey
+ * @param {String} calculationType - The calculation type used
+ * @returns {Object} - Sanitized survey data
+ */
 const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
   // For draft surveys, prioritize the survey's stored calculation type
   // This ensures calculation type is preserved for surveys that haven't been calculated yet
@@ -100,6 +107,9 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
       movementType: point.movementType,
       pointType: point.pointType,
       isIntermediate: point.isIntermediate,
+      // Add cross-section fields
+      crossSectionType: point.crossSectionType || 'center',
+      offset: point.offset || 0,
     }));
     return cleanResponse;
   }
@@ -120,6 +130,9 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
       interval: point.interval,
       remarks: point.remarks,
       isChangePoint,
+      // Add cross-section fields
+      crossSectionType: point.crossSectionType || 'center',
+      offset: point.offset || 0,
     };
 
     // For Height of Collimation, only keep movement type for benchmark points
@@ -149,6 +162,15 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
       isLoop: calculatedData.summary.isLoop || false,
       totalDistance: calculatedData.summary.totalDistance,
     };
+
+    // Add cross-section summary if available
+    if (calculatedData.summary.crossSections) {
+      cleanResponse.summary.crossSections = {
+        stations: calculatedData.summary.crossSections.stations,
+        leftPoints: calculatedData.summary.crossSections.leftPoints,
+        rightPoints: calculatedData.summary.crossSections.rightPoints,
+      };
+    }
 
     // Add riseSum and fallSum if they exist (for Rise and Fall method)
     if (finalCalculationType === 'riseAndFall') {
@@ -236,6 +258,19 @@ export const getAllSurveys = async (req, res) => {
       const hasCompleteCalculations =
         survey.calculations && survey.calculations.closingError !== undefined;
 
+      // Count cross-section points
+      const leftPoints = survey.points
+        ? survey.points.filter((p) => p.crossSectionType === 'left').length
+        : 0;
+      const rightPoints = survey.points
+        ? survey.points.filter((p) => p.crossSectionType === 'right').length
+        : 0;
+      const centerlinePoints = survey.points
+        ? survey.points.filter(
+            (p) => p.crossSectionType === 'center' || !p.crossSectionType
+          ).length
+        : 0;
+
       return {
         _id: survey._id,
         surveyId: survey._id.toString().slice(-6).toUpperCase(),
@@ -248,6 +283,12 @@ export const getAllSurveys = async (req, res) => {
         createdAt: survey.createdAt,
         updatedAt: survey.updatedAt,
         pointCount: survey.points ? survey.points.length : 0,
+        crossSections: {
+          hasCrossSections: leftPoints > 0 || rightPoints > 0,
+          leftPoints,
+          rightPoints,
+          centerlinePoints,
+        },
         calculations: survey.calculations
           ? {
               closingError: survey.calculations.closingError,

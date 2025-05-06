@@ -56,6 +56,19 @@ const SurveyPointSchema = new mongoose.Schema(
       default: null,
       min: [0, 'Fall must be a positive number'],
     },
+
+    // New fields for cross-section data
+    crossSectionType: {
+      type: String,
+      enum: ['center', 'left', 'right'],
+      default: 'center',
+    },
+    offset: {
+      type: Number,
+      default: 0,
+      min: [0, 'Offset must be a positive number'],
+    },
+
     // Additional fields for calculation methods
     heightOfCollimation: {
       type: Number,
@@ -171,6 +184,29 @@ SurveyPointSchema.virtual('determinedPointType').get(function () {
   }
 
   return 'unknown';
+});
+// Change this virtual
+SurveyPointSchema.virtual('calculatedIsIntermediate').get(function () {
+  // Cross-section points (left or right) are always considered intermediates
+  if (this.crossSectionType === 'left' || this.crossSectionType === 'right') {
+    return true;
+  }
+
+  // Original logic for centerline points
+  return (
+    this.intermediateSight !== null &&
+    this.backSight === null &&
+    this.foreSight === null
+  );
+});
+// Add a new virtual to identify the station the cross-section belongs to
+SurveyPointSchema.virtual('parentStation').get(function () {
+  // For cross-section points, return the matching centerline station
+  if (this.crossSectionType !== 'center') {
+    return this.stationName;
+  }
+  // For centerline points, return null (they don't have a parent)
+  return null;
 });
 
 export default SurveyPointSchema;

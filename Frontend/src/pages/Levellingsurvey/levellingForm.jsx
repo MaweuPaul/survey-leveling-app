@@ -61,107 +61,356 @@ import BorderedButton from '@/components/survey/BorderedButton';
 
 // Test data for quick loading
 const testData = {
-  projectName: 'Levelling test data',
-  projectLocation: 'Site Location',
-  company: 'Survey Company',
+  projectName: 'survey load test data',
+  projectLocation: 'Survey Site',
+  company: 'Survey Company Ltd',
   surveyor: 'Field Surveyor',
-  benchmarkElevation: 50.0,
+  benchmarkElevation: 500.0,
   weather: 'Clear',
   date: '2023-08-01T00:00:00.000Z',
   calculations: {
-    calculationType: 'heightOfCollimation',
+    calculationType: 'riseAndFall',
     adjustmentMethod: 'none',
   },
   surveyPoints: [
+    // Station A
     {
       pointId: 'P1',
-      stationName: 'BM',
-      backSight: 2.554,
+      stationName: 'A',
+      backSight: 0.125,
       intermediateSight: null,
       foreSight: null,
       interval: 0,
-      remarks: 'Datum RL+50 m',
+      crossSectionType: 'center',
+      offset: 0,
+      remarks: 'B.M',
     },
     {
       pointId: 'P2',
       stationName: 'A',
       backSight: null,
-      intermediateSight: 1.786,
+      intermediateSight: 0.255,
       foreSight: null,
-      interval: 14.99,
-      remarks: 'A',
+      interval: 0,
+      crossSectionType: 'center',
+      offset: 0,
+      remarks: 'Center line',
     },
     {
       pointId: 'P3',
-      stationName: 'B',
+      stationName: 'A',
       backSight: null,
-      intermediateSight: 0.927,
+      intermediateSight: 1.3,
       foreSight: null,
-      interval: 29.105,
-      remarks: 'B',
+      interval: 0,
+      crossSectionType: 'left',
+      offset: 10,
+      remarks: 'Left 10m',
     },
     {
       pointId: 'P4',
-      stationName: 'C',
+      stationName: 'A',
       backSight: null,
-      intermediateSight: 1.983,
+      intermediateSight: 1.38,
       foreSight: null,
-      interval: 48.49,
-      remarks: 'C',
+      interval: 0,
+      crossSectionType: 'left',
+      offset: 20,
+      remarks: 'Left 20m',
     },
     {
       pointId: 'P5',
-      stationName: 'D',
-      backSight: 1.305,
-      intermediateSight: null,
-      foreSight: 3.589,
-      interval: 63.54,
-      remarks: 'D / change point 1',
+      stationName: 'A',
+      backSight: null,
+      intermediateSight: 1.389,
+      foreSight: null,
+      interval: 0,
+      crossSectionType: 'left',
+      offset: 30,
+      remarks: 'Left 30m',
     },
     {
       pointId: 'P6',
-      stationName: 'E',
+      stationName: 'A',
       backSight: null,
-      intermediateSight: 1.422,
+      intermediateSight: 2.365,
       foreSight: null,
-      interval: 87.665,
-      remarks: 'E',
+      interval: 0,
+      crossSectionType: 'right',
+      offset: 10,
+      remarks: 'Right 10m',
     },
     {
       pointId: 'P7',
-      stationName: 'F',
-      backSight: 3.25,
-      intermediateSight: null,
-      foreSight: 0.571,
-      interval: 102.05,
-      remarks: 'F / change point 2',
+      stationName: 'A',
+      backSight: null,
+      intermediateSight: 1.685,
+      foreSight: null,
+      interval: 0,
+      crossSectionType: 'right',
+      offset: 20,
+      remarks: 'CP',
     },
     {
       pointId: 'P8',
-      stationName: 'G',
+      stationName: 'A',
       backSight: null,
-      intermediateSight: 1.925,
+      intermediateSight: 2.31,
       foreSight: null,
-      interval: 113.285,
-      remarks: 'G',
+      interval: 0,
+      crossSectionType: 'right',
+      offset: 30,
+      remarks: 'Right 30m',
     },
+
+    // Station B
     {
       pointId: 'P9',
-      stationName: 'H',
-      backSight: 3.015,
+      stationName: 'B',
+      backSight: 2.17,
       intermediateSight: null,
-      foreSight: 0.462,
-      interval: 128.345,
-      remarks: 'H / change point 3',
+      foreSight: 0.855,
+      interval: 30,
+      crossSectionType: 'center',
+      offset: 0,
+      remarks: 'CP',
     },
     {
       pointId: 'P10',
-      stationName: 'J',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 1.25,
+      foreSight: null,
+      interval: 30,
+      crossSectionType: 'left',
+      offset: 10,
+      remarks: 'Left 10m',
+    },
+    {
+      pointId: 'P11',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 2.69,
+      foreSight: null,
+      interval: 30,
+      crossSectionType: 'left',
+      offset: 20,
+      remarks: 'Left 20m',
+    },
+    {
+      pointId: 'P12',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 3.15,
+      foreSight: null,
+      interval: 30,
+      crossSectionType: 'left',
+      offset: 30,
+      remarks: 'Left 30m',
+    },
+    {
+      pointId: 'P13',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 2.53,
+      foreSight: null,
+      interval: 30,
+      crossSectionType: 'right',
+      offset: 10,
+      remarks: 'Right 10m',
+    },
+    {
+      pointId: 'P14',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 2.93,
+      foreSight: null,
+      interval: 30,
+      crossSectionType: 'right',
+      offset: 20,
+      remarks: 'Right 20m',
+    },
+    {
+      pointId: 'P15',
+      stationName: 'B',
+      backSight: null,
+      intermediateSight: 3.25,
+      foreSight: null,
+      interval: 30,
+      crossSectionType: 'right',
+      offset: 30,
+      remarks: 'Right 30m',
+    },
+
+    // Station C
+    {
+      pointId: 'P16',
+      stationName: 'C',
+      backSight: 1.265,
+      intermediateSight: null,
+      foreSight: 2.815,
+      interval: 60,
+      crossSectionType: 'center',
+      offset: 0,
+      remarks: 'Center line',
+    },
+    {
+      pointId: 'P17',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 2.655,
+      foreSight: null,
+      interval: 60,
+      crossSectionType: 'left',
+      offset: 10,
+      remarks: 'Left 10m',
+    },
+    {
+      pointId: 'P18',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 3.25,
+      foreSight: null,
+      interval: 60,
+      crossSectionType: 'left',
+      offset: 20,
+      remarks: 'Left 20m',
+    },
+    {
+      pointId: 'P19',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 3.925,
+      foreSight: null,
+      interval: 60,
+      crossSectionType: 'left',
+      offset: 30,
+      remarks: 'Left 30m',
+    },
+    {
+      pointId: 'P20',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 1.05,
+      foreSight: null,
+      interval: 60,
+      crossSectionType: 'right',
+      offset: 10,
+      remarks: 'Right 10m',
+    },
+    {
+      pointId: 'P21',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 2.225,
+      foreSight: null,
+      interval: 60,
+      crossSectionType: 'right',
+      offset: 20,
+      remarks: 'Right 20m',
+    },
+    {
+      pointId: 'P22',
+      stationName: 'C',
+      backSight: null,
+      intermediateSight: 2.9,
+      foreSight: null,
+      interval: 60,
+      crossSectionType: 'right',
+      offset: 30,
+      remarks: 'Right 30m',
+    },
+
+    // Station D
+    {
+      pointId: 'P23',
+      stationName: 'D',
+      backSight: 2.71,
+      intermediateSight: null,
+      foreSight: 3.285,
+      interval: 90,
+      crossSectionType: 'center',
+      offset: 0,
+      remarks: 'Center line',
+    },
+    {
+      pointId: 'P24',
+      stationName: 'D',
+      backSight: null,
+      intermediateSight: 1.258,
+      foreSight: null,
+      interval: 90,
+      crossSectionType: 'left',
+      offset: 10,
+      remarks: 'Left 10m',
+    },
+    {
+      pointId: 'P25',
+      stationName: 'D',
+      backSight: null,
+      intermediateSight: 2.315,
+      foreSight: null,
+      interval: 90,
+      crossSectionType: 'left',
+      offset: 20,
+      remarks: 'Left 20m',
+    },
+    {
+      pointId: 'P26',
+      stationName: 'D',
+      backSight: null,
+      intermediateSight: 2.905,
+      foreSight: null,
+      interval: 90,
+      crossSectionType: 'left',
+      offset: 30,
+      remarks: 'Left 30m',
+    },
+    {
+      pointId: 'P27',
+      stationName: 'D',
+      backSight: null,
+      intermediateSight: 1.61,
+      foreSight: null,
+      interval: 90,
+      crossSectionType: 'right',
+      offset: 10,
+      remarks: 'Right 10m',
+    },
+    {
+      pointId: 'P28',
+      stationName: 'D',
+      backSight: null,
+      intermediateSight: 2.215,
+      foreSight: null,
+      interval: 90,
+      crossSectionType: 'right',
+      offset: 20,
+      remarks: 'Right 20m',
+    },
+    {
+      pointId: 'P29',
+      stationName: 'D',
+      backSight: null,
+      intermediateSight: 2.89,
+      foreSight: null,
+      interval: 90,
+      crossSectionType: 'right',
+      offset: 30,
+      remarks: 'Right 30m',
+    },
+
+    // Station E
+    {
+      pointId: 'P30',
+      stationName: 'E',
       backSight: null,
       intermediateSight: null,
-      foreSight: 0.78,
-      interval: 150.46,
-      remarks: 'J',
+      foreSight: 1.565,
+      interval: 120,
+      crossSectionType: 'center',
+      offset: 0,
+      remarks: 'Center line',
     },
   ],
 };
@@ -243,8 +492,6 @@ const SurveyFormContent = () => {
         return;
       }
 
-      console.log('Survey data for editing:', surveyData);
-
       // Process the survey points to ensure they have the right format for the form
       const processedPoints = surveyData.surveyPoints.map((point) => ({
         pointId: point.pointId || '',
@@ -274,8 +521,6 @@ const SurveyFormContent = () => {
         surveyPoints: processedPoints,
       };
 
-      console.log('Formatted data for form:', formattedData);
-
       // Reset form with the loaded data
       reset(formattedData);
 
@@ -284,7 +529,6 @@ const SurveyFormContent = () => {
         description: 'Survey data loaded',
       });
     } catch (error) {
-      console.error('Error fetching survey data:', error);
       toast({
         title: 'Error',
         description: error.message || 'Failed to load survey data',
@@ -299,7 +543,6 @@ const SurveyFormContent = () => {
     setLoading(true);
     try {
       const response = await getInstruments();
-      console.log('API Response:', response);
 
       // Properly extract the instruments array from the response
       if (response && response.data && response.data.instruments) {
@@ -307,7 +550,6 @@ const SurveyFormContent = () => {
       } else {
         // Fallback if the structure is different than expected
         setInstruments([]);
-        console.error('Unexpected API response structure:', response);
       }
     } catch (error) {
       toast({
@@ -380,17 +622,17 @@ const SurveyFormContent = () => {
 
     const newPoint = {
       pointId: `P${pointCount}`,
-      stationName: '',
+      stationName: '', // Allow user to input station name
       backSight: '',
       intermediateSight: null,
       foreSight: '',
       interval: 0,
+      crossSectionType: 'center',
+      offset: 0,
       remarks:
         pointCount === 1
           ? 'Starting Benchmark'
-          : pointCount === 2
-          ? 'Change Point'
-          : pointCount === fields.length - 1
+          : pointCount === fields.length + 1
           ? 'Closing Point'
           : 'Change Point',
     };
@@ -438,15 +680,6 @@ const SurveyFormContent = () => {
       const calculationType = data.calculationType || 'riseAndFall';
       const calculate = data.calculateImmediately;
 
-      console.log('Form data being submitted:', {
-        ...data,
-        surveyPoints: processedPoints,
-        calculationType,
-        calculate,
-      });
-
-      console.log('Selected calculation type for submission:', calculationType);
-
       if (isEditMode) {
         // Update existing survey
         response = await updateSurvey(
@@ -460,14 +693,6 @@ const SurveyFormContent = () => {
             skipCalculations: !calculate,
           }
         );
-
-        console.log('Update survey response:', {
-          fullResponse: response,
-          data: response?.data,
-          nestedData: response?.data?.data,
-          id: response?.data?.data?._id,
-          calculationType: response?.data?.data?.calculationType,
-        });
 
         toast({
           title: 'Success',
@@ -488,14 +713,6 @@ const SurveyFormContent = () => {
           }
         );
 
-        console.log('Create survey response:', {
-          fullResponse: response,
-          data: response?.data,
-          nestedData: response?.data?.data,
-          id: response?.data?.data?._id,
-          surveyId: response?.data?.data?.survey?._id,
-        });
-
         toast({
           title: 'Success',
           description: calculate
@@ -504,13 +721,6 @@ const SurveyFormContent = () => {
         });
       }
     } catch (error) {
-      console.error('Error in form submission:', error);
-      console.error('Error details:', {
-        message: error.message,
-        response: error.response,
-        stack: error.stack,
-      });
-
       toast({
         title: 'Error',
         description: error.message || 'Failed to save survey',
@@ -775,6 +985,9 @@ const SurveyFormContent = () => {
                 <FormField
                   control={control}
                   name="instrument"
+                  rules={{
+                    required: 'Instrument is required',
+                  }}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-sm font-medium text-gray-700">
@@ -914,6 +1127,7 @@ const SurveyFormContent = () => {
                   fields={fields}
                   control={control}
                   handleDeletePoint={handleDeletePoint}
+                  append={append}
                 />
               </div>
             </section>
