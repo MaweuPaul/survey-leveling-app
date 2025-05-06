@@ -1501,10 +1501,10 @@ const LongitudinalProfileDetail = () => {
             {surveyData && (
               <>
                 <div className="text-center py-4">
-                  <h1 className="text-2xl font-bold text-white">
+                  <h1 className="text-2xl font-bold text-black">
                     Longitudinal Profile (Station-Based)
                   </h1>
-                  <p className="text-white opacity-90">
+                  <p className="text-black opacity-90">
                     {surveyData.projectName || 'Survey Project'}
                   </p>
                 </div>
@@ -1650,6 +1650,17 @@ const LongitudinalProfileDetail = () => {
                 </div>
               </CardHeader>
               <CardContent>
+                {showPresetManager && (
+                  <PresetManagementPanel
+                    savedPresets={savedPresets}
+                    currentPreset={currentPreset}
+                    onLoadPreset={loadPreset}
+                    onClose={() => setShowPresetManager(false)}
+                    onDeletePreset={deletePreset}
+                    onSavePreset={savePreset}
+                    className="rounded-none border-x-0 w-full max-w-full mx-0"
+                  />
+                )}
                 <div
                   className="relative h-[650px] overflow-x-auto"
                   ref={chartRef}
@@ -2061,19 +2072,6 @@ const LongitudinalProfileDetail = () => {
                   </div>
                 </CardContent>
               </Card>
-            )}
-
-            {/* Preset Management Panel */}
-            {showPresetManager && (
-              <PresetManagementPanel
-                savedPresets={savedPresets}
-                currentPreset={currentPreset}
-                onLoadPreset={loadPreset}
-                onClose={() => setShowPresetManager(false)}
-                onDeletePreset={deletePreset}
-                onSavePreset={savePreset}
-                className="rounded-none border-x-0 w-full max-w-full mx-0"
-              />
             )}
           </>
         )}
