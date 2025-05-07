@@ -195,22 +195,43 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
         (p) => p.crossSectionType === 'center' || !p.crossSectionType
       );
 
-      const centerPoint =
+      let centerPoint =
         centerPoints && centerPoints.length > 0 ? centerPoints[0] : null;
 
+      // Try to find a centerline IS if missing
+      let centerIS =
+        centerPoint && centerPoint.intermediateSight !== null
+          ? centerPoint.intermediateSight
+          : null;
+      if (centerIS === null) {
+        // Try to find the nearest previous or next centerline IS for the same station
+        const allCenterPoints = calculatedPoints.filter(
+          (p) =>
+            p.stationName === current.stationName &&
+            (p.crossSectionType === 'center' || !p.crossSectionType)
+        );
+        // Try previous
+        for (let i = allCenterPoints.length - 1; i >= 0; i--) {
+          if (allCenterPoints[i].intermediateSight !== null) {
+            centerIS = allCenterPoints[i].intermediateSight;
+            break;
+          }
+        }
+        // If still not found, try next
+        if (centerIS === null) {
+          for (let i = 0; i < allCenterPoints.length; i++) {
+            if (allCenterPoints[i].intermediateSight !== null) {
+              centerIS = allCenterPoints[i].intermediateSight;
+              break;
+            }
+          }
+        }
+      }
+
       if (centerPoint && centerPoint.reducedLevel !== null) {
-        // Calculate height difference from center point using intermediate sight
-        if (
-          current.intermediateSight !== null &&
-          centerPoint.intermediateSight !== null
-        ) {
-          const heightDiff =
-            centerPoint.intermediateSight - current.intermediateSight;
-
-          // Store height difference
+        if (current.intermediateSight !== null && centerIS !== null) {
+          const heightDiff = centerIS - current.intermediateSight;
           current.heightDifference = Number(heightDiff.toFixed(3));
-
-          // Determine rise or fall based on height difference
           if (heightDiff > 0) {
             current.rise = Number(heightDiff.toFixed(3));
             current.fall = null;
@@ -224,27 +245,17 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
             current.fall = null;
             current.movementType = 'level';
           }
-
-          // Calculate reduced level
           current.reducedLevel = Number(
             (centerPoint.reducedLevel + heightDiff).toFixed(3)
           );
-        }
-        // If center point has intermediate sight but cross-section doesn't, we can't calculate
-        else if (
-          centerPoint.intermediateSight !== null &&
-          current.intermediateSight === null
-        ) {
+        } else if (centerIS !== null && current.intermediateSight === null) {
           current.reducedLevel = null;
           current.movementType = 'intermediate';
-        }
-        // If no intermediate sights, use centerline elevation (assuming flat cross-section)
-        else if (centerPoint.intermediateSight === null) {
+        } else if (centerIS === null) {
           current.reducedLevel = centerPoint.reducedLevel;
           current.movementType = 'intermediate';
         }
       } else {
-        // If no center point exists or has no elevation, mark as uncalculated
         current.reducedLevel = null;
         current.movementType = 'unknown';
       }
