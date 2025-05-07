@@ -312,10 +312,9 @@ export const getAllSurveys = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Error getting surveys:', error);
     return res.status(500).json({
       success: false,
-      message: 'Server error',
+      message: error.message,
     });
   }
 };
@@ -409,8 +408,6 @@ export const getSurveyById = async (req, res) => {
           data: sanitizeSurveyResponse(survey, calculatedData, calculationType),
         });
       } catch (calcError) {
-        console.error('Error calculating survey data:', calcError);
-        // Still return the survey, but with an error message about calculations
         return res.status(200).json({
           success: true,
           data: sanitizeSurveyResponse(survey, null, calculationType),
@@ -425,10 +422,9 @@ export const getSurveyById = async (req, res) => {
       });
     }
   } catch (error) {
-    console.error('Error getting survey:', error);
     return res.status(500).json({
       success: false,
-      message: 'Failed to retrieve survey',
+      message: error.message,
     });
   }
 };
@@ -585,10 +581,7 @@ export const createSurvey = async (req, res) => {
             data: sanitizeSurveyResponse(survey, null, calculationType),
           });
         }
-      } catch (calcError) {
-        // Return survey without calculations if they fail
-        console.error('Error calculating survey data on creation:', calcError);
-      }
+      } catch (calcError) {}
     }
 
     return res.status(201).json({
@@ -603,14 +596,12 @@ export const createSurvey = async (req, res) => {
       ),
     });
   } catch (error) {
-    console.error('Error creating survey:', error);
-
     return res.status(error.name === 'ValidationError' ? 400 : 500).json({
       success: false,
       message:
         error.name === 'ValidationError'
           ? 'Invalid survey data provided'
-          : 'Failed to create survey',
+          : `failed to create survey ${error.message}`,
     });
   }
 };
@@ -834,7 +825,6 @@ export const updateSurvey = async (req, res) => {
           });
         }
       } catch (calcError) {
-        console.error('Error calculating survey data on update:', calcError);
         return res.status(200).json({
           success: true,
           data: sanitizeSurveyResponse(
@@ -857,14 +847,12 @@ export const updateSurvey = async (req, res) => {
       ),
     });
   } catch (error) {
-    console.error('Error updating survey:', error);
-
     return res.status(error.name === 'ValidationError' ? 400 : 500).json({
       success: false,
       message:
         error.name === 'ValidationError'
           ? 'Invalid survey data provided'
-          : 'Failed to update survey',
+          : `failed to create survey ${error.message}`,
     });
   }
 };
