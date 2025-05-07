@@ -191,47 +191,39 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
       current.crossSectionType === 'right'
     ) {
       // Find the centerline point at the same station
-      const centerPoints = stationGroups[current.stationName]?.filter(
-        (p) => p.crossSectionType === 'center' || !p.crossSectionType
-      );
+      const centerPoints =
+        stationGroups[current.stationName]?.filter(
+          (p) => p.crossSectionType === 'center' || !p.crossSectionType
+        ) || [];
 
-      let centerPoint =
-        centerPoints && centerPoints.length > 0 ? centerPoints[0] : null;
+      // First try to find a center point with IS
+      let centerPoint = centerPoints.find((p) => p.intermediateSight !== null);
+      // Fallback to any center point
+      if (!centerPoint) centerPoint = centerPoints[0];
 
-      // Try to find a centerline IS if missing
-      let centerIS =
-        centerPoint && centerPoint.intermediateSight !== null
-          ? centerPoint.intermediateSight
-          : null;
-      if (centerIS === null) {
-        // Try to find the nearest previous or next centerline IS for the same station
-        const allCenterPoints = calculatedPoints.filter(
-          (p) =>
-            p.stationName === current.stationName &&
-            (p.crossSectionType === 'center' || !p.crossSectionType)
-        );
-        // Try previous
-        for (let i = allCenterPoints.length - 1; i >= 0; i--) {
-          if (allCenterPoints[i].intermediateSight !== null) {
-            centerIS = allCenterPoints[i].intermediateSight;
-            break;
-          }
-        }
-        // If still not found, try next
+      // Only proceed if we have a center point with a reduced level
+      if (centerPoint && centerPoint.reducedLevel !== null) {
+        // Find a center IS to use
+        let centerIS = centerPoint.intermediateSight;
+
+        // If no IS on our centerPoint, check other center points at this station
         if (centerIS === null) {
-          for (let i = 0; i < allCenterPoints.length; i++) {
-            if (allCenterPoints[i].intermediateSight !== null) {
-              centerIS = allCenterPoints[i].intermediateSight;
+          for (const cp of centerPoints) {
+            if (cp.intermediateSight !== null) {
+              centerIS = cp.intermediateSight;
               break;
             }
           }
         }
-      }
 
-      if (centerPoint && centerPoint.reducedLevel !== null) {
+        // Only calculate height difference if we have both values
         if (current.intermediateSight !== null && centerIS !== null) {
           const heightDiff = centerIS - current.intermediateSight;
+
+          // Store height difference
           current.heightDifference = Number(heightDiff.toFixed(3));
+
+          // Determine rise or fall based on height difference
           if (heightDiff > 0) {
             current.rise = Number(heightDiff.toFixed(3));
             current.fall = null;
@@ -245,17 +237,22 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
             current.fall = null;
             current.movementType = 'level';
           }
+
+          // Calculate reduced level
           current.reducedLevel = Number(
             (centerPoint.reducedLevel + heightDiff).toFixed(3)
           );
         } else if (centerIS !== null && current.intermediateSight === null) {
+          // Center point has IS but cross-section doesn't
           current.reducedLevel = null;
           current.movementType = 'intermediate';
         } else if (centerIS === null) {
+          // No IS found, use centerline elevation (flat cross-section)
           current.reducedLevel = centerPoint.reducedLevel;
           current.movementType = 'intermediate';
         }
       } else {
+        // If no center point exists or has no elevation, mark as uncalculated
         current.reducedLevel = null;
         current.movementType = 'unknown';
       }
