@@ -1,0 +1,408 @@
+[1mdiff --git a/Backend/src/utils/processCrossections.js b/Backend/src/utils/processCrossections.js[m
+[1mnew file mode 100644[m
+[1mindex 0000000..1f128cf[m
+[1m--- /dev/null[m
+[1m+++ b/Backend/src/utils/processCrossections.js[m
+[36m@@ -0,0 +1,28 @@[m
+[32m+[m[32mexport const processCrossSectionInfo = (surveyPoints) => {[m
+[32m+[m[32m  let leftPoints = 0;[m
+[32m+[m[32m  let rightPoints = 0;[m
+[32m+[m[32m  let centerlinePoints = 0;[m
+[32m+[m[32m  let hasCrossSections = false;[m
+[32m+[m
+[32m+[m[32m  if (Array.isArray(surveyPoints)) {[m
+[32m+[m[32m    surveyPoints.forEach((point) => {[m
+[32m+[m[32m      if (point.crossSectionType === 'left') {[m
+[32m+[m[32m        leftPoints++;[m
+[32m+[m[32m        hasCrossSections = true;[m
+[32m+[m[32m      } else if (point.crossSectionType === 'right') {[m
+[32m+[m[32m        rightPoints++;[m
+[32m+[m[32m        hasCrossSections = true;[m
+[32m+[m[32m      } else {[m
+[32m+[m[32m        // Count as centerline if it's explicitly 'center' or if no type is specified[m
+[32m+[m[32m        centerlinePoints++;[m
+[32m+[m[32m      }[m
+[32m+[m[32m    });[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  return {[m
+[32m+[m[32m    hasCrossSections,[m
+[32m+[m[32m    leftPoints,[m
+[32m+[m[32m    rightPoints,[m
+[32m+[m[32m    centerlinePoints,[m
+[32m+[m[32m  };[m
+[32m+[m[32m};[m
+[1mdiff --git a/Frontend/src/components/crossections/cross-section-chart.jsx b/Frontend/src/components/crossections/cross-section-chart.jsx[m
+[1mnew file mode 100644[m
+[1mindex 0000000..7ffcdaa[m
+[1m--- /dev/null[m
+[1m+++ b/Frontend/src/components/crossections/cross-section-chart.jsx[m
+[36m@@ -0,0 +1,521 @@[m
+[32m+[m[32mimport React, { useState, useEffect } from 'react';[m
+[32m+[m[32mimport { useParams } from 'react-router-dom';[m
+[32m+[m[32mimport DashboardLayout from '@/components/layout/DashboardLayout';[m
+[32m+[m[32mimport {[m
+[32m+[m[32m  Card,[m
+[32m+[m[32m  CardContent,[m
+[32m+[m[32m  CardHeader,[m
+[32m+[m[32m  CardTitle,[m
+[32m+[m[32m  CardDescription,[m
+[32m+[m[32m} from '@/components/ui/card';[m
+[32m+[m[32mimport { Button } from '@/components/ui/button';[m
+[32m+[m[32mimport {[m
+[32m+[m[32m  Select,[m
+[32m+[m[32m  SelectContent,[m
+[32m+[m[32m  SelectItem,[m
+[32m+[m[32m  SelectTrigger,[m
+[32m+[m[32m  SelectValue,[m
+[32m+[m[32m} from '@/components/ui/select';[m
+[32m+[m[32mimport { Download, RefreshCw, LineChart } from 'lucide-react';[m
+[32m+[m[32mimport { useToast } from '../../Hooks/use-toast';[m
+[32m+[m[32mimport { getSurveyById } from '@/services/surveyService';[m
+[32m+[m[32mimport {[m
+[32m+[m[32m  Table,[m
+[32m+[m[32m  TableBody,[m
+[32m+[m[32m  TableCell,[m
+[32m+[m[32m  TableHead,[m
+[32m+[m[32m  TableHeader,[m
+[32m+[m[32m  TableRow,[m
+[32m+[m[32m} from '@/components/ui/table';[m
+[32m+[m[32mimport { Badge } from '@/components/ui/badge';[m
+[32m+[m[32mimport { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';[m
+[32m+[m
+[32m+[m[32mconst CrossSectionChart = () => {[m
+[32m+[m[32m  const { surveyId } = useParams();[m
+[32m+[m[32m  const { toast } = useToast();[m
+[32m+[m
+[32m+[m[32m  const [surveyData, setSurveyData] = useState(null);[m
+[32m+[m[32m  const [loading, setLoading] = useState(true);[m
+[32m+[m[32m  const [error, setError] = useState(null);[m
+[32m+[m[32m  const [stations, setStations] = useState([]);[m
+[32m+[m[32m  const [selectedStation, setSelectedStation] = useState('');[m
+[32m+[m[32m  const [crossSectionData, setCrossSectionData] = useState([]);[m
+[32m+[m[32m  const [activeTab, setActiveTab] = useState('table');[m
+[32m+[m
+[32m+[m[32m  useEffect(() => {[m
+[32m+[m[32m    fetchSurveyData();[m
+[32m+[m[32m  }, [surveyId]);[m
+[32m+[m
+[32m+[m[32m  const fetchSurveyData = async () => {[m
+[32m+[m[32m    try {[m
+[32m+[m[32m      setLoading(true);[m
+[32m+[m[32m      setError(null);[m
+[32m+[m
+[32m+[m[32m      const response = await getSurveyById(surveyId);[m
+[32m+[m[32m      const data = response.data?.data || response.data;[m
+[32m+[m
+[32m+[m[32m      if (!data) {[m
+[32m+[m[32m        throw new Error('No survey data found');[m
+[32m+[m[32m      }[m
+[32m+[m
+[32m+[m[32m      setSurveyData(data);[m
+[32m+[m
+[32m+[m[32m      // Extract unique stations from survey points[m
+[32m+[m[32m      const uniqueStations = [[m
+[32m+[m[32m        ...new Set(data.surveyPoints.map((point) => point.stationName)),[m
+[32m+[m[32m      ];[m
+[32m+[m[32m      setStations(uniqueStations);[m
+[32m+[m
+[32m+[m[32m      // Select the first station by default[m
+[32m+[m[32m      if (uniqueStations.length > 0) {[m
+[32m+[m[32m        setSelectedStation(uniqueStations[0]);[m
+[32m+[m[32m      }[m
+[32m+[m[32m    } catch (err) {[m
+[32m+[m[32m      console.error('Error fetching survey data:', err);[m
+[32m+[m[32m      setError(err.message || 'Failed to load survey data');[m
+[32m+[m[32m      toast({[m
+[32m+[m[32m        title: 'Error',[m
+[32m+[m[32m        description: err.message || 'Failed to load survey data',[m
+[32m+[m[32m        variant: 'destructive',[m
+[32m+[m[32m      });[m
+[32m+[m[32m    } finally {[m
+[32m+[m[32m      setLoading(false);[m
+[32m+[m[32m    }[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  // Process cross-section data when station selection changes[m
+[32m+[m[32m  useEffect(() => {[m
+[32m+[m[32m    if (!surveyData || !selectedStation) return;[m
+[32m+[m
+[32m+[m[32m    // Filter points for the selected station[m
+[32m+[m[32m    const stationPoints = surveyData.surveyPoints.filter([m
+[32m+[m[32m      (point) => point.stationName === selectedStation[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    // Group points by type (center, left, right)[m
+[32m+[m[32m    const centerPoints = stationPoints.filter([m
+[32m+[m[32m      (point) => point.crossSectionType === 'center' || !point.crossSectionType[m
+[32m+[m[32m    );[m
+[32m+[m[32m    const leftPoints = stationPoints[m
+[32m+[m[32m      .filter((point) => point.crossSectionType === 'left')[m
+[32m+[m[32m      .sort((a, b) => (b.offset || 0) - (a.offset || 0)); // Sort by offset descending[m
+[32m+[m
+[32m+[m[32m    const rightPoints = stationPoints[m
+[32m+[m[32m      .filter((point) => point.crossSectionType === 'right')[m
+[32m+[m[32m      .sort((a, b) => (a.offset || 0) - (b.offset || 0)); // Sort by offset ascending[m
+[32m+[m
+[32m+[m[32m    // Get the centerline elevation for reference[m
+[32m+[m[32m    const centerElevation =[m
+[32m+[m[32m      centerPoints.length > 0 && centerPoints[0].reducedLevel[m
+[32m+[m[32m        ? centerPoints[0].reducedLevel[m
+[32m+[m[32m        : null;[m
+[32m+[m
+[32m+[m[32m    // Create data points for the chart with proper offset positions[m
+[32m+[m[32m    const chartData = [];[m
+[32m+[m
+[32m+[m[32m    // Add left points with negative X positions (distance from centerline)[m
+[32m+[m[32m    leftPoints.forEach((point) => {[m
+[32m+[m[32m      chartData.push({[m
+[32m+[m[32m        id: point.pointId,[m
+[32m+[m[32m        distance: -1 * (point.offset || 0), // Negative for left side[m
+[32m+[m[32m        elevation: point.reducedLevel || 0,[m
+[32m+[m[32m        pointType: 'left',[m
+[32m+[m[32m        offset: point.offset || 0,[m
+[32m+[m[32m        intermediateSight: point.intermediateSight || null,[m
+[32m+[m[32m        remarks: point.remarks || '',[m
+[32m+[m[32m      });[m
+[32m+[m[32m    });[m
+[32m+[m
+[32m+[m[32m    // Add center point at 0[m
+[32m+[m[32m    if (centerPoints.length > 0) {[m
+[32m+[m[32m      const centerPoint = centerPoints[0];[m
+[32m+[m[32m      chartData.push({[m
+[32m+[m[32m        id: centerPoint.pointId,[m
+[32m+[m[32m        distance: 0,[m
+[32m+[m[32m        elevation: centerPoint.reducedLevel || 0,[m
+[32m+[m[32m        pointType: 'center',[m
+[32m+[m[32m        offset: 0,[m
+[32m+[m[32m        intermediateSight: centerPoint.intermediateSight || null,[m
+[32m+[m[32m        remarks: centerPoint.remarks || 'Centerline',[m
+[32m+[m[32m      });[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    // Add right points with positive X positions[m
+[32m+[m[32m    rightPoints.forEach((point) => {[m
+[32m+[m[32m      chartData.push({[m
+[32m+[m[32m        id: point.pointId,[m
+[32m+[m[32m        distance: point.offset || 0, // Positive for right side[m
+[32m+[m[32m        elevation: point.reducedLevel || 0,[m
+[32m+[m[32m        pointType: 'right',[m
+[32m+[m[32m        offset: point.offset || 0,[m
+[32m+[m[32m        intermediateSight: point.intermediateSight || null,[m
+[32m+[m[32m        remarks: point.remarks || '',[m
+[32m+[m[32m      });[m
+[32m+[m[32m    });[m
+[32m+[m
+[32m+[m[32m    // Sort by distance from center (negative to positive)[m
+[32m+[m[32m    chartData.sort((a, b) => a.distance - b.distance);[m
+[32m+[m
+[32m+[m[32m    setCrossSectionData(chartData);[m
+[32m+[m[32m  }, [selectedStation, surveyData]);[m
+[32m+[m
+[32m+[m[32m  // Export table data to CSV[m
+[32m+[m[32m  const exportToCsv = () => {[m
+[32m+[m[32m    if (!crossSectionData.length) return;[m
+[32m+[m
+[32m+[m[32m    // Create CSV header[m
+[32m+[m[32m    const headers = [[m
+[32m+[m[32m      'Point ID',[m
+[32m+[m[32m      'Position',[m
+[32m+[m[32m      'Offset (m)',[m
+[32m+[m[32m      'Elevation (m)',[m
+[32m+[m[32m      'IS Reading',[m
+[32m+[m[32m      'Remarks',[m
+[32m+[m[32m    ];[m
+[32m+[m
+[32m+[m[32m    // Create CSV rows[m
+[32m+[m[32m    const rows = crossSectionData.map((point) => [[m
+[32m+[m[32m      point.id,[m
+[32m+[m[32m      point.distance === 0 ? 'Center' : point.distance < 0 ? `Left` : `Right`,[m
+[32m+[m[32m      Math.abs(point.distance),[m
+[32m+[m[32m      point.elevation.toFixed(3),[m
+[32m+[m[32m      point.intermediateSight !== null[m
+[32m+[m[32m        ? point.intermediateSight.toFixed(3)[m
+[32m+[m[32m        : '',[m
+[32m+[m[32m      point.remarks,[m
+[32m+[m[32m    ]);[m
+[32m+[m
+[32m+[m[32m    // Combine header and rows[m
+[32m+[m[32m    const csvContent = [[m
+[32m+[m[32m      headers.join(','),[m
+[32m+[m[32m      ...rows.map((row) => row.join(',')),[m
+[32m+[m[32m    ].join('\n');[m
+[32m+[m
+[32m+[m[32m    // Create and trigger download[m
+[32m+[m[32m    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });[m
+[32m+[m[32m    const link = document.createElement('a');[m
+[32m+[m[32m    const url = URL.createObjectURL(blob);[m
+[32m+[m
+[32m+[m[32m    link.setAttribute('href', url);[m
+[32m+[m[32m    link.setAttribute([m
+[32m+[m[32m      'download',[m
+[32m+[m[32m      `cross-section-station-${selectedStation}.csv`[m
+[32m+[m[32m    );[m
+[32m+[m[32m    link.style.visibility = 'hidden';[m
+[32m+[m
+[32m+[m[32m    document.body.appendChild(link);[m
+[32m+[m[32m    link.click();[m
+[32m+[m[32m    document.body.removeChild(link);[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  if (loading) {[m
+[32m+[m[32m    return ([m
+[32m+[m[32m      <DashboardLayout>[m
+[32m+[m[32m        <div className="flex justify-center items-center h-64">[m
+[32m+[m[32m          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-500"></div>[m
+[32m+[m[32m        </div>[m
+[32m+[m[32m      </DashboardLayout>[m
+[32m+[m[32m    );[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  if (error) {[m
+[32m+[m[32m    return ([m
+[32m+[m[32m      <DashboardLayout>[m
+[32m+[m[32m        <Card>[m
+[32m+[m[32m          <CardContent className="p-6">[m
+[32m+[m[32m            <div className="text-center text-red-600">[m
+[32m+[m[32m              <p className="text-lg">{error}</p>[m
+[32m+[m[32m              <Button[m
+[32m+[m[32m                onClick={fetchSurveyData}[m
+[32m+[m[32m                className="mt-4"[m
+[32m+[m[32m                variant="outline"[m
+[32m+[m[32m              >[m
+[32m+[m[32m                <RefreshCw className="mr-2 h-4 w-4" /> Retry[m
+[32m+[m[32m              </Button>[m
+[32m+[m[32m            </div>[m
+[32m+[m[32m          </CardContent>[m
+[32m+[m[32m        </Card>[m
+[32m+[m[32m      </DashboardLayout>[m
+[32m+[m[32m    );[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  return ([m
+[32m+[m[32m    <DashboardLayout>[m
+[32m+[m[32m      <Card className="border border-gray-300 shadow-sm">[m
+[32m+[m[32m        <CardHeader className="bg-gray-50 border-b border-gray-200">[m
+[32m+[m[32m          <div className="flex flex-col md:flex-row md:items-center md:justify-between">[m
+[32m+[m[32m            <div>[m
+[32m+[m[32m              <CardTitle className="text-xl font-semibold text-gray-800">[m
+[32m+[m[32m                Cross-Section Data[m
+[32m+[m[32m              </CardTitle>[m
+[32m+[m[32m              <CardDescription className="text-gray-600">[m
+[32m+[m[32m                {surveyData?.projectName} - Station Cross-Sections[m
+[32m+[m[32m              </CardDescription>[m
+[32m+[m[32m            </div>[m
+[32m+[m
+[32m+[m[32m            <div className="flex items-center space-x-2 mt-4 md:mt-0">[m
+[32m+[m[32m              <Select[m
+[32m+[m[32m                value={selectedStation}[m
+[32m+[m[32m                onValueChange={setSelectedStation}[m
+[32m+[m[32m              >[m
+[32m+[m[32m                <SelectTrigger className="w-40">[m
+[32m+[m[32m                  <SelectValue placeholder="Select Station" />[m
+[32m+[m[32m                </SelectTrigger>[m
+[32m+[m[32m                <SelectContent>[m
+[32m+[m[32m                  {stations.map((station) => ([m
+[32m+[m[32m                    <SelectItem key={station} value={station}>[m
+[32m+[m[32m                      Station {station}[m
+[32m+[m[32m                    </SelectItem>[m
+[32m+[m[32m                  ))}[m
+[32m+[m[32m                </SelectContent>[m
+[32m+[m[32m              </Select>[m
+[32m+[m
+[32m+[m[32m              <Button[m
+[32m+[m[32m                variant="outline"[m
+[32m+[m[32m                onClick={exportToCsv}[m
+[32m+[m[32m                disabled={!crossSectionData.length}[m
+[32m+[m[32m              >[m
+[32m+[m[32m                <Download className="h-4 w-4 mr-2" /> Export CSV[m
+[32m+[m[32m              </Button>[m
+[32m+[m[32m            </div>[m
+[32m+[m[32m          </div>[m
+[32m+[m[32m        </CardHeader>[m
+[32m+[m
+[32m+[m[32m        <CardContent className="p-6">[m
+[32m+[m[32m          <Tabs[m
+[32m+[m[32m            defaultValue="table"[m
+[32m+[m[32m            value={activeTab}[m
+[32m+[m[32m            onValueChange={setActiveTab}[m
+[32m+[m[32m          >[m
+[32m+[m[32m            <TabsList className="mb-4">[m
+[32m+[m[32m              <TabsTrigger value="table">Table View</TabsTrigger>[m
+[32m+[m[32m              <TabsTrigger value="chart" disabled>[m
+[32m+[m[32m                Chart View (Coming Soon)[m
+[32m+[m[32m              </TabsTrigger>[m
+[32m+[m[32m            </TabsList>[m
+[32m+[m
+[32m+[m[32m            <TabsContent value="table">[m
+[32m+[m[32m              {crossSectionData.length > 0 ? ([m
+[32m+[m[32m                <div className="overflow-x-auto border rounded-md">[m
+[32m+[m[32m                  <Table>[m
+[32m+[m[32m                    <TableHeader className="bg-gray-100">[m
+[32m+[m[32m                      <TableRow>[m
+[32m+[m[32m                        <TableHead className="w-[10%] font-semibold text-sm text-gray-700 p-2">[m
+[32m+[m[32m                          Point ID[m
+[32m+[m[32m                        </TableHead>[m
+[32m+[m[32m                        <TableHead className="w-[15%] font-semibold text-sm text-gray-700 p-2">[m
+[32m+[m[32m                          Position[m
+[32m+[m[32m                        </TableHead>[m
+[32m+[m[32m                        <TableHead className="w-[15%] font-semibold text-sm text-gray-700 p-2">[m
+[32m+[m[32m                          Offset (m)[m
+[32m+[m[32m                        </TableHead>[m
+[32m+[m[32m                        <TableHead className="w-[15%] font-semibold text-sm text-gray-700 p-2">[m
+[32m+[m[32m                          IS Reading (m)[m
+[32m+[m[32m                        </TableHead>[m
+[32m+[m[32m                        <TableHead className="w-[15%] font-semibold text-sm text-gray-700 p-2">[m
+[32m+[m[32m                          Elevation (m)[m
+[32m+[m[32m                        </TableHead>[m
+[32m+[m[32m                        <TableHead className="w-[30%] font-semibold text-sm text-gray-700 p-2">[m
+[32m+[m[32m                          Remarks[m
+[32m+[m[32m                        </TableHead>[m
+[32m+[m[32m                      </TableRow>[m
+[32m+[m[32m                    </TableHeader>[m
+[32m+[m[32m                    <TableBody>[m
+[32m+[m[32m                      {crossSectionData.map((point) => ([m
+[32m+[m[32m                        <TableRow[m
+[32m+[m[32m                          key={point.id}[m
+[32m+[m[32m                          className={[m
+[32m+[m[32m                            point.pointType === 'center'[m
+[32m+[m[32m                              ? 'bg-white'[m
+[32m+[m[32m                              : point.pointType === 'left'[m
+[32m+[m[32m                              ? 'bg-blue-50'[m
+[32m+[m[32m                              : 'bg-green-50'[m
+[32m+[m[32m                          }[m
+[32m+[m[32m                        >[m
+[32m+[m[32m                          <TableCell className="p-2 border-t border-gray-200 text-sm">[m
+[32m+[m[32m                            {point.id}[m
+[32m+[m[32m                          </TableCell>[m
+[32m+[m[32m                          <TableCell className="p-2 border-t border-gray-200 text-sm">[m
+[32m+[m[32m                            <Badge[m
+[32m+[m[32m                              className={[m
+[32m+[m[32m                                point.pointType === 'center'[m
+[32m+[m[32m                                  ? 'bg-gray-200 text-gray-700'[m
+[32m+[m[32m                                  : point.pointType === 'left'[m
+[32m+[m[32m                                  ? 'bg-blue-100 text-blue-700'[m
+[32m+[m[32m                                  : 'bg-green-100 text-green-700'[m
+[32m+[m[32m                              }[m
+[32m+[m[32m                            >[m
+[32m+[m[32m                              {point.distance === 0[m
+[32m+[m[32m                                ? 'Center'[m
+[32m+[m[32m                                : point.distance < 0[m
+[32m+[m[32m                                ? 'Left'[m
+[32m+[m[32m                                : 'Right'}[m
+[32m+[m[32m                            </Badge>[m
+[32m+[m[32m                          </TableCell>[m
+[32m+[m[32m                          <TableCell className="p-2 border-t border-gray-200 text-sm">[m
+[32m+[m[32m                            {Math.abs(point.distance).toFixed(1)}[m
+[32m+[m[32m                          </TableCell>[m
+[32m+[m[32m                          <TableCell className="p-2 border-t border-gray-200 text-sm">[m
+[32m+[m[32m                            {point.intermediateSight !== null[m
+[32m+[m[32m                              ? point.intermediateSight.toFixed(3)[m
+[32m+[m[32m                              : '-'}[m
+[32m+[m[32m                          </TableCell>[m
+[32m+[m[32m                          <TableCell className="p-2 border-t border-gray-200 text-sm font-medium">[m
+[32m+[m[32m                            {point.elevation.toFixed(3)}[m
+[32m+[m[32m                          </TableCell>[m
+[32m+[m[32m                          <TableCell className="p-2 border-t border-gray-200 text-sm">[m
+[32m+[m[32m                            {point.remarks}[m
+[32m+[m[32m         
