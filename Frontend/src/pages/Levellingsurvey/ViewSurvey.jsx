@@ -10,14 +10,7 @@ import {
 } from '@/services/surveyService';
 import { getSurveyByIdTest } from '@/services/surveyTestService';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -26,7 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,8 +29,6 @@ import {
   ChevronUp,
   ChevronDown,
   AlertTriangle,
-  CheckCircle,
-  RotateCw,
   Info as InfoIcon,
 } from 'lucide-react';
 import CalculationMethodSelector from '@/components/survey/CalculationMethodSelector';
@@ -51,19 +41,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-// Helper functions for formatting and displaying data
 const formatValue = (value, decimals = 3) => {
   if (value === null || value === undefined) return '-';
   return Number(value).toFixed(decimals);
 };
 
 const getMovementType = (point, index, isHeightOfCollimation) => {
-  // First point is always benchmark
   if (index === 0 || point.movementType === 'benchmark') {
     return 'benchmark';
   }
 
-  // For Height of Collimation method
   if (isHeightOfCollimation) {
     if (point.heightDifference > 0) {
       return 'rise';
@@ -74,7 +61,6 @@ const getMovementType = (point, index, isHeightOfCollimation) => {
     }
   }
 
-  // For Rise and Fall method
   if (point.rise !== undefined && point.rise !== null && point.rise > 0) {
     return 'rise';
   } else if (
@@ -92,49 +78,33 @@ const ViewSurveyContent = () => {
   const { surveyId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  // Set initial state to null to indicate it hasn't been determined yet
   const [selectedCalculationMethod, setSelectedCalculationMethod] =
     useState(null);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [lastCalculationTime, setLastCalculationTime] = useState(Date.now());
 
-  // Helper function to extract calculation type from data
   const getCalculationTypeFromData = (data) => {
-    // Debug info
-    console.log(
-      'Determining calculation type from data:',
-      data?.calculationType
-    );
-
-    // Check for the calculationType field directly
     if (data?.calculationType) {
-      console.log(`Found calculation type: ${data.calculationType}`);
-      return data.calculationType; // Return exactly as it appears in the API
+      return data.calculationType;
     }
 
-    // Check in calculations object if main property not found
     if (data?.calculations?.calculationType) {
       return data.calculations.calculationType;
     }
 
-    // For draft surveys, check project name as a fallback
     if (data?.status === 'draft' && data?.projectName) {
       const projectName = data.projectName.toLowerCase();
       if (
         projectName.includes('height of collimation') ||
         projectName.includes('hoc')
       ) {
-        console.log('Using HOC based on project name');
         return 'heightOfCollimation';
       }
     }
 
-    // Default to riseAndFall if nothing else found
-    console.log('Defaulting to riseAndFall');
     return 'riseAndFall';
   };
 
-  // Use React Query for data fetching
   const {
     data: survey,
     isLoading,
@@ -144,64 +114,44 @@ const ViewSurveyContent = () => {
     queryKey: ['survey', surveyId, lastCalculationTime],
     queryFn: async () => {
       try {
-        // Get the survey data without calculation - fetch as-is from DB
         const response = await getSurveyById(surveyId, {
-          calculate: false, // Never auto-calculate
+          calculate: false,
           calculationType: selectedCalculationMethod,
         });
 
-        // Handle different response formats
         let surveyData;
 
         if (response.success && response.data) {
-          // Format: { success: true, data: {...} }
           surveyData = response.data;
         } else if (response.data?.data) {
-          // Format: { data: { data: {...} } }
           surveyData = response.data.data;
         } else if (response.data) {
-          // Format: { data: {...} }
           surveyData = response.data;
         } else {
-          // Fallback to the entire response if no other format matches
           surveyData = response;
         }
 
-        // Add detailed logging for debugging
-        console.log('Survey data raw:', response);
-        console.log('Survey data extracted:', surveyData);
-        console.log('Survey calculationType:', surveyData.calculationType);
-
-        // Special handling for draft surveys to detect the correct calculation method
         if (surveyData?.status === 'draft') {
-          // Check if the project name indicates a specific calculation method
           const projectName = surveyData.projectName || '';
           const projectNameLower = projectName.toLowerCase();
 
-          // If project name mentions "Height of Collimation" but the API returns riseAndFall
           if (
             projectNameLower.includes('height of collimation') ||
             projectNameLower.includes('hoc')
           ) {
-            // Override the calculation type to match the project name
             surveyData.calculationType = 'heightOfCollimation';
-            console.log('Detected HOC calculation type from project name');
           }
         }
 
         return surveyData;
       } catch (e) {
-        console.error('Error fetching survey:', e);
-        // Use the test service as fallback for development
         const response = await getSurveyByIdTest(surveyId);
-        console.log('Fallback to test service:', response);
         return response.data || response;
       }
     },
     staleTime: 0,
     cacheTime: 5 * 60 * 1000,
     onError: (error) => {
-      console.error('Error fetching survey:', error);
       toast({
         title: 'Error',
         description: error.message || 'Failed to load survey',
@@ -209,16 +159,9 @@ const ViewSurveyContent = () => {
       });
     },
     onSuccess: (data) => {
-      console.log('Survey data fetched successfully:', data);
-
-      // Use the helper function to determine calculation type
       const calculationType = getCalculationTypeFromData(data);
 
-      // Only update if different or not set yet
       if (calculationType !== selectedCalculationMethod) {
-        console.log(
-          `Setting calculation method to ${calculationType} based on survey data`
-        );
         setSelectedCalculationMethod(calculationType);
       }
 
@@ -226,61 +169,36 @@ const ViewSurveyContent = () => {
     },
   });
 
-  // NOW ADD THE USEEFFECT HERE AFTER THE QUERY IS DEFINED
   useEffect(() => {
     if (survey && selectedCalculationMethod === null) {
-      console.log(
-        'Setting initial calculation method from survey data:',
-        survey
-      );
-
-      // Get calculation method from survey data
       const calculationType = getCalculationTypeFromData(survey);
-      console.log('Detected calculation type:', calculationType);
-
-      // Update state with the detected calculation type
       setSelectedCalculationMethod(calculationType);
     }
   }, [survey, selectedCalculationMethod]);
 
-  // Function to recalculate the survey with the selected method
   const recalculateSurvey = async (method) => {
     try {
       setIsRecalculating(true);
 
-      console.log('Starting recalculation with method:', method);
-
-      // Ensure we use the proper format for the method
       let apiMethod = method;
 
-      // Convert hoc -> heightOfCollimation for API compatibility if needed
       if (method === 'hoc') {
         apiMethod = 'heightOfCollimation';
       }
 
-      console.log('Using API method:', apiMethod);
-
-      // Use the dedicated recalculate function which is optimized for calculation operations
       const updateResponse = await recalculateSurveyApi(surveyId, apiMethod);
 
-      console.log('Recalculation response:', updateResponse);
-
-      // Extract the survey data from the response
       if (updateResponse?.data) {
-        // Directly update the cache with the API response data
         queryClient.setQueryData(
           ['survey', surveyId, lastCalculationTime],
           updateResponse.data
         );
 
-        // Also update the selected calculation method to match the response
         const newCalcType = getCalculationTypeFromData(updateResponse.data);
         setSelectedCalculationMethod(newCalcType);
 
-        // Update lastCalculationTime to force a refresh
         setLastCalculationTime(Date.now());
       } else {
-        // If for some reason we don't have data in the response, force a refetch
         await queryClient.removeQueries(['survey', surveyId]);
         await queryClient.invalidateQueries(['survey', surveyId]);
         setLastCalculationTime(Date.now());
@@ -289,7 +207,6 @@ const ViewSurveyContent = () => {
 
       setIsRecalculating(false);
 
-      // Get the display name for the method
       const displayMethodName =
         method === 'hoc' || method === 'heightOfCollimation'
           ? 'Height of Collimation'
@@ -300,7 +217,6 @@ const ViewSurveyContent = () => {
         description: `Survey calculated using ${displayMethodName} method`,
       });
     } catch (error) {
-      console.error('Calculation error:', error);
       toast({
         title: 'Calculation Failed',
         description: error.message || 'Failed to calculate survey',
@@ -311,15 +227,9 @@ const ViewSurveyContent = () => {
   };
 
   const handleCalculationMethodChange = (method) => {
-    console.log('Setting calculation method:', method);
-
-    // Just update the selected method without triggering calculation
     setSelectedCalculationMethod(method);
-
-    // Don't show toast - the component will handle the UI feedback
   };
 
-  // Handler to calculate using current method
   const handleRecalculate = () => {
     recalculateSurvey(selectedCalculationMethod);
   };
@@ -374,7 +284,6 @@ const ViewSurveyContent = () => {
   const summary = surveyData.summary || {};
   const isDraft = surveyData.status === 'draft';
 
-  // Use the selectedCalculationMethod instead of looking at the survey data
   const isHeightOfCollimation =
     selectedCalculationMethod === 'hoc' ||
     selectedCalculationMethod === 'heightOfCollimation' ||
@@ -383,21 +292,11 @@ const ViewSurveyContent = () => {
     surveyData?.calculations?.calculationType === 'heightOfCollimation' ||
     surveyData?.calculations?.calculationType === 'hoc';
 
-  // Get the original calculation type for comparison
   const originalCalculationType =
     surveyData?.calculationType ||
     surveyData?.calculations?.calculationType ||
     'riseAndFall';
 
-  // Debug the current calculation method
-  console.log('Current calculation method state:', {
-    selectedMethod: selectedCalculationMethod,
-    originalType: originalCalculationType,
-    surveyCalculationType: surveyData?.calculations?.calculationType,
-    isHeightOfCollimation: isHeightOfCollimation,
-  });
-
-  // Check if data was already calculated
   const hasCalculationResults = Boolean(
     summary?.arithmeticCheck ||
       summary?.calculations ||
@@ -412,34 +311,22 @@ const ViewSurveyContent = () => {
         ))
   );
 
-  // Check if survey has reduced levels calculated
   const hasReducedLevels = Boolean(
     surveyData.points &&
       surveyData.points.some(
         (p) =>
           p.reducedLevel !== undefined &&
           p.reducedLevel !== null &&
-          // For first point, it would match benchmark elevation
           (p.pointId !== 'P1'
             ? p.reducedLevel !== surveyData.benchmarkElevation
             : true)
       )
   );
 
-  // Check if this is a completed survey missing calculation data
-  const isIncompleteCompletedSurvey =
-    surveyData.status === 'completed' &&
-    (!hasCalculationResults || !hasReducedLevels);
-
-  // Always show recalculate button
-  const shouldShowRecalculateButton = true;
-
-  // Calculate formatted date if available
   const formattedDate = surveyData.date
     ? format(new Date(surveyData.date), 'MMMM do, yyyy')
     : null;
 
-  // Extract survey ID from _id if needed
   const displaySurveyId =
     surveyData.surveyId ||
     (surveyData._id
@@ -448,9 +335,8 @@ const ViewSurveyContent = () => {
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Header section with back button, title and actions */}
       <div className="flex-col md:flex-row flex-start md:justify-between items-center">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 mb-11">
           <Button
             variant="outline"
             size="icon"
@@ -498,7 +384,6 @@ const ViewSurveyContent = () => {
         </div>
       </div>
 
-      {/* Survey details and badges */}
       <div className="flex flex-wrap gap-2 items-center">
         <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-200">
           Leveling
@@ -515,7 +400,6 @@ const ViewSurveyContent = () => {
         ID: {displaySurveyId} {formattedDate && <span>• {formattedDate}</span>}
       </div>
 
-      {/* Warning for incomplete calculation data - only show this if it has some calculation data */}
       {hasCalculationResults && !hasReducedLevels && (
         <Card className="bg-yellow-50 border-yellow-200">
           <CardContent className="py-4">
@@ -539,7 +423,6 @@ const ViewSurveyContent = () => {
         </Card>
       )}
 
-      {/* Survey Calculation Section */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         <div className="p-4">
           <CalculationMethodSelector
@@ -553,9 +436,7 @@ const ViewSurveyContent = () => {
         </div>
       </div>
 
-      {/* Main content grid with 3 sections */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Project Information */}
         <Card className="md:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Project Information</CardTitle>
@@ -588,7 +469,6 @@ const ViewSurveyContent = () => {
           </CardContent>
         </Card>
 
-        {/* Survey Setup */}
         <Card className="md:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Survey Setup</CardTitle>
@@ -621,7 +501,6 @@ const ViewSurveyContent = () => {
           </CardContent>
         </Card>
 
-        {/* Calculations */}
         <Card className="md:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Calculations</CardTitle>
@@ -675,7 +554,6 @@ const ViewSurveyContent = () => {
         </Card>
       </div>
 
-      {/* Survey Summary */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Survey Summary</CardTitle>
@@ -775,7 +653,6 @@ const ViewSurveyContent = () => {
         </CardContent>
       </Card>
 
-      {/* Survey Points Table */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle>Survey Points</CardTitle>
@@ -909,7 +786,7 @@ const ViewSurveyContent = () => {
 const ViewSurvey = () => {
   return (
     <DashboardLayout>
-      <div className="container mx-auto px-4 py-6">
+      <div className="mx-auto  px-4">
         <ViewSurveyContent />
       </div>
     </DashboardLayout>
