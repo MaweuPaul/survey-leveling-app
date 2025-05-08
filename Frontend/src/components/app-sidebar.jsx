@@ -20,6 +20,10 @@ import {
   Plus,
   Layers,
   TrendingUp,
+  HelpCircle,
+  Users,
+  FileText,
+  Ruler,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/Hooks/useAuth';
@@ -32,6 +36,8 @@ export function AppSidebar() {
   const { user, logoutUser } = useAuth();
   const [expandedItems, setExpandedItems] = useState({
     levels: location.pathname.startsWith('/level'),
+    traverse: location.pathname.startsWith('/traverse'),
+    help: location.pathname.startsWith('/help'),
   });
 
   const toggleExpand = (itemId, e) => {
@@ -140,6 +146,21 @@ export function AppSidebar() {
       icon: <Settings size={20} />,
       label: 'Settings',
       path: '/settings',
+    },
+    {
+      id: 'help',
+      icon: <HelpCircle size={20} />,
+      label: 'Help & Guides',
+      path: '/help',
+      hasChildren: true,
+      children: [
+        {
+          id: 'cross-sections-guide',
+          icon: <Map size={16} />,
+          label: 'Cross-Sections Guide',
+          path: '/help/cross-sections-guide',
+        },
+      ],
     },
   ];
   return (

@@ -28,6 +28,9 @@ const LongitudinalProfileDetail = lazy(() =>
 const CrossectionProfile = lazy(() =>
   import('./pages/Levellingsurvey/cross-sections')
 );
+const LevellingWithCrossSectionsGuide = lazy(() =>
+  import('./pages/Help/LevellingWithCrossSectionsGuide')
+);
 const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 
@@ -100,6 +103,18 @@ function App() {
             <ProtectedRoute>
               <Suspense fallback={<LoadingSpinner />}>
                 <InstrumentDetails />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Help and guides routes */}
+        <Route
+          path="/help/cross-sections-guide"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <LevellingWithCrossSectionsGuide />
               </Suspense>
             </ProtectedRoute>
           }

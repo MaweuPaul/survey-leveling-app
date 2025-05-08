@@ -94,7 +94,10 @@ const CrossSectionChart = () => {
 
     // Group points by type (center, left, right)
     const centerPoints = stationPoints.filter(
-      (point) => point.crossSectionType === 'center' || !point.crossSectionType
+      (point) =>
+        point.crossSectionType === 'center' ||
+        !point.crossSectionType ||
+        point.crossSectionType === ''
     );
     const leftPoints = stationPoints
       .filter((point) => point.crossSectionType === 'left')

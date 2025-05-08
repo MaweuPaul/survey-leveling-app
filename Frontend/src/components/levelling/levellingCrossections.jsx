@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useForm, useFieldArray } from 'react-hook-form';
 import DatePicker from 'react-datepicker';
 import { useAuth } from '@/Hooks/useAuth';
 import { useToast } from '@/Hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import AppTour from '@/components/tour/AppTour';
 import {
   Card,
   CardContent,
@@ -86,7 +87,7 @@ const testData = {
       remarks: 'Starting Benchmark RL+500.000m',
     },
 
-    // Station B (formerly A's cross-sections)
+    // Station B
     {
       pointId: 'P2',
       stationName: 'B',
@@ -165,7 +166,7 @@ const testData = {
       remarks: 'Right 30m',
     },
 
-    // Station C (formerly B's cross-sections)
+    // Station C
     {
       pointId: 'P9',
       stationName: 'C',
@@ -244,7 +245,7 @@ const testData = {
       remarks: 'Right 30m',
     },
 
-    // Station D (formerly C's cross-sections)
+    // Station D
     {
       pointId: 'P16',
       stationName: 'D',
@@ -323,7 +324,7 @@ const testData = {
       remarks: 'Right 30m',
     },
 
-    // Station E (formerly D's cross-sections)
+    // Station E
     {
       pointId: 'P23',
       stationName: 'E',
@@ -348,6 +349,107 @@ const SurveyFormContent = () => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [pointToDelete, setPointToDelete] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
+
+  // Tour state
+  const [isTourOpen, setIsTourOpen] = useState(false);
+
+  // Tour steps configuration with detailed explanations
+  const tourSteps = [
+    {
+      selector: '.survey-card',
+      content:
+        'This is the main survey form where you can input and manage your leveling survey with cross-sections.',
+      title: 'Survey Form',
+      additionalInfo:
+        'Leveling surveys with cross-sections are useful for creating terrain profiles and calculating earthwork volumes.',
+    },
+    {
+      selector: '.project-info-section',
+      content:
+        'Enter your project details like name, location, company, and surveyor information here.',
+      title: 'Project Information',
+      additionalInfo:
+        'Complete documentation is essential for survey validation and future reference.',
+    },
+    {
+      selector: '.benchmark-field',
+      content:
+        'Enter the benchmark elevation - the reference height for all survey calculations.',
+      title: 'Benchmark Elevation',
+      additionalInfo:
+        'The benchmark is a fixed reference point with a known elevation from which other elevations are measured.',
+    },
+    {
+      selector: '.calculation-method-field',
+      content:
+        "Choose between 'Height of Collimation' or 'Rise and Fall' calculation methods.",
+      title: 'Calculation Method',
+      additionalInfo:
+        'Height of Collimation uses the instrument height as reference, while Rise and Fall compares consecutive points.',
+    },
+    {
+      selector: '.survey-points-section',
+      content:
+        'This table contains all your survey points, including station points and cross-section measurements.',
+      title: 'Survey Points Table',
+      additionalInfo:
+        'A well-structured survey includes main stations and cross-section points at each station.',
+    },
+    {
+      selector: '.add-point-button',
+      content: 'Click here to add a new survey point to your data.',
+      title: 'Add Survey Point',
+      additionalInfo:
+        'You can add as many points as needed to accurately represent the terrain.',
+    },
+    {
+      selector: '.cross-section-controls',
+      content:
+        'Specify if a point is on the centerline, left, or right, and set the offset distance.',
+      title: 'Cross-Section Controls',
+      additionalInfo:
+        'Cross-sections create a profile view of the terrain perpendicular to your main survey line.',
+    },
+    {
+      selector: '.point-readings',
+      content:
+        'Enter backsight, intermediate sight, or foresight readings for each point.',
+      title: 'Survey Readings',
+      additionalInfo:
+        'Backsight is a reading on a rod at a point of known elevation, foresight is a reading to determine an unknown elevation, and intermediate sight is taken on points between instrument stations.',
+    },
+    {
+      selector: '.station-name-field',
+      content:
+        'The station name identifies groups of points at the same location. Cross-sections are organized by station.',
+      title: 'Station Names',
+      additionalInfo:
+        'A station typically consists of a centerline point plus left and right cross-section points.',
+    },
+    {
+      selector: '.remarks-field',
+      content:
+        'Add notes about each point to provide context and additional information.',
+      title: 'Remarks',
+      additionalInfo:
+        "Common remarks include 'BM' for benchmark, 'CP' for change point, and descriptions of terrain features.",
+    },
+    {
+      selector: '.test-data-button',
+      content:
+        'Load sample data to see how a completed survey looks and to practice with the application.',
+      title: 'Test Data',
+      additionalInfo:
+        'This is useful for training or to understand the expected data format.',
+    },
+    {
+      selector: '.submit-button',
+      content: "Save your survey to the database when you're finished.",
+      title: 'Save Survey',
+      additionalInfo:
+        'You can choose to calculate results immediately or save without calculations.',
+    },
+  ];
 
   const defaultValues = {
     projectName: '',
@@ -673,21 +775,46 @@ const SurveyFormContent = () => {
     });
   };
 
+  // Add a function to launch the tour manually
+  const startTour = () => {
+    setIsTourOpen(true);
+  };
+
   return (
     <Form {...form}>
+      {/* Tour component */}
+      <AppTour
+        isOpen={isTourOpen}
+        setIsOpen={setIsTourOpen}
+        tourSteps={tourSteps}
+        currentPage="levellingCrossSections"
+      />
+
       <form onSubmit={handleSubmit(onSubmit)} className="p-4 md:p-6">
-        <Card className="bg-white rounded-lg overflow-hidden border border-gray-300 shadow-sm w-full">
+        <Card className="bg-white rounded-lg overflow-hidden border border-gray-300 shadow-sm w-full survey-card">
           <CardHeader className="bg-gray-50 border-b border-gray-200 pb-4 md:pb-6">
-            <div className="flex items-center space-x-2">
-              <Badge
-                variant="outline"
-                className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-300 font-medium"
-              >
-                Leveling
-              </Badge>
-              <CardTitle className="text-lg md:text-xl font-semibold text-gray-800">
-                {isEditMode ? 'Edit Survey' : 'Create Survey'}
-              </CardTitle>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Badge
+                  variant="outline"
+                  className="px-3 py-1 bg-yellow-100 text-yellow-800 border-yellow-300 font-medium"
+                >
+                  Leveling
+                </Badge>
+                <CardTitle className="text-lg md:text-xl font-semibold text-gray-800">
+                  {isEditMode ? 'Edit Survey' : 'Create Survey'}
+                </CardTitle>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={startTour}
+                  size="sm"
+                  className="bg-blue-500 hover:bg-blue-600 text-white"
+                >
+                  Start Tour
+                </Button>
+              </div>
             </div>
             <CardDescription className="text-gray-600 mt-1">
               {isEditMode
@@ -698,7 +825,7 @@ const SurveyFormContent = () => {
 
           <CardContent className="p-4 md:p-6 space-y-6 md:space-y-8">
             {/* Survey metadata section */}
-            <section>
+            <section className="project-info-section">
               <h3 className="text-base font-medium text-gray-800 mb-4 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md">
                 Survey Details
               </h3>
@@ -813,7 +940,7 @@ const SurveyFormContent = () => {
                     },
                   }}
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="benchmark-field">
                       <FormLabel className="text-sm font-medium text-gray-700">
                         Benchmark Elevation
                         <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
@@ -917,7 +1044,7 @@ const SurveyFormContent = () => {
                     required: 'Instrument is required',
                   }}
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="instrument-field">
                       <FormLabel className="text-sm font-medium text-gray-700">
                         Instrument
                         <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
@@ -965,7 +1092,7 @@ const SurveyFormContent = () => {
                   name="calculationType"
                   defaultValue="heightOfCollimation"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="calculation-method-field">
                       <FormLabel className="text-sm font-medium text-gray-700">
                         Calculation Method
                         <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
@@ -1026,7 +1153,7 @@ const SurveyFormContent = () => {
             <Separator className="my-4 md:my-6" />
 
             {/* Survey points section */}
-            <section>
+            <section className="survey-points-section">
               <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-3 mb-4">
                 <h3 className="text-base font-medium text-gray-800 bg-gray-50 p-2 border-l-4 border-yellow-400 rounded-md w-full md:w-auto">
                   Survey Points
@@ -1038,7 +1165,7 @@ const SurveyFormContent = () => {
                         type="button"
                         onClick={addNewPoint}
                         size="sm"
-                        className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-3 py-1 h-8 rounded w-full md:w-auto"
+                        className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-3 py-1 h-8 rounded w-full md:w-auto add-point-button"
                       >
                         <Plus size={15} className="mr-1" /> Add Point
                       </Button>
@@ -1067,7 +1194,7 @@ const SurveyFormContent = () => {
               <Button
                 type="button"
                 onClick={loadTestData}
-                className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm w-full md:w-auto mt-4 md:mt-0"
+                className="bg-green-500 hover:bg-green-600 text-white border border-green-600 px-4 py-2 rounded shadow-sm w-full md:w-auto mt-4 md:mt-0 test-data-button"
               >
                 Load Test Data
               </Button>
@@ -1076,7 +1203,7 @@ const SurveyFormContent = () => {
               <Button
                 type="submit"
                 disabled //isSubmitting
-                className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-4 py-2 rounded shadow-sm w-full md:w-auto"
+                className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-4 py-2 rounded shadow-sm w-full md:w-auto submit-button"
               >
                 {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1089,7 +1216,7 @@ const SurveyFormContent = () => {
                     : 'Saving...'
                   : isEditMode
                   ? 'Update Survey'
-                  : 'Comming soon'}
+                  : 'Coming soon'}
               </Button>
             </div>
           </CardFooter>

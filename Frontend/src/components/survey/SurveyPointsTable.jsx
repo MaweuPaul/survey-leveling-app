@@ -149,29 +149,29 @@ const SurveyPointsTable = ({
         <Table className="border-collapse">
           <TableHeader className="bg-gray-100">
             <TableRow className="border-b border-gray-300">
-              <TableHead className="w-[5%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+              <TableHead className="w-[5%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 station-name-field">
                 Station
               </TableHead>
               <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
                 Point ID
               </TableHead>
               <TableHead
-                className={`w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 ${
+                className={`w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 cross-section-controls ${
                   !showCrossSections ? 'hidden' : ''
                 }`}
               >
                 Side
               </TableHead>
-              <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+              <TableHead className="w-[8%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 cross-section-controls">
                 {showCrossSections ? 'Distance (m)' : 'Chainage (m)'}
               </TableHead>
-              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 point-readings">
                 BS (m)
               </TableHead>
-              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 point-readings">
                 IS (m)
               </TableHead>
-              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 point-readings">
                 FS (m)
               </TableHead>
 
@@ -190,7 +190,7 @@ const SurveyPointsTable = ({
                 </>
               )}
 
-              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2">
+              <TableHead className="w-[10%] font-semibold text-sm text-gray-700 border-r border-gray-300 p-2 remarks-field">
                 Remarks
               </TableHead>
               <TableHead className="w-[10%] font-semibold text-sm text-gray-700 p-2">

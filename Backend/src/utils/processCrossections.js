@@ -12,8 +12,12 @@ export const processCrossSectionInfo = (surveyPoints) => {
       } else if (point.crossSectionType === 'right') {
         rightPoints++;
         hasCrossSections = true;
-      } else {
-        // Count as centerline if it's explicitly 'center' or if no type is specified
+      } else if (
+        point.crossSectionType === 'center' ||
+        !point.crossSectionType ||
+        point.crossSectionType === ''
+      ) {
+        // Count as centerline if it's explicitly 'center', empty string, or if no type is specified
         centerlinePoints++;
       }
     });

@@ -20,8 +20,8 @@ router.post(
   createSurvey
 );
 
-router.get('/list', auth, apiLimiter, getAllSurveys);
-router.get('/:id', auth, apiLimiter, getSurveyById);
+router.get('/list', auth, getAllSurveys);
+router.get('/:id', auth, getSurveyById);
 
 router.put('/:id', auth, validate(validationRules.updateSurvey), updateSurvey);
 
