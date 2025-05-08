@@ -493,16 +493,19 @@ const SurveyFormContent = () => {
       }
 
       // Process the survey points to ensure they have the right format for the form
-      const processedPoints = surveyData.surveyPoints.map((point) => ({
-        pointId: point.pointId || '',
-        stationName: point.stationName || '',
-        backSight: point.backSight !== null ? point.backSight : '',
-        intermediateSight: point.intermediateSight || null,
-        foreSight: point.foreSight !== null ? point.foreSight : '',
-        interval: point.interval !== null ? point.interval : 0,
-        remarks: point.remarks || '',
+      const processedPoints = data.surveyPoints.map((point) => ({
+        pointId: point.pointId,
+        stationName: point.stationName,
+        remarks: point.remarks,
+        backSight: point.backSight ? parseFloat(point.backSight) : null,
+        intermediateSight: point.intermediateSight
+          ? parseFloat(point.intermediateSight)
+          : null,
+        foreSight: point.foreSight ? parseFloat(point.foreSight) : null,
+        interval: point.interval ? parseFloat(point.interval) : 0,
+        crossSectionType: point.crossSectionType || 'center',
+        offset: point.offset ? parseFloat(point.offset) : 0,
       }));
-
       // Format the data for the form
       const formattedData = {
         projectName: surveyData.projectName || '',
@@ -669,6 +672,8 @@ const SurveyFormContent = () => {
         : null,
       foreSight: point.foreSight ? parseFloat(point.foreSight) : null,
       interval: point.interval ? parseFloat(point.interval) : 0,
+      crossSectionType: point.crossSectionType || 'center',
+      offset: point.offset ? parseFloat(point.offset) : 0,
     }));
 
     setIsSubmitting(true);

@@ -1,12 +1,15 @@
 /**
  * Calculate survey data using the Height of Collimation method
  *
+ * Calculates reduced levels based on height of collimation principles,
+ * handles centerline and cross-section points (left/right).
+ *
  * @param {Array} points - Array of survey points
  * @param {Number} startBenchMark - Starting benchmark elevation
  * @returns {Object} - Calculated survey data with points and summary
  */
 export const calculateHeightOfCollimation = (points, startBenchMark) => {
-  // Validation
+  // Input validation
   if (!points || !Array.isArray(points) || points.length === 0) {
     throw new Error('Points array is required and must not be empty');
   }
@@ -19,14 +22,14 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     throw new Error('Valid startBenchMark elevation is required');
   }
 
-  // Track totals
+  // Initialize calculation variables
   let backSightSum = 0;
   let foreSightSum = 0;
   let intermediateSightSum = 0;
   let totalDistance = 0;
   let currentHoC = null; // Current Height of Collimation
 
-  // Prepare calculated points array
+  // Copy and normalize all point data
   const calculatedPoints = points.map((point) => ({
     pointId: point.pointId,
     stationName: point.stationName,
@@ -45,13 +48,30 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     interval: point.interval || 0,
     remarks: point.remarks,
     _id: point._id,
+    // Cross-section properties
+    crossSectionType: point.crossSectionType || 'center',
+    offset: point.offset || 0,
     reducedLevel: null,
     heightOfCollimation: null,
     movementType: null,
   }));
 
-  // Add readings to sums
+  // Group points by station for cross-section processing
+  const stationGroups = {};
   calculatedPoints.forEach((point) => {
+    if (!stationGroups[point.stationName]) {
+      stationGroups[point.stationName] = [];
+    }
+    stationGroups[point.stationName].push(point);
+  });
+
+  // Filter centerline points for main calculations
+  const centerlinePoints = calculatedPoints.filter(
+    (p) => p.crossSectionType === 'center' || !p.crossSectionType
+  );
+
+  // Calculate sums (only include centerline points in totals)
+  centerlinePoints.forEach((point) => {
     if (point.backSight !== null) backSightSum += point.backSight;
     if (point.foreSight !== null) foreSightSum += point.foreSight;
     if (point.intermediateSight !== null)
@@ -63,41 +83,46 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
   calculatedPoints[0].reducedLevel = startBenchMark;
   calculatedPoints[0].movementType = 'benchmark';
 
-  // If first point has backsight, calculate initial Height of Collimation
+  // Calculate initial Height of Collimation if first point has backsight
   if (calculatedPoints[0].backSight !== null) {
     currentHoC = startBenchMark + calculatedPoints[0].backSight;
     calculatedPoints[0].heightOfCollimation = Number(currentHoC.toFixed(3));
   }
 
-  // Process remaining points
+  // Process centerline points
   for (let i = 1; i < calculatedPoints.length; i++) {
     const current = calculatedPoints[i];
     const prev = calculatedPoints[i - 1];
 
-    // Special case for change points with both BS and FS
+    // Skip cross-section points in the main calculation loop
+    if (
+      current.crossSectionType === 'left' ||
+      current.crossSectionType === 'right'
+    ) {
+      continue;
+    }
+
+    // Calculate for change points (points with both BS and FS)
     if (
       current.backSight !== null &&
       current.foreSight !== null &&
       currentHoC !== null
     ) {
-      // At change points:
-      // 1. First calculate RL using previous HoC and current FS
+      // Calculate RL using previous HoC and current FS
       current.reducedLevel = Number(
         (currentHoC - current.foreSight).toFixed(3)
       );
 
-      // 2. Then calculate new HoC using this RL and current BS
+      // Calculate new HoC using this RL and current BS
       currentHoC = current.reducedLevel + current.backSight;
       current.heightOfCollimation = Number(currentHoC.toFixed(3));
     }
-    // If point has only backsight, start a new setup
+    // Start new setup if point has only backsight and already has reducedLevel
     else if (current.backSight !== null && current.reducedLevel !== null) {
-      // Only calculate new HoC if we already know this point's reduced level
-      // This happens at change points where we already calculated RL from previous setup
       currentHoC = current.reducedLevel + current.backSight;
       current.heightOfCollimation = Number(currentHoC.toFixed(3));
     }
-    // If point has foresight or intermediate sight, calculate RL
+    // Calculate RL for points with FS or IS using current HoC
     else if (currentHoC !== null) {
       if (current.foreSight !== null) {
         current.reducedLevel = Number(
@@ -110,38 +135,76 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       }
     }
 
-    // If we couldn't calculate a reduced level
-    if (current.reducedLevel === null) {
-      console.warn(
-        `Unable to calculate reduced level for point ${current.pointId}`
-      );
-      if (prev.reducedLevel !== null) {
-        current.reducedLevel = prev.reducedLevel;
-      }
+    // Fallback for points without calculated reducedLevel
+    if (current.reducedLevel === null && prev.reducedLevel !== null) {
+      current.reducedLevel = prev.reducedLevel;
     }
   }
 
-  // Round sums to 3 decimal places
+  // Process cross-section points after main calculation
+  calculatedPoints.forEach((current) => {
+    // Skip centerline points that are already calculated
+    if (current.crossSectionType === 'center' || !current.crossSectionType) {
+      return;
+    }
+
+    // Process left/right cross-section points
+    if (
+      current.crossSectionType === 'left' ||
+      current.crossSectionType === 'right'
+    ) {
+      // Find centerline points at the same station
+      const centerPoints =
+        stationGroups[current.stationName]?.filter(
+          (p) => p.crossSectionType === 'center' || !p.crossSectionType
+        ) || [];
+
+      // First try to find a center point with IS value
+      let centerPoint = centerPoints.find((p) => p.intermediateSight !== null);
+
+      // Fallback to any center point if none has IS value
+      if (!centerPoint) centerPoint = centerPoints[0];
+
+      // Calculate cross-section point elevation
+      if (centerPoint && centerPoint.reducedLevel !== null) {
+        if (
+          current.intermediateSight !== null &&
+          centerPoint.intermediateSight !== null
+        ) {
+          // Calculate height difference using intermediate sights
+          const heightDifference =
+            centerPoint.intermediateSight - current.intermediateSight;
+          current.reducedLevel = Number(
+            (centerPoint.reducedLevel + heightDifference).toFixed(3)
+          );
+        } else {
+          // If IS values aren't available, use center's RL
+          current.reducedLevel = centerPoint.reducedLevel;
+        }
+      }
+    }
+  });
+
+  // Round calculation sums to 3 decimal places
   backSightSum = Number(backSightSum.toFixed(3));
   foreSightSum = Number(foreSightSum.toFixed(3));
   intermediateSightSum = Number(intermediateSightSum.toFixed(3));
 
-  // Calculate closing errors
+  // Calculate verification values
   const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
   const lastRL = calculatedPoints[calculatedPoints.length - 1].reducedLevel;
   const firstRL = calculatedPoints[0].reducedLevel;
   const levelDifference = Number((lastRL - firstRL).toFixed(3));
-
-  // Calculate closing error
   const closingError = levelDifference;
 
-  // Arithmetic check - for HoC method we only check BS-FS = LRL-FRL
+  // Arithmetic check
   const arithmeticCheck = {
     bsMinusFs: sumDifference,
     lastMinusFirstRL: levelDifference,
     isValid: Math.abs(sumDifference - levelDifference) < 0.01,
   };
 
+  // Return calculated data with summary
   return {
     points: calculatedPoints,
     summary: {
@@ -155,6 +218,15 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
         intermediateSightSum,
         sumDifference,
         levelDifference,
+      },
+      crossSections: {
+        stations: Object.keys(stationGroups).length,
+        leftPoints: calculatedPoints.filter(
+          (p) => p.crossSectionType === 'left'
+        ).length,
+        rightPoints: calculatedPoints.filter(
+          (p) => p.crossSectionType === 'right'
+        ).length,
       },
     },
   };
