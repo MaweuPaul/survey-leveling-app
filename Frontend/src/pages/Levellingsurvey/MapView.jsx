@@ -13,6 +13,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { getSurveys } from '@/services/surveyService';
+import { getTraverseSurveys } from '@/services/traverseService';
 import {
   Loader2,
   Search,
@@ -24,6 +25,7 @@ import {
   CheckCircle,
   FileText,
   X,
+  Route,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -162,8 +164,24 @@ const MapView = () => {
       setLoading(true);
       setError(null);
 
-      const result = await getSurveys({});
-      const fetchedSurveys = result?.surveys || [];
+      const [levelingResult, traverseResult] = await Promise.all([
+        getSurveys({}).catch(() => ({ surveys: [] })),
+        getTraverseSurveys({}).catch(() => ({ data: [] })),
+      ]);
+
+      const levelSurveys = levelingResult?.surveys || [];
+      const travSurveys = traverseResult?.data || [];
+
+      // Normalize survey types for the map component
+      const normalizedLeveling = levelSurveys.map(s => ({ ...s, surveyCategory: 'levelling' }));
+      const normalizedTraverse = travSurveys.map(s => ({
+        ...s,
+        surveyCategory: 'traverse',
+        projectName: s.name,            // Map traverse name to projectName
+        projectLocation: s.location,    // Map traverse location to projectLocation
+      }));
+
+      const fetchedSurveys = [...normalizedLeveling, ...normalizedTraverse];
 
       if (fetchedSurveys.length === 0) {
         setSurveys([]);
@@ -455,9 +473,16 @@ const MapView = () => {
               >
                 <Popup maxWidth={280} minWidth={220}>
                   <div className="p-1">
-                    <h3 className="font-bold text-gray-900 text-base mb-2 break-words leading-tight">
-                      {marker.projectName}
-                    </h3>
+                    <div className="flex items-start gap-2 mb-2">
+                      {marker.surveyCategory === 'traverse' ? (
+                        <Route size={16} className="text-yellow-500 mt-0.5 flex-shrink-0" />
+                      ) : (
+                        <BarChart2 size={16} className="text-yellow-500 mt-0.5 flex-shrink-0" />
+                      )}
+                      <h3 className="font-bold text-gray-900 text-base break-words leading-tight">
+                        {marker.projectName}
+                      </h3>
+                    </div>
 
                     <div className="space-y-1.5 text-sm">
                       <div className="flex items-center gap-2 text-gray-600">
@@ -469,8 +494,17 @@ const MapView = () => {
                         <span>{marker.surveyor}</span>
                       </div>
                       <div className="flex items-center gap-2 text-gray-600">
-                        <BarChart2 size={13} className="text-gray-400 flex-shrink-0" />
-                        <span>{marker.points?.length || 0} points</span>
+                        {marker.surveyCategory === 'traverse' ? (
+                          <>
+                            <Route size={13} className="text-gray-400 flex-shrink-0" />
+                            <span>{marker.stations?.length || 0} stations</span>
+                          </>
+                        ) : (
+                          <>
+                            <BarChart2 size={13} className="text-gray-400 flex-shrink-0" />
+                            <span>{marker.points?.length || 0} points</span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -480,7 +514,7 @@ const MapView = () => {
                       </Badge>
                       <Button
                         size="sm"
-                        onClick={() => navigate(`/level/${marker._id}`)}
+                        onClick={() => navigate(`/${marker.surveyCategory === 'traverse' ? 'traverse' : 'level'}/${marker._id}`)}
                         className="bg-yellow-500 hover:bg-yellow-600 text-white h-7 text-xs px-3"
                       >
                         View Details
