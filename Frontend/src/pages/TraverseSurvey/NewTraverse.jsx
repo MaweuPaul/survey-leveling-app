@@ -1,7 +1,762 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import { createTraverseSurvey, calculateTraverse } from '@/services/traverseService';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useToast } from '@/Hooks/use-toast';
+import {
+  Route,
+  Plus,
+  Trash2,
+  Save,
+  Loader2,
+  ArrowLeft,
+  Target,
+  Compass,
+  Info,
+  Database,
+  Map,
+} from 'lucide-react';
+import TraversePlot from './TraversePlot';
+
+const EMPTY_STATION = {
+  stationName: '',
+  stationType: 'traverse',
+  northing: '',
+  easting: '',
+  elevation: '',
+  instrumentHeight: '',
+  isKnownPoint: false,
+  remarks: '',
+};
+
+const EMPTY_OBSERVATION = {
+  fromStation: '',
+  toStation: '',
+  horizontalAngle: '',
+  azimuth: '',
+  horizontalDistance: '',
+  slopeDistance: '',
+  zenithAngle: '',
+  targetHeight: '',
+  remarks: '',
+};
 
 const NewTraverse = () => {
-  return <div>NewTraverse</div>;
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+
+  const [form, setForm] = useState({
+    name: '',
+    date: new Date().toISOString().split('T')[0],
+    location: '',
+    surveyor: '',
+    traverseType: 'closed',
+    angleUnit: 'degree',
+    distanceUnit: 'meter',
+    adjustmentMethod: 'compass',
+  });
+
+  const [stations, setStations] = useState([
+    { ...EMPTY_STATION, stationName: 'A', isKnownPoint: true, stationType: 'control' },
+    { ...EMPTY_STATION, stationName: 'B' },
+    { ...EMPTY_STATION, stationName: 'C' },
+  ]);
+
+  const [observations, setObservations] = useState([
+    { ...EMPTY_OBSERVATION, fromStation: 'A', toStation: 'B' },
+    { ...EMPTY_OBSERVATION, fromStation: 'B', toStation: 'C' },
+  ]);
+
+  const [previewCoords, setPreviewCoords] = useState([]);
+  const [calculatingPreview, setCalculatingPreview] = useState(false);
+
+  // ---------- Sample Data Presets ----------
+  const SAMPLE_DATA = {
+    closed: {
+      label: 'Closed Traverse (5 stations)',
+      form: {
+        name: 'Highway Route Survey',
+        date: new Date().toISOString().split('T')[0],
+        location: 'Nairobi - Thika Road',
+        surveyor: 'John Mwangi',
+        traverseType: 'closed',
+        angleUnit: 'degree',
+        distanceUnit: 'meter',
+        adjustmentMethod: 'compass',
+      },
+      stations: [
+        { stationName: 'A', stationType: 'control', easting: 1000, northing: 1000, elevation: 1620, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'BM on concrete pillar' },
+        { stationName: 'B', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.52, isKnownPoint: false, remarks: '' },
+        { stationName: 'C', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.48, isKnownPoint: false, remarks: '' },
+        { stationName: 'D', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.55, isKnownPoint: false, remarks: '' },
+        { stationName: 'E', stationType: 'control', easting: 1450.235, northing: 1678.412, elevation: 1635, instrumentHeight: 1.50, isKnownPoint: true, remarks: 'BM on culvert' },
+      ],
+      observations: [
+        { fromStation: 'A', toStation: 'B', horizontalAngle: 120.4525, azimuth: 45.3020, horizontalDistance: 185.340, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'B', toStation: 'C', horizontalAngle: 95.2810, azimuth: '', horizontalDistance: 210.875, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'C', toStation: 'D', horizontalAngle: 130.1145, azimuth: '', horizontalDistance: 178.640, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'D', toStation: 'E', horizontalAngle: 88.5230, azimuth: '', horizontalDistance: 225.190, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+      ],
+    },
+    loop: {
+      label: 'Loop Traverse (4 stations)',
+      form: {
+        name: 'Site Boundary Survey',
+        date: new Date().toISOString().split('T')[0],
+        location: 'Westlands, Nairobi',
+        surveyor: 'Grace Wanjiku',
+        traverseType: 'loop',
+        angleUnit: 'degree',
+        distanceUnit: 'meter',
+        adjustmentMethod: 'compass',
+      },
+      stations: [
+        { stationName: 'P1', stationType: 'control', easting: 500, northing: 500, elevation: 1680, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'Starting point' },
+        { stationName: 'P2', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.50, isKnownPoint: false, remarks: '' },
+        { stationName: 'P3', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.52, isKnownPoint: false, remarks: '' },
+        { stationName: 'P4', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.48, isKnownPoint: false, remarks: '' },
+      ],
+      observations: [
+        { fromStation: 'P1', toStation: 'P2', horizontalAngle: 90.0000, azimuth: 0.0000, horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P2', toStation: 'P3', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 150.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P3', toStation: 'P4', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P4', toStation: 'P1', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 150.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+      ],
+    },
+    open: {
+      label: 'Open Traverse (3 stations)',
+      form: {
+        name: 'Pipeline Route Survey',
+        date: new Date().toISOString().split('T')[0],
+        location: 'Kiambu County',
+        surveyor: 'David Ochieng',
+        traverseType: 'open',
+        angleUnit: 'degree',
+        distanceUnit: 'meter',
+        adjustmentMethod: 'none',
+      },
+      stations: [
+        { stationName: 'BM1', stationType: 'control', easting: 2000, northing: 3000, elevation: 1720, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'Benchmark nail on bridge' },
+        { stationName: 'TP1', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.50, isKnownPoint: false, remarks: '' },
+        { stationName: 'TP2', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.52, isKnownPoint: false, remarks: '' },
+      ],
+      observations: [
+        { fromStation: 'BM1', toStation: 'TP1', horizontalAngle: '', azimuth: 65.3045, horizontalDistance: 312.450, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'TP1', toStation: 'TP2', horizontalAngle: 145.2315, azimuth: '', horizontalDistance: 278.820, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+      ],
+    },
+  };
+
+  const loadSampleData = (key) => {
+    const sample = SAMPLE_DATA[key];
+    if (!sample) return;
+    setForm(sample.form);
+    setStations(sample.stations);
+    setObservations(sample.observations);
+    toast({ title: 'Sample Loaded', description: `Loaded: ${sample.label}` });
+  };
+
+  const updateForm = (field, value) => setForm((p) => ({ ...p, [field]: value }));
+
+  const updateStation = (index, field, value) => {
+    setStations((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const addStation = () => {
+    const nextLetter = String.fromCharCode(65 + stations.length);
+    setStations((p) => [...p, { ...EMPTY_STATION, stationName: nextLetter }]);
+    // Auto-add observation for new station
+    if (stations.length > 0) {
+      const lastStation = stations[stations.length - 1].stationName;
+      const nextName = String.fromCharCode(65 + stations.length);
+      setObservations((p) => [
+        ...p,
+        { ...EMPTY_OBSERVATION, fromStation: lastStation, toStation: nextName },
+      ]);
+    }
+  };
+
+  const removeStation = (index) => {
+    if (stations.length <= 2) return;
+    const removed = stations[index].stationName;
+    setStations((p) => p.filter((_, i) => i !== index));
+    setObservations((p) =>
+      p.filter((o) => o.fromStation !== removed && o.toStation !== removed)
+    );
+  };
+
+  const updateObservation = (index, field, value) => {
+    setObservations((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const addObservation = () => {
+    setObservations((p) => [...p, { ...EMPTY_OBSERVATION }]);
+  };
+
+  const removeObservation = (index) => {
+    if (observations.length <= 1) return;
+    setObservations((p) => p.filter((_, i) => i !== index));
+  };
+
+  // Live preview effect
+  React.useEffect(() => {
+    const runPreview = async () => {
+      const validStations = stations.filter((s) => s.stationName.trim() && s.easting !== '' && s.northing !== '');
+      const validObs = observations.filter((o) => o.fromStation.trim() && o.toStation.trim() && (o.horizontalDistance !== '' || o.slopeDistance !== ''));
+      
+      if (validStations.length >= 1 && validObs.length >= 1) {
+        setCalculatingPreview(true);
+        try {
+          const cleanedStations = stations.map((s) => ({
+            ...s,
+            northing: s.northing !== '' ? Number(s.northing) : undefined,
+            easting: s.easting !== '' ? Number(s.easting) : undefined,
+            elevation: s.elevation !== '' ? Number(s.elevation) : undefined,
+          }));
+
+          const cleanedObs = observations.map((o) => ({
+            ...o,
+            horizontalAngle: o.horizontalAngle !== '' ? Number(o.horizontalAngle) : undefined,
+            azimuth: o.azimuth !== '' ? Number(o.azimuth) : undefined,
+            horizontalDistance: o.horizontalDistance !== '' ? Number(o.horizontalDistance) : undefined,
+            slopeDistance: o.slopeDistance !== '' ? Number(o.slopeDistance) : undefined,
+          }));
+
+          const res = await calculateTraverse({
+            stations: cleanedStations,
+            observations: cleanedObs,
+            traverseType: form.traverseType,
+            angleUnit: form.angleUnit,
+            adjustmentMethod: form.adjustmentMethod,
+          });
+
+          if (res.success && res.data.calculatedCoordinates) {
+            setPreviewCoords(res.data.calculatedCoordinates);
+          } else {
+            setPreviewCoords([]);
+          }
+        } catch (e) {
+          // ignore preview errors quietly
+          setPreviewCoords([]);
+        } finally {
+          setCalculatingPreview(false);
+        }
+      } else {
+        setPreviewCoords([]);
+      }
+    };
+
+    // Debounce preview calculation to avoid spamming the backend while typing
+    const timeoutId = setTimeout(() => {
+      runPreview();
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [stations, observations, form.traverseType, form.angleUnit, form.adjustmentMethod]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) {
+      toast({ title: 'Error', description: 'Please enter a traverse name.', variant: 'destructive' });
+      return;
+    }
+
+    const validStations = stations.filter((s) => s.stationName.trim());
+    const validObs = observations.filter((o) => o.fromStation.trim() && o.toStation.trim());
+
+    if (validStations.length < 2) {
+      toast({ title: 'Error', description: 'At least 2 stations are required.', variant: 'destructive' });
+      return;
+    }
+
+    if (validObs.length < 1) {
+      toast({ title: 'Error', description: 'At least 1 observation is required.', variant: 'destructive' });
+      return;
+    }
+
+    // Clean numeric fields
+    const cleanedStations = validStations.map((s) => ({
+      ...s,
+      northing: s.northing !== '' ? Number(s.northing) : undefined,
+      easting: s.easting !== '' ? Number(s.easting) : undefined,
+      elevation: s.elevation !== '' ? Number(s.elevation) : undefined,
+      instrumentHeight: s.instrumentHeight !== '' ? Number(s.instrumentHeight) : 0,
+    }));
+
+    const cleanedObs = validObs.map((o) => ({
+      ...o,
+      horizontalAngle: o.horizontalAngle !== '' ? Number(o.horizontalAngle) : undefined,
+      azimuth: o.azimuth !== '' ? Number(o.azimuth) : undefined,
+      horizontalDistance: o.horizontalDistance !== '' ? Number(o.horizontalDistance) : undefined,
+      slopeDistance: o.slopeDistance !== '' ? Number(o.slopeDistance) : undefined,
+      zenithAngle: o.zenithAngle !== '' ? Number(o.zenithAngle) : undefined,
+      targetHeight: o.targetHeight !== '' ? Number(o.targetHeight) : 0,
+    }));
+
+    try {
+      setSaving(true);
+      await createTraverseSurvey({
+        ...form,
+        stations: cleanedStations,
+        observations: cleanedObs,
+      });
+      toast({ title: 'Success', description: 'Traverse survey created and calculated!' });
+      navigate('/traverse');
+    } catch (err) {
+      toast({
+        title: 'Error',
+        description: err.message || 'Failed to create traverse',
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="p-4 space-y-6 pb-10 max-w-6xl">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+              <Route className="text-yellow-500" size={24} />
+              New Traverse Survey
+            </h1>
+            <p className="text-gray-500 text-sm mt-1">
+              Enter stations, observations, and the survey will be calculated automatically
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative group">
+              <Button type="button" variant="outline" className="gap-2">
+                <Database size={16} /> Load Sample Data
+              </Button>
+              <div className="absolute right-0 top-full mt-1 w-56 bg-white border rounded-lg shadow-lg z-50 hidden group-hover:block">
+                {Object.entries(SAMPLE_DATA).map(([key, sample]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => loadSampleData(key)}
+                    className="block w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 first:rounded-t-lg last:rounded-b-lg"
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Button variant="outline" onClick={() => navigate('/traverse')}>
+              <ArrowLeft size={16} className="mr-2" /> Back
+            </Button>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Metadata */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Info size={16} className="text-yellow-500" />
+                Survey Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Survey Name *</label>
+                  <Input
+                    value={form.name}
+                    onChange={(e) => updateForm('name', e.target.value)}
+                    placeholder="e.g. Main Road Traverse"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Date</label>
+                  <Input
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => updateForm('date', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Location</label>
+                  <Input
+                    value={form.location}
+                    onChange={(e) => updateForm('location', e.target.value)}
+                    placeholder="e.g. Nairobi CBD"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Surveyor</label>
+                  <Input
+                    value={form.surveyor}
+                    onChange={(e) => updateForm('surveyor', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Traverse Type</label>
+                  <Select value={form.traverseType} onValueChange={(v) => updateForm('traverseType', v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="open">Open Traverse</SelectItem>
+                      <SelectItem value="closed">Closed Traverse</SelectItem>
+                      <SelectItem value="loop">Loop Traverse</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Adjustment Method</label>
+                  <Select value={form.adjustmentMethod} onValueChange={(v) => updateForm('adjustmentMethod', v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="compass">Compass (Bowditch)</SelectItem>
+                      <SelectItem value="transit">Transit</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Angle Unit</label>
+                  <Select value={form.angleUnit} onValueChange={(v) => updateForm('angleUnit', v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="degree">Degrees</SelectItem>
+                      <SelectItem value="gon">Gons (Grads)</SelectItem>
+                      <SelectItem value="radian">Radians</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Distance Unit</label>
+                  <Select value={form.distanceUnit} onValueChange={(v) => updateForm('distanceUnit', v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="meter">Meters</SelectItem>
+                      <SelectItem value="feet">Feet</SelectItem>
+                      <SelectItem value="yard">Yards</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Stations */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Target size={16} className="text-yellow-500" />
+                  Stations ({stations.length})
+                </CardTitle>
+                <Button type="button" variant="outline" size="sm" onClick={addStation}>
+                  <Plus size={14} className="mr-1" /> Add
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-gray-500 border-b">
+                      <th className="pb-2 pr-2">Name</th>
+                      <th className="pb-2 pr-2">Type</th>
+                      <th className="pb-2 pr-2">Easting</th>
+                      <th className="pb-2 pr-2">Northing</th>
+                      <th className="pb-2 pr-2">Elevation</th>
+                      <th className="pb-2 pr-2">Known?</th>
+                      <th className="pb-2 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stations.map((station, i) => (
+                      <tr key={i} className="border-b last:border-0">
+                        <td className="py-2 pr-2">
+                          <Input
+                            value={station.stationName}
+                            onChange={(e) => updateStation(i, 'stationName', e.target.value)}
+                            className="w-20 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <select
+                            value={station.stationType}
+                            onChange={(e) => updateStation(i, 'stationType', e.target.value)}
+                            className="h-8 text-xs border rounded px-1"
+                          >
+                            <option value="control">Control</option>
+                            <option value="traverse">Traverse</option>
+                            <option value="sideshot">Sideshot</option>
+                          </select>
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={station.easting}
+                            onChange={(e) => updateStation(i, 'easting', e.target.value)}
+                            placeholder="E"
+                            className="w-28 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={station.northing}
+                            onChange={(e) => updateStation(i, 'northing', e.target.value)}
+                            placeholder="N"
+                            className="w-28 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={station.elevation}
+                            onChange={(e) => updateStation(i, 'elevation', e.target.value)}
+                            placeholder="H"
+                            className="w-24 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2 text-center">
+                          <input
+                            type="checkbox"
+                            checked={station.isKnownPoint}
+                            onChange={(e) => updateStation(i, 'isKnownPoint', e.target.checked)}
+                            className="accent-yellow-500"
+                          />
+                        </td>
+                        <td className="py-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeStation(i)}
+                            disabled={stations.length <= 2}
+                            className="h-7 w-7"
+                          >
+                            <Trash2 size={14} className="text-red-400" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Observations */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Compass size={16} className="text-yellow-500" />
+                  Observations ({observations.length})
+                </CardTitle>
+                <Button type="button" variant="outline" size="sm" onClick={addObservation}>
+                  <Plus size={14} className="mr-1" /> Add
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-gray-500 border-b">
+                      <th className="pb-2 pr-2">From</th>
+                      <th className="pb-2 pr-2">To</th>
+                      <th className="pb-2 pr-2">Angle (°)</th>
+                      <th className="pb-2 pr-2">Azimuth (°)</th>
+                      <th className="pb-2 pr-2">H. Distance</th>
+                      <th className="pb-2 pr-2">S. Distance</th>
+                      <th className="pb-2 pr-2">Zenith</th>
+                      <th className="pb-2 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {observations.map((obs, i) => (
+                      <tr key={i} className="border-b last:border-0">
+                        <td className="py-2 pr-2">
+                          <select
+                            value={obs.fromStation}
+                            onChange={(e) => updateObservation(i, 'fromStation', e.target.value)}
+                            className="h-8 text-xs border rounded px-1 w-20"
+                          >
+                            <option value="">--</option>
+                            {stations.map((s) => (
+                              <option key={s.stationName} value={s.stationName}>
+                                {s.stationName}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-2 pr-2">
+                          <select
+                            value={obs.toStation}
+                            onChange={(e) => updateObservation(i, 'toStation', e.target.value)}
+                            className="h-8 text-xs border rounded px-1 w-20"
+                          >
+                            <option value="">--</option>
+                            {stations.map((s) => (
+                              <option key={s.stationName} value={s.stationName}>
+                                {s.stationName}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={obs.horizontalAngle}
+                            onChange={(e) => updateObservation(i, 'horizontalAngle', e.target.value)}
+                            className="w-24 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={obs.azimuth}
+                            onChange={(e) => updateObservation(i, 'azimuth', e.target.value)}
+                            className="w-24 h-8 text-xs"
+                            placeholder={i === 0 ? 'Start az.' : ''}
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={obs.horizontalDistance}
+                            onChange={(e) => updateObservation(i, 'horizontalDistance', e.target.value)}
+                            className="w-24 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={obs.slopeDistance}
+                            onChange={(e) => updateObservation(i, 'slopeDistance', e.target.value)}
+                            className="w-24 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Input
+                            type="number"
+                            step="any"
+                            value={obs.zenithAngle}
+                            onChange={(e) => updateObservation(i, 'zenithAngle', e.target.value)}
+                            className="w-24 h-8 text-xs"
+                          />
+                        </td>
+                        <td className="py-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeObservation(i)}
+                            disabled={observations.length <= 1}
+                            className="h-7 w-7"
+                          >
+                            <Trash2 size={14} className="text-red-400" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Map Preview */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Map size={16} className="text-yellow-500" />
+                  Live Map Preview
+                </CardTitle>
+                {calculatingPreview && <Loader2 size={16} className="text-gray-400 animate-spin" />}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {previewCoords.length > 0 ? (
+                <TraversePlot stations={stations} calculatedCoords={previewCoords} />
+              ) : (
+                <div className="flex flex-col items-center justify-center p-12 bg-gray-50 rounded border border-dashed text-gray-400">
+                  <Map size={32} className="mb-2 opacity-50" />
+                  <p className="text-sm">Enter coordinates and distances to see preview</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Info callout */}
+          <Card className="bg-blue-50 border-blue-200">
+            <CardContent className="py-4 flex items-start gap-3">
+              <Info size={20} className="text-blue-500 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-blue-800 space-y-2">
+                <p className="font-semibold text-base">How Live Preview Works</p>
+                <p>
+                  As you enter your <strong>Stations</strong> and <strong>Observations</strong>, the system quietly calculates the traverse path in the background. It waits 500ms after you stop typing to prevent lag.
+                </p>
+                <ul className="list-disc list-inside space-y-1 ml-1 text-blue-750">
+                  <li>You must have at least <strong>1 known Control Station</strong> with coordinates (Easting/Northing).</li>
+                  <li>You need at least <strong>1 Observation</strong> (Angle and Distance) connecting two valid stations.</li>
+                  <li>The preview runs the exact same complex math (Bowditch/Transit) as a real survey, but <strong>does not save anything</strong> to the database until you hit 'Save & Calculate'.</li>
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Submit */}
+          <div className="flex items-center gap-3">
+            <Button
+              type="submit"
+              disabled={saving}
+              className="bg-yellow-500 hover:bg-yellow-600 text-white"
+            >
+              {saving ? (
+                <Loader2 size={16} className="mr-2 animate-spin" />
+              ) : (
+                <Save size={16} className="mr-2" />
+              )}
+              Save & Calculate
+            </Button>
+            <Button type="button" variant="outline" onClick={() => navigate('/traverse')}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </div>
+    </DashboardLayout>
+  );
 };
 
 export default NewTraverse;

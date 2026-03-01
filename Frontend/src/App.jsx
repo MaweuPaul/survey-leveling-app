@@ -26,11 +26,20 @@ const LongitudinalProfileDetail = lazy(() =>
   import('./pages/Levellingsurvey/LongitudinalProfileDetail')
 );
 const CrossectionProfile = lazy(() =>
-  import('./pages/Levellingsurvey/cross-sections')
+  import('./pages/Levellingsurvey/crossections/cross-sections')
+);
+const ViewCrossectionProfile = lazy(() =>
+  import('./pages/Levellingsurvey/crossections/viewCrossection')
 );
 const LevellingWithCrossSectionsGuide = lazy(() =>
   import('./pages/Help/LevellingWithCrossSectionsGuide')
 );
+const MapView = lazy(() => import('./pages/Levellingsurvey/MapView'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Settings = lazy(() => import('./pages/Settings'));
+const TraverseList = lazy(() => import('./pages/TraverseSurvey/TraverseList'));
+const NewTraverse = lazy(() => import('./pages/TraverseSurvey/NewTraverse'));
+const ViewTraverse = lazy(() => import('./pages/TraverseSurvey/ViewTraverse'));
 const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 
@@ -108,6 +117,74 @@ function App() {
           }
         />
 
+        {/* Map View */}
+        <Route
+          path="/map"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <MapView />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Analytics */}
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <Analytics />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Settings */}
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <Settings />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Traverse Survey routes */}
+        <Route
+          path="/traverse"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <TraverseList />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/traverse/new"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <NewTraverse />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/traverse/:traverseId"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <ViewTraverse />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+
         {/* Help and guides routes */}
         <Route
           path="/help/cross-sections-guide"
@@ -168,6 +245,16 @@ function App() {
               <ProtectedRoute>
                 <Suspense fallback={<LoadingSpinner />}>
                   <CrossectionProfile />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="cross-sections/:surveyId"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<LoadingSpinner />}>
+                  <ViewCrossectionProfile />
                 </Suspense>
               </ProtectedRoute>
             }

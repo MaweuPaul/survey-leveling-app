@@ -67,7 +67,7 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
 
   // Filter centerline points for main calculations
   const centerlinePoints = calculatedPoints.filter(
-    (p) => p.crossSectionType === 'center' || !p.crossSectionType
+    (p) => p.crossSectionType === 'center' || !p.crossSectionType,
   );
 
   // Calculate sums (only include centerline points in totals)
@@ -110,7 +110,7 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     ) {
       // Calculate RL using previous HoC and current FS
       current.reducedLevel = Number(
-        (currentHoC - current.foreSight).toFixed(3)
+        (currentHoC - current.foreSight).toFixed(3),
       );
 
       // Calculate new HoC using this RL and current BS
@@ -126,11 +126,11 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     else if (currentHoC !== null) {
       if (current.foreSight !== null) {
         current.reducedLevel = Number(
-          (currentHoC - current.foreSight).toFixed(3)
+          (currentHoC - current.foreSight).toFixed(3),
         );
       } else if (current.intermediateSight !== null) {
         current.reducedLevel = Number(
-          (currentHoC - current.intermediateSight).toFixed(3)
+          (currentHoC - current.intermediateSight).toFixed(3),
         );
       }
     }
@@ -156,7 +156,7 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       // Find centerline points at the same station
       const centerPoints =
         stationGroups[current.stationName]?.filter(
-          (p) => p.crossSectionType === 'center' || !p.crossSectionType
+          (p) => p.crossSectionType === 'center' || !p.crossSectionType,
         ) || [];
 
       // First try to find a center point with IS value
@@ -175,7 +175,7 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
           const heightDifference =
             centerPoint.intermediateSight - current.intermediateSight;
           current.reducedLevel = Number(
-            (centerPoint.reducedLevel + heightDifference).toFixed(3)
+            (centerPoint.reducedLevel + heightDifference).toFixed(3),
           );
         } else {
           // If IS values aren't available, use center's RL
@@ -222,10 +222,10 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       crossSections: {
         stations: Object.keys(stationGroups).length,
         leftPoints: calculatedPoints.filter(
-          (p) => p.crossSectionType === 'left'
+          (p) => p.crossSectionType === 'left',
         ).length,
         rightPoints: calculatedPoints.filter(
-          (p) => p.crossSectionType === 'right'
+          (p) => p.crossSectionType === 'right',
         ).length,
       },
     },
