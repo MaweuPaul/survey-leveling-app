@@ -108,7 +108,12 @@ const traverseSurveySchema = new Schema(
       type: String,
       trim: true,
     },
-    instrumentId: {
+    coordinateSystem: {
+      type: String,
+      default: 'local', // 'local' or EPSG code like 'EPSG:32737'
+      trim: true,
+    },
+    equipment: {
       type: Schema.Types.ObjectId,
       ref: 'Instrument',
     },

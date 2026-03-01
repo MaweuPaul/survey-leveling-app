@@ -66,6 +66,7 @@ const NewTraverse = () => {
     traverseType: 'closed',
     angleUnit: 'degree',
     distanceUnit: 'meter',
+    coordinateSystem: 'local',
     adjustmentMethod: 'compass',
   });
 
@@ -86,76 +87,79 @@ const NewTraverse = () => {
   // ---------- Sample Data Presets ----------
   const SAMPLE_DATA = {
     closed: {
-      label: 'Closed Traverse (5 stations)',
+      label: 'Nairobi CBD (Closed Traverse - 5 stations)',
       form: {
-        name: 'Highway Route Survey',
+        name: 'City Hall Expansion Project',
         date: new Date().toISOString().split('T')[0],
-        location: 'Nairobi - Thika Road',
-        surveyor: 'John Mwangi',
+        location: 'Nairobi CBD',
+        surveyor: 'Grace Wanjiku',
         traverseType: 'closed',
         angleUnit: 'degree',
         distanceUnit: 'meter',
+        coordinateSystem: 'EPSG:32737',
         adjustmentMethod: 'compass',
       },
       stations: [
-        { stationName: 'A', stationType: 'control', easting: 1000, northing: 1000, elevation: 1620, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'BM on concrete pillar' },
+        { stationName: 'A', stationType: 'control', easting: 257600.000, northing: 9857000.000, elevation: 1620, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'Start BM' },
         { stationName: 'B', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.52, isKnownPoint: false, remarks: '' },
         { stationName: 'C', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.48, isKnownPoint: false, remarks: '' },
         { stationName: 'D', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.55, isKnownPoint: false, remarks: '' },
-        { stationName: 'E', stationType: 'control', easting: 1450.235, northing: 1678.412, elevation: 1635, instrumentHeight: 1.50, isKnownPoint: true, remarks: 'BM on culvert' },
+        { stationName: 'E', stationType: 'control', easting: 257800.000, northing: 9857000.000, elevation: 1635, instrumentHeight: 1.50, isKnownPoint: true, remarks: 'End BM' },
       ],
       observations: [
-        { fromStation: 'A', toStation: 'B', horizontalAngle: 120.4525, azimuth: 45.3020, horizontalDistance: 185.340, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'B', toStation: 'C', horizontalAngle: 95.2810, azimuth: '', horizontalDistance: 210.875, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'C', toStation: 'D', horizontalAngle: 130.1145, azimuth: '', horizontalDistance: 178.640, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'D', toStation: 'E', horizontalAngle: 88.5230, azimuth: '', horizontalDistance: 225.190, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'A', toStation: 'B', horizontalAngle: 0, azimuth: 90.0000, horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'B', toStation: 'C', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'C', toStation: 'D', horizontalAngle: 270.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'D', toStation: 'E', horizontalAngle: 270.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
       ],
     },
     loop: {
-      label: 'Loop Traverse (4 stations)',
+      label: 'Mombasa Port (Loop Traverse - 4 stations)',
       form: {
-        name: 'Site Boundary Survey',
+        name: 'Warehouse Boundary Control',
         date: new Date().toISOString().split('T')[0],
-        location: 'Westlands, Nairobi',
-        surveyor: 'Grace Wanjiku',
+        location: 'Kilindini, Mombasa',
+        surveyor: 'John Mwangi',
         traverseType: 'loop',
         angleUnit: 'degree',
         distanceUnit: 'meter',
+        coordinateSystem: 'EPSG:32737',
         adjustmentMethod: 'compass',
       },
       stations: [
-        { stationName: 'P1', stationType: 'control', easting: 500, northing: 500, elevation: 1680, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'Starting point' },
+        { stationName: 'P1', stationType: 'control', easting: 574171.750, northing: 9553033.810, elevation: 15, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'NW Corner' },
         { stationName: 'P2', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.50, isKnownPoint: false, remarks: '' },
         { stationName: 'P3', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.52, isKnownPoint: false, remarks: '' },
         { stationName: 'P4', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.48, isKnownPoint: false, remarks: '' },
       ],
       observations: [
-        { fromStation: 'P1', toStation: 'P2', horizontalAngle: 90.0000, azimuth: 0.0000, horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'P2', toStation: 'P3', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 150.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'P3', toStation: 'P4', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'P4', toStation: 'P1', horizontalAngle: 90.0000, azimuth: '', horizontalDistance: 150.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P1', toStation: 'P2', horizontalAngle: 0, azimuth: 0.0000, horizontalDistance: 200.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P2', toStation: 'P3', horizontalAngle: 270.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P3', toStation: 'P4', horizontalAngle: 270.0000, azimuth: '', horizontalDistance: 200.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'P4', toStation: 'P1', horizontalAngle: 270.0000, azimuth: '', horizontalDistance: 100.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
       ],
     },
     open: {
-      label: 'Open Traverse (3 stations)',
+      label: 'Kisumu Pipeline (Open Traverse - 3 stations)',
       form: {
-        name: 'Pipeline Route Survey',
+        name: 'Sewer Line Topo Extension',
         date: new Date().toISOString().split('T')[0],
-        location: 'Kiambu County',
+        location: 'Victoria Basin, Kisumu',
         surveyor: 'David Ochieng',
         traverseType: 'open',
         angleUnit: 'degree',
         distanceUnit: 'meter',
+        coordinateSystem: 'EPSG:32736',
         adjustmentMethod: 'none',
       },
       stations: [
-        { stationName: 'BM1', stationType: 'control', easting: 2000, northing: 3000, elevation: 1720, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'Benchmark nail on bridge' },
+        { stationName: 'BM1', stationType: 'control', easting: 696060.000, northing: 9988600.000, elevation: 1130, instrumentHeight: 1.55, isKnownPoint: true, remarks: 'Primary Control' },
         { stationName: 'TP1', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.50, isKnownPoint: false, remarks: '' },
         { stationName: 'TP2', stationType: 'traverse', easting: '', northing: '', elevation: '', instrumentHeight: 1.52, isKnownPoint: false, remarks: '' },
       ],
       observations: [
-        { fromStation: 'BM1', toStation: 'TP1', horizontalAngle: '', azimuth: 65.3045, horizontalDistance: 312.450, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
-        { fromStation: 'TP1', toStation: 'TP2', horizontalAngle: 145.2315, azimuth: '', horizontalDistance: 278.820, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'BM1', toStation: 'TP1', horizontalAngle: '', azimuth: 45.0000, horizontalDistance: 200.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
+        { fromStation: 'TP1', toStation: 'TP2', horizontalAngle: 270.0000, azimuth: '', horizontalDistance: 200.000, slopeDistance: '', zenithAngle: '', targetHeight: 1.50, remarks: '' },
       ],
     },
   };
@@ -248,7 +252,9 @@ const NewTraverse = () => {
             observations: cleanedObs,
             traverseType: form.traverseType,
             angleUnit: form.angleUnit,
+            distanceUnit: form.distanceUnit,
             adjustmentMethod: form.adjustmentMethod,
+            coordinateSystem: form.coordinateSystem,
           });
 
           if (res.success && res.data.calculatedCoordinates) {
@@ -456,6 +462,19 @@ const NewTraverse = () => {
                       <SelectItem value="meter">Meters</SelectItem>
                       <SelectItem value="feet">Feet</SelectItem>
                       <SelectItem value="yard">Yards</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Coordinate System</label>
+                  <Select value={form.coordinateSystem} onValueChange={(v) => updateForm('coordinateSystem', v)}>
+                    <SelectTrigger><SelectValue placeholder="Select system..." /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="local">Local Grid (No Map)</SelectItem>
+                      <SelectItem value="EPSG:32736">UTM Zone 36S</SelectItem>
+                      <SelectItem value="EPSG:32737">UTM Zone 37S</SelectItem>
+                      <SelectItem value="EPSG:32636">UTM Zone 36N</SelectItem>
+                      <SelectItem value="EPSG:32637">UTM Zone 37N</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -707,7 +726,7 @@ const NewTraverse = () => {
             </CardHeader>
             <CardContent>
               {previewCoords.length > 0 ? (
-                <TraversePlot stations={stations} calculatedCoords={previewCoords} />
+                <TraversePlot stations={stations} calculatedCoords={previewCoords} coordinateSystem={form.coordinateSystem} />
               ) : (
                 <div className="flex flex-col items-center justify-center p-12 bg-gray-50 rounded border border-dashed text-gray-400">
                   <Map size={32} className="mb-2 opacity-50" />

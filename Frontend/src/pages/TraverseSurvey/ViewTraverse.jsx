@@ -161,7 +161,7 @@ const ViewTraverse = () => {
                 {ADJ_LABELS[survey.adjustmentMethod] || 'None'}
               </p>
               <p className="text-xs text-gray-400 mt-0.5">
-                Angles: {survey.angleUnit || 'degree'}
+                Angles: {survey.angleUnit || 'degree'} &bull; CRS: {survey.coordinateSystem || 'local'}
               </p>
             </CardContent>
           </Card>
@@ -177,7 +177,7 @@ const ViewTraverse = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <TraversePlot stations={survey.stations} />
+              <TraversePlot stations={survey.stations} coordinateSystem={survey.coordinateSystem} />
             </CardContent>
           </Card>
         )}

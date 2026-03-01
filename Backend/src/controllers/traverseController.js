@@ -17,6 +17,7 @@ export const traverseController = {
         stations,
         observations,
         adjustmentMethod,
+        coordinateSystem,
       } = req.body;
 
       // Validation
@@ -86,6 +87,7 @@ export const traverseController = {
         observations,
         closure,
         adjustmentMethod: adjustmentMethod || 'none',
+        coordinateSystem: coordinateSystem || 'local',
         isAdjusted,
         createdBy: req.user.id,
       });
@@ -145,6 +147,7 @@ export const traverseController = {
         stations,
         observations,
         adjustmentMethod,
+        coordinateSystem,
       } = req.body;
 
       // Recalculate if stations/observations changed
@@ -190,6 +193,7 @@ export const traverseController = {
       if (stations) traverseSurvey.stations = stations;
       if (observations) traverseSurvey.observations = observations;
       if (adjustmentMethod) traverseSurvey.adjustmentMethod = adjustmentMethod;
+      if (coordinateSystem) traverseSurvey.coordinateSystem = coordinateSystem;
       traverseSurvey.closure = closure;
       traverseSurvey.isAdjusted = isAdjusted;
 
