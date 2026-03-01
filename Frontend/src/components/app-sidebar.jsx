@@ -24,9 +24,14 @@ import {
   Users,
   FileText,
   Ruler,
+  FolderOpen,
+  Moon,
+  Sun,
+  Route,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/Hooks/useAuth';
+import { useTheme } from '@/contexts/ThemeContext';
 import { useState } from 'react';
 
 export function AppSidebar() {
@@ -34,10 +39,12 @@ export function AppSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logoutUser } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [expandedItems, setExpandedItems] = useState({
     levels: location.pathname.startsWith('/level'),
     traverse: location.pathname.startsWith('/traverse'),
     help: location.pathname.startsWith('/help'),
+    projects: location.pathname.startsWith('/projects'),
   });
 
   const toggleExpand = (itemId, e) => {
@@ -115,14 +122,14 @@ export function AppSidebar() {
     },
     {
       id: 'traverse',
-      icon: <LineChart size={18} />,
+      icon: <Route size={18} />,
       label: 'Traverse Surveys',
       path: '/traverse',
       hasChildren: true,
       children: [
         {
           id: 'view-all',
-          icon: <LineChart size={16} />,
+          icon: <Route size={16} />,
           label: 'View All',
           path: '/traverse',
         },
@@ -131,6 +138,27 @@ export function AppSidebar() {
           icon: <Plus size={16} />,
           label: 'New Traverse',
           path: '/traverse/new',
+        },
+      ],
+    },
+    {
+      id: 'projects',
+      icon: <FolderOpen size={18} />,
+      label: 'Projects',
+      path: '/projects',
+      hasChildren: true,
+      children: [
+        {
+          id: 'projects-list',
+          icon: <FolderOpen size={16} />,
+          label: 'All Projects',
+          path: '/projects',
+        },
+        {
+          id: 'new-project',
+          icon: <Plus size={16} />,
+          label: 'New Project',
+          path: '/projects/new',
         },
       ],
     },
@@ -298,6 +326,20 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="mt-auto p-4 border-t border-gray-200">
+        {/* Dark mode toggle */}
+        <div className="flex items-center justify-between mb-3">
+          {(!collapsed || isMobile) && (
+            <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Appearance</span>
+          )}
+          <button
+            onClick={toggleTheme}
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-500 hover:text-yellow-500 transition-colors"
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        </div>
+
         <div className="flex items-center justify-between">
           {!collapsed || isMobile ? (
             <>
