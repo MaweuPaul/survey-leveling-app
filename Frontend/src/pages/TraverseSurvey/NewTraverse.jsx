@@ -27,8 +27,10 @@ import {
   Info,
   Database,
   Map,
+  Upload,
 } from 'lucide-react';
 import TraversePlot from './TraversePlot';
+import ImportCSV from '@/components/ImportCSV';
 
 const EMPTY_STATION = {
   stationName: '',
@@ -83,6 +85,7 @@ const NewTraverse = () => {
 
   const [previewCoords, setPreviewCoords] = useState([]);
   const [calculatingPreview, setCalculatingPreview] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   // ---------- Sample Data Presets ----------
   const SAMPLE_DATA = {
@@ -269,6 +272,13 @@ const NewTraverse = () => {
     toast({ title: 'Sample Loaded', description: `Loaded: ${sample.label}` });
   };
 
+  const handleCSVImport = ({ stations: importedStations, observations: importedObs }) => {
+    setStations(importedStations);
+    setObservations(importedObs);
+    setShowImport(false);
+    toast({ title: 'CSV Imported', description: `${importedStations.length} stations loaded from file` });
+  };
+
   const updateForm = (field, value) => setForm((p) => ({ ...p, [field]: value }));
 
   const updateStation = (index, field, value) => {
@@ -451,6 +461,9 @@ const NewTraverse = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" className="gap-2" onClick={() => setShowImport(v => !v)}>
+              <Upload size={16} /> Import CSV
+            </Button>
             <div className="relative group">
               <Button type="button" variant="outline" className="gap-2">
                 <Database size={16} /> Load Sample Data
@@ -473,6 +486,21 @@ const NewTraverse = () => {
             </Button>
           </div>
         </div>
+
+        {/* CSV Import Panel */}
+        {showImport && (
+          <Card className="border-yellow-200 bg-yellow-50/40">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Upload size={14} className="text-yellow-500" />
+                Import from Total Station CSV
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ImportCSV onImport={handleCSVImport} />
+            </CardContent>
+          </Card>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Metadata */}
