@@ -4,7 +4,11 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-const Select = SelectPrimitive.Root
+// Patch Select to prevent React 19 Minified Error #185 when value is undefined
+const Select = React.forwardRef(({ value, ...props }, ref) => (
+  <SelectPrimitive.Root value={value ?? ""} {...props} />
+))
+Select.displayName = SelectPrimitive.Root.displayName
 
 const SelectGroup = SelectPrimitive.Group
 
