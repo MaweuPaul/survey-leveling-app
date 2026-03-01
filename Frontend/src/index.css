@@ -85,8 +85,41 @@
     --sidebar-accent-foreground: 240 4.8% 95.9%;
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+    --background: 222 47% 5%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 8%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 8%;
+    --popover-foreground: 210 40% 98%;
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --muted: 217 33% 13%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 98%;
   }
 }
+
+/* Dark mode body and page overrides */
+.dark body,
+html.dark {
+  background-color: hsl(222, 47%, 5%);
+  color: hsl(210, 40%, 98%);
+}
+
+.dark .bg-white { background-color: hsl(222, 47%, 8%) !important; }
+.dark .bg-gray-50 { background-color: hsl(222, 47%, 6%) !important; }
+.dark .bg-gray-100 { background-color: hsl(222, 47%, 10%) !important; }
+.dark .text-gray-900 { color: hsl(210, 40%, 95%) !important; }
+.dark .text-gray-700 { color: hsl(210, 30%, 80%) !important; }
+.dark .text-gray-600 { color: hsl(210, 25%, 70%) !important; }
+.dark .text-gray-500 { color: hsl(210, 20%, 60%) !important; }
+.dark .text-gray-400 { color: hsl(210, 15%, 50%) !important; }
+.dark .border { border-color: hsl(217, 33%, 17%) !important; }
+.dark .border-b { border-bottom-color: hsl(217, 33%, 17%) !important; }
+.dark .border-gray-200 { border-color: hsl(217, 33%, 17%) !important; }
+.dark .hover\:bg-gray-50:hover { background-color: hsl(222, 47%, 10%) !important; }
+
 
 /* date picker */
 .react-datepicker-wrapper {
