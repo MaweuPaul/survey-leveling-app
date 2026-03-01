@@ -1,0 +1,1258 @@
+{
+  "nairobi": {
+    "stations": [
+      {
+        "stationName": "S1",
+        "stationType": "control",
+        "easting": "258400.000",
+        "northing": "9857000.000",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": true,
+        "remarks": ""
+      },
+      {
+        "stationName": "S2",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S3",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S4",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S5",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S6",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S7",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S8",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S9",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S10",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S11",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S12",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S13",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S14",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S15",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S16",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S17",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S18",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S19",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "S20",
+        "stationType": "control",
+        "easting": "258360.845",
+        "northing": "9856752.786",
+        "elevation": 1620,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": true,
+        "remarks": ""
+      }
+    ],
+    "observations": [
+      {
+        "fromStation": "S1",
+        "toStation": "S2",
+        "horizontalAngle": 0,
+        "azimuth": 351,
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S2",
+        "toStation": "S3",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S3",
+        "toStation": "S4",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S4",
+        "toStation": "S5",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S5",
+        "toStation": "S6",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S6",
+        "toStation": "S7",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S7",
+        "toStation": "S8",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S8",
+        "toStation": "S9",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S9",
+        "toStation": "S10",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S10",
+        "toStation": "S11",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S11",
+        "toStation": "S12",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S12",
+        "toStation": "S13",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S13",
+        "toStation": "S14",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S14",
+        "toStation": "S15",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S15",
+        "toStation": "S16",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S16",
+        "toStation": "S17",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S17",
+        "toStation": "S18",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S18",
+        "toStation": "S19",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "S19",
+        "toStation": "S20",
+        "horizontalAngle": 162,
+        "azimuth": "",
+        "horizontalDistance": 250.295,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      }
+    ]
+  },
+  "mombasa": {
+    "stations": [
+      {
+        "stationName": "M1",
+        "stationType": "control",
+        "easting": "574170.000",
+        "northing": "9553030.000",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": true,
+        "remarks": ""
+      },
+      {
+        "stationName": "M2",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M3",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M4",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M5",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M6",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M7",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M8",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M9",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M10",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M11",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M12",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M13",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M14",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M15",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M16",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M17",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M18",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M19",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "M20",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 15,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      }
+    ],
+    "observations": [
+      {
+        "fromStation": "M1",
+        "toStation": "M2",
+        "horizontalAngle": 90,
+        "azimuth": 90,
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M2",
+        "toStation": "M3",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M3",
+        "toStation": "M4",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M4",
+        "toStation": "M5",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M5",
+        "toStation": "M6",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M6",
+        "toStation": "M7",
+        "horizontalAngle": 90,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M7",
+        "toStation": "M8",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M8",
+        "toStation": "M9",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M9",
+        "toStation": "M10",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M10",
+        "toStation": "M11",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M11",
+        "toStation": "M12",
+        "horizontalAngle": 90,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M12",
+        "toStation": "M13",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M13",
+        "toStation": "M14",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M14",
+        "toStation": "M15",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M15",
+        "toStation": "M16",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M16",
+        "toStation": "M17",
+        "horizontalAngle": 90,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M17",
+        "toStation": "M18",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M18",
+        "toStation": "M19",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M19",
+        "toStation": "M20",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "M20",
+        "toStation": "M1",
+        "horizontalAngle": 180,
+        "azimuth": "",
+        "horizontalDistance": 400,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      }
+    ]
+  },
+  "kisumu": {
+    "stations": [
+      {
+        "stationName": "K1",
+        "stationType": "control",
+        "easting": "696000.000",
+        "northing": "9988000.000",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": true,
+        "remarks": ""
+      },
+      {
+        "stationName": "K2",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K3",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K4",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K5",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K6",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K7",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K8",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K9",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K10",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K11",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K12",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K13",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K14",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K15",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K16",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K17",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K18",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K19",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      },
+      {
+        "stationName": "K20",
+        "stationType": "traverse",
+        "easting": "",
+        "northing": "",
+        "elevation": 1130,
+        "instrumentHeight": 1.5,
+        "isKnownPoint": false,
+        "remarks": ""
+      }
+    ],
+    "observations": [
+      {
+        "fromStation": "K1",
+        "toStation": "K2",
+        "horizontalAngle": "",
+        "azimuth": 39.8393,
+        "horizontalDistance": 312.189,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K2",
+        "toStation": "K3",
+        "horizontalAngle": 188.012,
+        "azimuth": "",
+        "horizontalDistance": 269.758,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K3",
+        "toStation": "K4",
+        "horizontalAngle": 200.8399,
+        "azimuth": "",
+        "horizontalDistance": 214.676,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K4",
+        "toStation": "K5",
+        "horizontalAngle": 213.7432,
+        "azimuth": "",
+        "horizontalDistance": 204.804,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K5",
+        "toStation": "K6",
+        "horizontalAngle": 205.4151,
+        "azimuth": "",
+        "horizontalDistance": 253.285,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K6",
+        "toStation": "K7",
+        "horizontalAngle": 190.9776,
+        "azimuth": "",
+        "horizontalDistance": 303.797,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K7",
+        "toStation": "K8",
+        "horizontalAngle": 182.056,
+        "azimuth": "",
+        "horizontalDistance": 317.005,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K8",
+        "toStation": "K9",
+        "horizontalAngle": 174.5448,
+        "azimuth": "",
+        "horizontalDistance": 284.979,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K9",
+        "toStation": "K10",
+        "horizontalAngle": 163.4629,
+        "azimuth": "",
+        "horizontalDistance": 228.43,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K10",
+        "toStation": "K11",
+        "horizontalAngle": 148.4461,
+        "azimuth": "",
+        "horizontalDistance": 200.216,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K11",
+        "toStation": "K12",
+        "horizontalAngle": 150.3106,
+        "azimuth": "",
+        "horizontalDistance": 236.751,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K12",
+        "toStation": "K13",
+        "horizontalAngle": 165.5413,
+        "azimuth": "",
+        "horizontalDistance": 292.225,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K13",
+        "toStation": "K14",
+        "horizontalAngle": 175.7786,
+        "azimuth": "",
+        "horizontalDistance": 318.027,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K14",
+        "toStation": "K15",
+        "horizontalAngle": 183.1857,
+        "azimuth": "",
+        "horizontalDistance": 298.013,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K15",
+        "toStation": "K16",
+        "horizontalAngle": 192.7577,
+        "azimuth": "",
+        "horizontalDistance": 244.422,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K16",
+        "toStation": "K17",
+        "horizontalAngle": 207.7728,
+        "azimuth": "",
+        "horizontalDistance": 201.642,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K17",
+        "toStation": "K18",
+        "horizontalAngle": 212.8259,
+        "azimuth": "",
+        "horizontalDistance": 221.603,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K18",
+        "toStation": "K19",
+        "horizontalAngle": 198.4975,
+        "azimuth": "",
+        "horizontalDistance": 278.065,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      },
+      {
+        "fromStation": "K19",
+        "toStation": "K20",
+        "horizontalAngle": 186.6105,
+        "azimuth": "",
+        "horizontalDistance": 315.211,
+        "slopeDistance": "",
+        "zenithAngle": "",
+        "targetHeight": 1.5,
+        "remarks": ""
+      }
+    ]
+  }
+}
