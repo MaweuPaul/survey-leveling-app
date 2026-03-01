@@ -222,8 +222,9 @@ const adjustTransit = (coordDiffs, closure) => {
 const calculateCoordinates = (stations, adjustedDiffs, observations) => {
   const coords = [];
   const firstStation = stations[0];
-  let currentE = firstStation?.easting || 0;
-  let currentN = firstStation?.northing || 0;
+  // Parse as numbers — empty string '' coerces to 0 with Number()
+  let currentE = Number(firstStation?.easting) || 0;
+  let currentN = Number(firstStation?.northing) || 0;
 
   // First station
   coords.push({
@@ -244,6 +245,14 @@ const calculateCoordinates = (stations, adjustedDiffs, observations) => {
       (s) => s.stationName === toStationName
     );
 
+    // If this is a known station, snap to its exact coords (avoids drift)
+    if (matchingStation?.isKnownPoint) {
+      const knownE = Number(matchingStation.easting);
+      const knownN = Number(matchingStation.northing);
+      if (!isNaN(knownE) && knownE !== 0) currentE = knownE;
+      if (!isNaN(knownN) && knownN !== 0) currentN = knownN;
+    }
+
     coords.push({
       stationName: toStationName || `P${i + 2}`,
       easting: currentE,
@@ -254,6 +263,7 @@ const calculateCoordinates = (stations, adjustedDiffs, observations) => {
 
   return coords;
 };
+
 
 /**
  * Main traverse calculation function

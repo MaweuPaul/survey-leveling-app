@@ -28,6 +28,8 @@ import {
   Database,
   Map,
   Upload,
+  Navigation,
+  MapPin,
 } from 'lucide-react';
 import TraversePlot from './TraversePlot';
 import ImportCSV from '@/components/ImportCSV';
@@ -86,6 +88,42 @@ const NewTraverse = () => {
   const [previewCoords, setPreviewCoords] = useState([]);
   const [calculatingPreview, setCalculatingPreview] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+
+  const handleGpsLocation = () => {
+    if (!navigator.geolocation) {
+      toast({ title: 'Geolocation not supported', variant: 'destructive' }); return;
+    }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`,
+            { headers: { 'User-Agent': 'SurveyorApp/1.0' } }
+          );
+          const data = await res.json();
+          const place = data?.address?.city || data?.address?.town ||
+            data?.address?.village || data?.address?.county ||
+            data?.display_name?.split(',')[0] ||
+            `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+          updateForm('location', place);
+          toast({ title: 'Location detected', description: place });
+        } catch {
+          updateForm('location', `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`);
+        }
+        setGpsLoading(false);
+      },
+      () => {
+        toast({ title: 'Could not get location', description: 'Allow location access in your browser', variant: 'destructive' });
+        setGpsLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+
 
   // ---------- Sample Data Presets ----------
   const SAMPLE_DATA = {
@@ -532,11 +570,22 @@ const NewTraverse = () => {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">Location</label>
-                  <Input
-                    value={form.location}
-                    onChange={(e) => updateForm('location', e.target.value)}
-                    placeholder="e.g. Nairobi CBD"
-                  />
+                  <div className="flex gap-1.5">
+                    <Input
+                      value={form.location}
+                      onChange={(e) => updateForm('location', e.target.value)}
+                      placeholder="e.g. Nairobi CBD"
+                    />
+                    <Button
+                      type="button" variant="outline" size="icon"
+                      onClick={handleGpsLocation} disabled={gpsLoading}
+                      title="Auto-detect my location"
+                      className="flex-shrink-0"
+                    >
+                      {gpsLoading ? <Loader2 size={14} className="animate-spin" /> : <Navigation size={14} />}
+                    </Button>
+                  </div>
+
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">Surveyor</label>
