@@ -78,6 +78,16 @@ export const createSurvey = async (surveyData, options = {}) => {
     // Support calculation type and immediate calculation
     const { calculationType = 'riseAndFall', calculate = true } = options;
 
+    const getPreferences = () => {
+      try {
+        const stored = localStorage.getItem('survey_preferences');
+        return stored ? JSON.parse(stored) : {};
+      } catch {
+        return {};
+      }
+    };
+    const prefs = getPreferences();
+
     const apiCalculationType =
       calculationType === 'hoc'
         ? 'hoc'
@@ -88,6 +98,13 @@ export const createSurvey = async (surveyData, options = {}) => {
     // Include calculation type in the survey data
     const dataWithCalculations = {
       ...surveyData,
+      configuration: {
+        ...(surveyData.configuration || {}),
+        units: prefs.defaultUnits || 'meters',
+        precision: prefs.defaultPrecision ? parseInt(prefs.defaultPrecision) : 3,
+        allowableErrorPerKm: prefs.allowableErrorPerKm ? parseFloat(prefs.allowableErrorPerKm) : 0.024,
+        autoCalculate: prefs.autoCalculate !== undefined ? prefs.autoCalculate : true,
+      },
       calculationType: apiCalculationType,
       calculations: {
         ...(surveyData.calculations || {}),
@@ -133,6 +150,16 @@ export const updateSurvey = async (surveyId, surveyData, options = {}) => {
       forceComplete = false,
     } = options;
 
+    const getPreferences = () => {
+      try {
+        const stored = localStorage.getItem('survey_preferences');
+        return stored ? JSON.parse(stored) : {};
+      } catch {
+        return {};
+      }
+    };
+    const prefs = getPreferences();
+
     const apiCalculationType =
       calculationType === 'hoc'
         ? 'hoc'
@@ -145,6 +172,13 @@ export const updateSurvey = async (surveyId, surveyData, options = {}) => {
       ...surveyData,
 
       ...(forceComplete ? { status: 'completed' } : {}),
+      configuration: {
+        ...(surveyData.configuration || {}),
+        units: prefs.defaultUnits || 'meters',
+        precision: prefs.defaultPrecision ? parseInt(prefs.defaultPrecision) : 3,
+        allowableErrorPerKm: prefs.allowableErrorPerKm ? parseFloat(prefs.allowableErrorPerKm) : 0.024,
+        autoCalculate: prefs.autoCalculate !== undefined ? prefs.autoCalculate : true,
+      },
       calculationType: apiCalculationType,
       calculations: {
         ...(surveyData.calculations || {}),

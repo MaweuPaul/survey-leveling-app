@@ -352,7 +352,7 @@ const ViewTraverse = () => {
               {survey.isAdjusted && <Badge className="bg-green-100 text-green-800">Adjusted</Badge>}
               {qcAccuracy != null && (
                 <Badge className={qcAccuracy < 0.0002 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
-                  QC: {qcAccuracy < 0.0002 ? `PASS 1:${Math.round(1/qcAccuracy).toLocaleString()}` : `FAIL 1:${Math.round(1/qcAccuracy).toLocaleString()}`}
+                  QC: {qcAccuracy === 0 || (1/qcAccuracy) > 1000000 ? 'PASS (Perfect)' : qcAccuracy < 0.0002 ? `PASS 1:${Math.round(1/qcAccuracy).toLocaleString()}` : `FAIL 1:${Math.round(1/qcAccuracy).toLocaleString()}`}
                 </Badge>
               )}
             </div>

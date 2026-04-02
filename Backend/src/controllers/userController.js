@@ -40,13 +40,6 @@ const generateTokens = async (userId, role, res) => {
       }
     );
 
-    // Store refresh token
-    await Token.findOneAndUpdate(
-      { userId },
-      { refreshToken },
-      { upsert: true, new: true }
-    );
-
     res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
 
     return { accessToken, refreshToken };

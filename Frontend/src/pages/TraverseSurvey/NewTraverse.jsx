@@ -62,16 +62,26 @@ const NewTraverse = () => {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
 
+  const getPreferences = () => {
+    try {
+      const stored = localStorage.getItem('survey_preferences');
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  };
+  const prefs = getPreferences();
+
   const [form, setForm] = useState({
     name: '',
     date: new Date().toISOString().split('T')[0],
     location: '',
     surveyor: '',
-    traverseType: 'closed',
+    traverseType: prefs.defaultTraverseType || 'closed',
     angleUnit: 'degree',
-    distanceUnit: 'meter',
+    distanceUnit: prefs.defaultUnits === 'feet' ? 'foot' : prefs.defaultUnits === 'yards' ? 'yard' : 'meter',
     coordinateSystem: 'local',
-    adjustmentMethod: 'compass',
+    adjustmentMethod: prefs.defaultAdjustmentMethod || 'compass',
   });
 
   const [stations, setStations] = useState([

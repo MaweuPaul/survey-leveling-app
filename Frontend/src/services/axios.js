@@ -42,7 +42,7 @@ export const clearAuthTokens = () => {
 };
 
 export const instance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'https://survey-leveling-app.onrender.com/api',
+  baseURL: import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : 'https://survey-leveling-app.onrender.com/api'),
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',

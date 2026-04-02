@@ -451,6 +451,16 @@ const SurveyFormContent = () => {
     },
   ];
 
+  const getPreferences = () => {
+    try {
+      const stored = localStorage.getItem('survey_preferences');
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  };
+  const prefs = getPreferences();
+
   const defaultValues = {
     projectName: '',
     projectLocation: '',
@@ -460,7 +470,7 @@ const SurveyFormContent = () => {
     weather: 'Sunny',
     instrument: '',
     date: new Date(),
-    calculationType: 'riseAndFall',
+    calculationType: prefs.defaultCalcMethod || 'riseAndFall',
     calculateImmediately: true,
     surveyPoints: [
       {
