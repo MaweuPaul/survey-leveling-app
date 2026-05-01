@@ -1,0 +1,31 @@
+# PM2 Runtime Files
+pids/
+*.pid
+*.pid.lock
+
+# Debugging Files
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# Temporary Files
+*.tmp
+*.swp
+*.swo
+~$*
+*.bak
+
+# Build Output
+dist/
+build/
+out/
