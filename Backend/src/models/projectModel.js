@@ -24,8 +24,27 @@ const projectSchema = new mongoose.Schema(
     },
     location: { type: String, default: '' },
     coordinateSystem: { type: String, default: 'local' },
+
+    members: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          required: true,
+        },
+        role: {
+          type: String,
+          enum: ['owner', 'editor', 'viewer'],
+          default: 'viewer',
+        },
+        joinedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 export default mongoose.model('Project', projectSchema);
