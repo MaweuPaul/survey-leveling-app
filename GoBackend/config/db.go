@@ -24,3 +24,8 @@ func ConnectDB() {
 	DB = client.Database(os.Getenv("DB_NAME"))
 	log.Println("Connected to MongoDB!")
 }
+
+func GetCollection(collectionName string) *mongo.Collection {
+
+	return DB.Collection(collectionName)
+}

@@ -1,31 +1,28 @@
-# PM2 Runtime Files
-pids/
-*.pid
-*.pid.lock
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
 
-# Debugging Files
-*.tsbuildinfo
+# Go build
+/tmp
+/bin
 
-# Logs
-logs/
-*.log
-# Environment Variables
+# Air
+tmp/
+
+# Environment
 .env
-.env.local
-.env.*.local
 
-# System Files
+# IDE
+.vscode/
+.idea/
+
+# OS
 .DS_Store
 Thumbs.db
 
-# Temporary Files
-*.tmp
-*.swp
-*.swo
-~$*
-*.bak
-
-# Build Output
-dist/
-build/
-out/
+# Go test cache
+*.test
+*.out
