@@ -1,11 +1,14 @@
+/**
+ * Server entry point.
+ * Loads environment variables, connects to MongoDB,
+ * starts the Express server, and registers shutdown handlers.
+ */
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import path from 'path';
 import app from './app.js';
 import db from './src/config/mongoose.js';
-
-console.log('Starting server...');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -14,23 +17,22 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const port = process.env.PORT || 3000;
 
-// Handle uncaught exceptions
+// Crash on unhandled errors — let the process manager restart us
 process.on('uncaughtException', (error) => {
   console.error('Uncaught Exception:', error);
   process.exit(1);
 });
 
-// Handle unhandled promise rejections
 process.on('unhandledRejection', (error) => {
   console.error('Unhandled Rejection:', error);
   process.exit(1);
 });
 
-// Start server
+/**
+ * Connect to MongoDB and start listening for HTTP requests.
+ */
 const startServer = async () => {
-  console.log('Starting server function...');
   try {
-    console.log('Attempting to connect to MongoDB...');
     await db.connect();
     console.log('MongoDB connected successfully');
 
@@ -40,12 +42,11 @@ const startServer = async () => {
     });
   } catch (error) {
     console.error('Error starting server:', error);
-    console.error('Error details:', error.stack);
     process.exit(1);
   }
 };
 
-// Graceful shutdown
+// Graceful shutdown — close DB connection before exiting
 process.on('SIGTERM', () => {
   console.log('SIGTERM received. Shutting down gracefully...');
   if (db.connection) {
@@ -58,7 +59,6 @@ process.on('SIGTERM', () => {
   }
 });
 
-console.log('Calling startServer...');
 startServer().catch((error) => {
   console.error('Top level error:', error);
   process.exit(1);
