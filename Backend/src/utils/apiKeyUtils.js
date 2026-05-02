@@ -1,6 +1,17 @@
 import crypto from 'crypto';
 
+/**
+ * Utility class for generating, encrypting, and decrypting API keys.
+ * Uses AES-256-GCM for authenticated encryption.
+ */
 export class ApiKeyUtils {
+  /**
+   * Generate a plaintext API key with a type prefix and random hex string.
+   * Format: `{prefix}_{timestamp_base36}_{random_hex}`
+   *
+   * @param {string} [type='LIMITED'] - 'LIMITED' or 'UNLIMITED'
+   * @returns {string} plaintext API key
+   */
   static generateKey(type = 'LIMITED') {
     try {
       const timestamp = Date.now().toString(36);
@@ -14,30 +25,32 @@ export class ApiKeyUtils {
     }
   }
 
+  /**
+   * Encrypt a plaintext API key using AES-256-GCM.
+   * The encryption key is derived from API_KEY_SECRET via SHA-256.
+   *
+   * @param {string} apiKey - plaintext API key to encrypt
+   * @returns {{ encrypted: string, iv: string, authTag: string }} hex-encoded encrypted data
+   */
   static encryptKey(apiKey) {
     try {
       if (!process.env.API_KEY_SECRET) {
         throw new Error('API_KEY_SECRET environment variable is not set');
       }
 
-      // Generate a 32-byte key from the environment variable
+      // Derive a 32-byte key from the env secret
       const hash = crypto.createHash('sha256');
       hash.update(process.env.API_KEY_SECRET);
       const key = hash.digest();
 
-      // Generate initialization vector
       const iv = crypto.randomBytes(16);
-
-      // Create cipher
       const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
 
-      // Encrypt
       const encrypted = Buffer.concat([
         cipher.update(apiKey, 'utf8'),
         cipher.final(),
       ]);
 
-      // Get auth tag
       const authTag = cipher.getAuthTag();
 
       return {
@@ -51,13 +64,21 @@ export class ApiKeyUtils {
     }
   }
 
+  /**
+   * Decrypt an encrypted API key using AES-256-GCM.
+   * Returns null if decryption fails (invalid key, tampered data, etc).
+   *
+   * @param {string} encryptedKey - hex-encoded encrypted key
+   * @param {string} iv - hex-encoded initialization vector
+   * @param {string} authTag - hex-encoded GCM authentication tag
+   * @returns {string|null} plaintext API key, or null on failure
+   */
   static decryptKey(encryptedKey, iv, authTag) {
     try {
       if (!process.env.API_KEY_SECRET) {
         throw new Error('API_KEY_SECRET environment variable is not set');
       }
 
-      // Generate the same 32-byte key
       const hash = crypto.createHash('sha256');
       hash.update(process.env.API_KEY_SECRET);
       const key = hash.digest();

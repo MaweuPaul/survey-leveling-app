@@ -1,3 +1,8 @@
+/**
+ * Request validation middleware.
+ * Contains express-validator rule sets for all API endpoints,
+ * input sanitizers, and a generic validation runner.
+ */
 import {
   body,
   cookie,
@@ -10,12 +15,16 @@ import { User } from '../models/user.js';
 import mongoose from 'mongoose';
 import { InstrumentDetails } from '../models/instrumentDetails.js';
 
-// Helper to check if ObjectId is valid
+/** @param {string} id @returns {boolean} */
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-// Validation rules for different requests
+/**
+ * Validation rule sets grouped by endpoint.
+ * Each key maps to an array of express-validator chains.
+ * Use with the `validate()` middleware: `validate(validationRules.register)`
+ */
 export const validationRules = {
-  // USER VALIDATION RULES
+  // ── User Endpoints ──────────────────────────────────────────────
   register: [
     body('firstName')
       .trim()
@@ -172,7 +181,7 @@ export const validationRules = {
       .withMessage('Password must contain at least one number'),
   ],
 
-  // LEVEL VALIDATION RULES
+  // ── Levelling Survey Endpoints ─────────────────────────────────
   createLevel: [
     body('projectName')
       .trim()
@@ -488,7 +497,7 @@ export const validationRules = {
       }),
   ],
 
-  // INSTRUMENT VALIDATION RULES
+  // ── Instrument Endpoints ───────────────────────────────────────
   createInstrument: [
     body('type')
       .trim()
@@ -751,7 +760,16 @@ export const validationRules = {
       .withMessage('Limit must be between 1 and 100'),
   ],
 
-  // Sanitization middlewares
+  // ── Input Sanitizers ──────────────────────────────────────────
+
+  /**
+   * Sanitize user profile fields — strip special chars from names,
+   * normalize email, clean company name.
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   */
   sanitizeUser: (req, res, next) => {
     if (req.body.firstName) {
       req.body.firstName = req.body.firstName
@@ -781,6 +799,13 @@ export const validationRules = {
     next();
   },
 
+  /**
+   * Sanitize instrument fields — trim whitespace, uppercase serial numbers.
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   */
   sanitizeInstrument: (req, res, next) => {
     if (req.body.manufacturer) {
       req.body.manufacturer = req.body.manufacturer.trim().replace(/\s+/g, ' ');
@@ -823,7 +848,13 @@ export const validationRules = {
     next();
   },
 
-  // Error formatting
+  /**
+   * Check for validation errors and return 400 with formatted error array.
+   *
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   */
   formatErrors: (req, res, next) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -839,7 +870,15 @@ export const validationRules = {
   },
 };
 
-// validation middleware
+/**
+ * Generic validation middleware runner.
+ * Runs all provided validation chains, then returns 400 if any fail.
+ *
+ * Usage: `router.post('/endpoint', validate(validationRules.register), handler)`
+ *
+ * @param {Array} validations - array of express-validator validation chains
+ * @returns {Function} Express middleware function
+ */
 export const validate = (validations) => {
   return async (req, res, next) => {
     try {

@@ -1,15 +1,28 @@
 /**
  * Traverse Calculation Utilities
- * Supports: Open, Closed, and Loop traverses
- * Adjustment methods: Compass (Bowditch), Transit, None
+ * Supports open, closed, and loop traverses.
+ * Adjustment methods: Compass (Bowditch), Transit, or none.
  */
 
-// Convert degrees to radians
+/**
+ * @param {number} degrees
+ * @returns {number} radians
+ */
 const toRadians = (degrees) => (degrees * Math.PI) / 180;
-// Convert radians to degrees
+
+/**
+ * @param {number} radians
+ * @returns {number} degrees
+ */
 const toDegrees = (radians) => (radians * 180) / Math.PI;
 
-// Convert angle based on unit type to degrees
+/**
+ * Convert an angle from gon or radian to degrees.
+ *
+ * @param {number} angle - angle value in the given unit
+ * @param {string} unit - 'gon', 'radian', or 'degree'
+ * @returns {number} angle in degrees
+ */
 const toDegreesFromUnit = (angle, unit) => {
   switch (unit) {
     case 'gon':
@@ -17,11 +30,16 @@ const toDegreesFromUnit = (angle, unit) => {
     case 'radian':
       return toDegrees(angle);
     default:
-      return angle; // already degrees
+      return angle;
   }
 };
 
-// Normalize angle to 0-360
+/**
+ * Normalize an angle to the range 0–360°.
+ *
+ * @param {number} angle - angle in degrees (can be negative or > 360)
+ * @returns {number} normalized angle in degrees
+ */
 const normalizeAngle = (angle) => {
   let a = angle % 360;
   if (a < 0) a += 360;
@@ -29,7 +47,11 @@ const normalizeAngle = (angle) => {
 };
 
 /**
- * Calculate horizontal distance from slope distance and zenith angle
+ * Project slope distance onto the horizontal plane using zenith angle.
+ *
+ * @param {number} slopeDistance - measured slope distance
+ * @param {number} zenithAngle - zenith angle in degrees (90° = horizontal)
+ * @returns {number} horizontal distance
  */
 const calcHorizontalDistance = (slopeDistance, zenithAngle) => {
   if (!slopeDistance) return 0;
@@ -38,7 +60,14 @@ const calcHorizontalDistance = (slopeDistance, zenithAngle) => {
 };
 
 /**
- * Calculate delta elevation from slope distance and zenith angle
+ * Elevation change from slope distance and zenith angle,
+ * corrected for instrument and target heights.
+ *
+ * @param {number} slopeDistance - measured slope distance
+ * @param {number} zenithAngle - zenith angle in degrees
+ * @param {number} instrumentHeight - height of instrument above ground
+ * @param {number} targetHeight - height of target/prism above ground
+ * @returns {number} elevation difference
  */
 const calcDeltaElevation = (slopeDistance, zenithAngle, instrumentHeight = 0, targetHeight = 0) => {
   if (!slopeDistance || !zenithAngle) return 0;
@@ -46,8 +75,15 @@ const calcDeltaElevation = (slopeDistance, zenithAngle, instrumentHeight = 0, ta
 };
 
 /**
- * Calculate azimuths from horizontal angles
- * Starting from a known azimuth and working forward
+ * Walk forward through observations computing azimuth at each leg.
+ * For each leg: back azimuth = previous forward azimuth ± 180°,
+ * then new forward azimuth = back azimuth + observed horizontal angle.
+ *
+ * @param {Array} observations - array of observation objects with horizontalAngle and optional azimuth
+ * @param {Array} stations - array of station objects
+ * @param {number} startAzimuth - initial azimuth in degrees
+ * @param {string} angleUnit - 'degree', 'gon', or 'radian'
+ * @returns {Array<number>} computed azimuth for each observation leg
  */
 const calculateAzimuths = (observations, stations, startAzimuth, angleUnit) => {
   const azimuths = [];
@@ -58,11 +94,10 @@ const calculateAzimuths = (observations, stations, startAzimuth, angleUnit) => {
     const angleDeg = toDegreesFromUnit(obs.horizontalAngle || 0, angleUnit);
 
     if (i === 0 && obs.azimuth != null) {
-      // Use provided azimuth for first observation
+      // First observation has a known azimuth — use it directly
       currentAzimuth = obs.azimuth;
     } else if (obs.horizontalAngle != null) {
-      // Forward azimuth = back azimuth + observed angle
-      // Back azimuth = forward azimuth of previous leg ± 180
+      // Compute forward azimuth from back azimuth + observed angle
       const backAzimuth = normalizeAngle(currentAzimuth + 180);
       currentAzimuth = normalizeAngle(backAzimuth + angleDeg);
     }
@@ -74,7 +109,13 @@ const calculateAzimuths = (observations, stations, startAzimuth, angleUnit) => {
 };
 
 /**
- * Calculate coordinate differences (departures and latitudes)
+ * Compute departures (ΔE) and latitudes (ΔN) for each leg
+ * from the horizontal distance and azimuth.
+ *
+ * @param {Array} observations - observation objects with distance data
+ * @param {Array<number>} azimuths - computed azimuth per leg
+ * @param {string} angleUnit - angle unit for zenith angle conversion
+ * @returns {Array<{ departure: number, latitude: number, distance: number, azimuth: number }>}
  */
 const calculateCoordDifferences = (observations, azimuths, angleUnit) => {
   return observations.map((obs, i) => {
@@ -83,8 +124,8 @@ const calculateCoordDifferences = (observations, azimuths, angleUnit) => {
     const azRad = toRadians(azimuths[i]);
 
     return {
-      departure: dist * Math.sin(azRad), // ΔE (Easting)
-      latitude: dist * Math.cos(azRad),   // ΔN (Northing)
+      departure: dist * Math.sin(azRad),  // ΔE (easting component)
+      latitude: dist * Math.cos(azRad),    // ΔN (northing component)
       distance: dist,
       azimuth: azimuths[i],
     };
@@ -92,7 +133,14 @@ const calculateCoordDifferences = (observations, azimuths, angleUnit) => {
 };
 
 /**
- * Calculate traverse closure errors
+ * Compute linear closure error for the traverse.
+ * For closed traverses, compares accumulated deltas against the known coordinate difference.
+ * For loop traverses, the accumulated deltas should be zero.
+ *
+ * @param {Array} coordDiffs - coordinate differences per leg
+ * @param {Array} stations - station objects with known point flags
+ * @param {string} traverseType - 'open', 'closed', or 'loop'
+ * @returns {{ closureEasting: number, closureNorthing: number, linearError: number, totalDistance: number, relativeAccuracy: number, precisionRatio: string }}
  */
 const calculateClosure = (coordDiffs, stations, traverseType) => {
   const totalDeparture = coordDiffs.reduce((sum, d) => sum + d.departure, 0);
@@ -102,8 +150,8 @@ const calculateClosure = (coordDiffs, stations, traverseType) => {
   let closureEasting = totalDeparture;
   let closureNorthing = totalLatitude;
 
-  // For closed traverse, compare with known coordinates
   if (traverseType === 'closed' && stations.length >= 2) {
+    // For closed traverses: closure = accumulated - expected
     const firstKnown = stations.find((s) => s.isKnownPoint);
     const lastKnown = [...stations].reverse().find((s) => s.isKnownPoint);
 
@@ -114,9 +162,7 @@ const calculateClosure = (coordDiffs, stations, traverseType) => {
       closureNorthing = totalLatitude - expectedDN;
     }
   }
-
-  // For loop traverse, closure should be zero (return to start)
-  // closureEasting and closureNorthing are already the errors
+  // For loop traverses, closure is just the raw totals (should be near zero)
 
   const linearError = Math.sqrt(closureEasting ** 2 + closureNorthing ** 2);
   const relativeAccuracy = totalDistance > 0 ? linearError / totalDistance : 0;
@@ -134,10 +180,17 @@ const calculateClosure = (coordDiffs, stations, traverseType) => {
 };
 
 /**
- * Calculate angular closure for closed/loop traverses
+ * Angular closure: compare the sum of observed angles against
+ * the theoretical sum for a polygon — (n-2) × 180°.
+ *
+ * @param {Array} observations - observation objects with horizontalAngle
+ * @param {Array} stations - station objects
+ * @param {string} traverseType - 'closed' or 'loop'
+ * @param {string} angleUnit - angle unit
+ * @returns {{ totalAngle: number, theoreticalSum: number, angularError: number, angularCorrection: number, correctionPerAngle: number }}
  */
 const calculateAngularClosure = (observations, stations, traverseType, angleUnit) => {
-  const n = observations.length; // number of angles
+  const n = observations.length;
   if (n === 0) return { angularError: 0, angularCorrection: 0 };
 
   const totalAngle = observations.reduce(
@@ -146,15 +199,13 @@ const calculateAngularClosure = (observations, stations, traverseType, angleUnit
   );
 
   let theoreticalSum = 0;
-  if (traverseType === 'loop') {
-    // Interior angles of polygon: (n - 2) * 180
+  if (traverseType === 'loop' || traverseType === 'closed') {
+    // Interior angles of an n-sided polygon
     theoreticalSum = (n - 2) * 180;
-  } else if (traverseType === 'closed') {
-    // For a closed traverse with known bearings at both ends
-    theoreticalSum = (n - 2) * 180; // simplified
   }
 
   const angularError = totalAngle - theoreticalSum;
+  // Distribute error equally across all observed angles
   const angularCorrection = n > 0 ? -angularError / n : 0;
 
   return {
@@ -167,8 +218,13 @@ const calculateAngularClosure = (observations, stations, traverseType, angleUnit
 };
 
 /**
- * Apply Compass (Bowditch) Rule adjustment
- * correction = -(closure * leg_distance / total_distance)
+ * Bowditch (Compass) rule adjustment.
+ * Distributes closure error proportionally to each leg's distance.
+ * correction = -(closure × leg_distance / total_distance)
+ *
+ * @param {Array} coordDiffs - unadjusted coordinate differences
+ * @param {Object} closure - closure object with closureEasting, closureNorthing, totalDistance
+ * @returns {Array} adjusted coordinate differences with correction values
  */
 const adjustCompass = (coordDiffs, closure) => {
   const { closureEasting, closureNorthing, totalDistance } = closure;
@@ -185,8 +241,12 @@ const adjustCompass = (coordDiffs, closure) => {
 };
 
 /**
- * Apply Transit Rule adjustment
- * correction proportional to absolute coordinate difference
+ * Transit rule adjustment.
+ * Distributes closure proportionally to each leg's absolute coordinate difference.
+ *
+ * @param {Array} coordDiffs - unadjusted coordinate differences
+ * @param {Object} closure - closure object with closureEasting, closureNorthing
+ * @returns {Array} adjusted coordinate differences with correction values
  */
 const adjustTransit = (coordDiffs, closure) => {
   const { closureEasting, closureNorthing } = closure;
@@ -217,16 +277,20 @@ const adjustTransit = (coordDiffs, closure) => {
 };
 
 /**
- * Calculate final coordinates from adjusted departures/latitudes
+ * Build final coordinates by accumulating adjusted departures/latitudes from a starting point.
+ * Known points snap to their exact coords to prevent accumulated drift.
+ *
+ * @param {Array} stations - station objects with optional known coordinates
+ * @param {Array} adjustedDiffs - adjusted coordinate differences per leg
+ * @param {Array} observations - observations with toStation names
+ * @returns {Array<{ stationName: string, easting: number, northing: number, isKnownPoint: boolean }>}
  */
 const calculateCoordinates = (stations, adjustedDiffs, observations) => {
   const coords = [];
   const firstStation = stations[0];
-  // Parse as numbers — empty string '' coerces to 0 with Number()
   let currentE = Number(firstStation?.easting) || 0;
   let currentN = Number(firstStation?.northing) || 0;
 
-  // First station
   coords.push({
     stationName: firstStation?.stationName || 'A',
     easting: currentE,
@@ -234,7 +298,6 @@ const calculateCoordinates = (stations, adjustedDiffs, observations) => {
     isKnownPoint: firstStation?.isKnownPoint || false,
   });
 
-  // Calculate each subsequent station
   for (let i = 0; i < adjustedDiffs.length; i++) {
     const diff = adjustedDiffs[i];
     currentE += diff.adjustedDeparture ?? diff.departure;
@@ -245,7 +308,7 @@ const calculateCoordinates = (stations, adjustedDiffs, observations) => {
       (s) => s.stationName === toStationName
     );
 
-    // If this is a known station, snap to its exact coords (avoids drift)
+    // Snap to known coordinates to avoid drift from accumulated rounding
     if (matchingStation?.isKnownPoint) {
       const knownE = Number(matchingStation.easting);
       const knownN = Number(matchingStation.northing);
@@ -266,7 +329,16 @@ const calculateCoordinates = (stations, adjustedDiffs, observations) => {
 
 
 /**
- * Main traverse calculation function
+ * Main traverse calculation — runs the full pipeline:
+ * azimuths → coord differences → closure → angular closure → adjustment → final coordinates
+ *
+ * @param {Object} traverseData
+ * @param {Array} traverseData.stations - station objects with names and optional known coordinates
+ * @param {Array} traverseData.observations - observation objects with angles and distances
+ * @param {string} [traverseData.traverseType='open'] - 'open', 'closed', or 'loop'
+ * @param {string} [traverseData.angleUnit='degree'] - 'degree', 'gon', or 'radian'
+ * @param {string} [traverseData.adjustmentMethod='none'] - 'compass', 'transit', or 'none'
+ * @returns {{ success: boolean, azimuths?: Array, coordDiffs?: Array, closure?: Object, calculatedCoordinates?: Array }}
  */
 export const calculateTraverse = (traverseData) => {
   const {
@@ -284,32 +356,32 @@ export const calculateTraverse = (traverseData) => {
     };
   }
 
-  // Step 1: Determine starting azimuth
+  // Step 1: Starting azimuth from the first observation
   let startAzimuth = observations[0]?.azimuth || 0;
 
-  // Step 2: Calculate azimuths
+  // Step 2: Compute azimuth for each leg
   const azimuths = calculateAzimuths(observations, stations, startAzimuth, angleUnit);
 
-  // Step 3: Calculate coordinate differences
+  // Step 3: Departures and latitudes
   const coordDiffs = calculateCoordDifferences(observations, azimuths, angleUnit);
 
-  // Step 4: Calculate closure
+  // Step 4: Linear closure
   const closure = calculateClosure(coordDiffs, stations, traverseType);
 
-  // Step 5: Angular closure (for closed/loop)
+  // Step 5: Angular closure (only for closed/loop traverses)
   let angularClosure = null;
   if (traverseType === 'closed' || traverseType === 'loop') {
     angularClosure = calculateAngularClosure(observations, stations, traverseType, angleUnit);
   }
 
-  // Step 6: Apply adjustment
+  // Step 6: Apply adjustment method
   let adjustedDiffs = coordDiffs;
   if (adjustmentMethod === 'compass') {
     adjustedDiffs = adjustCompass(coordDiffs, closure);
   } else if (adjustmentMethod === 'transit') {
     adjustedDiffs = adjustTransit(coordDiffs, closure);
   } else {
-    // No adjustment — copy as adjusted
+    // No adjustment — just copy values through as "adjusted"
     adjustedDiffs = coordDiffs.map((d) => ({
       ...d,
       adjustedDeparture: d.departure,
@@ -319,14 +391,14 @@ export const calculateTraverse = (traverseData) => {
     }));
   }
 
-  // Step 7: Calculate final coordinates
+  // Step 7: Final station coordinates
   const calculatedCoordinates = calculateCoordinates(
     stations,
     adjustedDiffs,
     observations
   );
 
-  // Step 8: Calculate adjusted closure (after adjustment)
+  // Step 8: Verify residual closure after adjustment
   let adjustedClosure = null;
   if (adjustmentMethod !== 'none') {
     const adjTotalDep = adjustedDiffs.reduce((s, d) => s + (d.adjustedDeparture || 0), 0);

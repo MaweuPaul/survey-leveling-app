@@ -10,6 +10,17 @@ const JWT_CONFIG = {
   },
 };
 
+/**
+ * JWT authentication middleware.
+ * Extracts the Bearer token from the Authorization header,
+ * verifies it, and attaches `req.user` with { id, role }.
+ *
+ * Returns 401 on missing/expired/invalid tokens, 500 on unexpected errors.
+ *
+ * @param {Object} req - Express request
+ * @param {Object} res - Express response
+ * @param {Function} next - Express next middleware
+ */
 export const auth = async (req, res, next) => {
   try {
     const authHeader = req.header('Authorization');
@@ -29,10 +40,9 @@ export const auth = async (req, res, next) => {
       });
     }
 
-    // Verify the token
     const decoded = jwt.verify(token, JWT_CONFIG.accessToken.secret);
 
-    // Add user info to request
+    // Attach user info for downstream handlers
     req.user = {
       id: decoded.userId,
       role: decoded.role,
@@ -62,62 +72,3 @@ export const auth = async (req, res, next) => {
     });
   }
 };
-// export const refreshTokenAuth = async (req, res, next) => {
-//   try {
-//     const refreshToken = req.cookies.refreshToken;
-
-//     if (!refreshToken) {
-//       return res
-//         .status(401)
-//         .json({ success: false, message: 'Refresh token required' });
-//     }
-
-//     // Verify JWT
-//     let decoded;
-//     try {
-//       decoded = jwt.verify(refreshToken, JWT_CONFIG.refreshToken.secret);
-//     } catch (jwtError) {
-//       return res.status(401).json({
-//         success: false,
-//         message: 'Invalid refresh token format',
-//         error:
-//           process.env.NODE_ENV === 'development' ? jwtError.message : undefined,
-//       });
-//     }
-
-//     // Find token in database
-//     const tokenDoc = await Token.findOne({
-//       userId: decoded.userId,
-//       refreshToken,
-//       isRevoked: false,
-//     });
-
-//     if (!tokenDoc) {
-//       // Check if token exists but is revoked
-//       const revokedToken = await Token.findOne({
-//         userId: decoded.userId,
-//         refreshToken,
-//       });
-
-//       return res.status(401).json({
-//         success: false,
-//         message: revokedToken
-//           ? 'Token has been revoked'
-//           : 'Invalid refresh token',
-//       });
-//     }
-
-//     // Token is valid, attach to request
-//     req.userId = decoded.userId;
-//     req.refreshToken = refreshToken;
-//     req.tokenDoc = tokenDoc;
-
-//     next();
-//   } catch (error) {
-//     res.status(401).json({
-//       success: false,
-//       message: 'Refresh token validation failed',
-//       error: process.env.NODE_ENV === 'development' ? error.message : undefined,
-//     });
-//   }
-// };

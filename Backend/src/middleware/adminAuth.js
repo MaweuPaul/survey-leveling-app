@@ -1,3 +1,12 @@
+/**
+ * Admin-only authorization middleware.
+ * Must be used after the auth middleware (requires req.userRole).
+ * Returns 403 if the user is not an admin.
+ *
+ * @param {Object} req - Express request (req.userRole must be set by auth middleware)
+ * @param {Object} res - Express response
+ * @param {Function} next - Express next middleware
+ */
 export const adminAuth = (req, res, next) => {
   try {
     if (!req.userRole || req.userRole !== 'admin') {

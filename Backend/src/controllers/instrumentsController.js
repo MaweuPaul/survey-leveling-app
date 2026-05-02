@@ -1,11 +1,3 @@
-/**
- * Instrument Controller - Primary controller for managing instrument operations
- * This controller is imported in instrumentRoutes.js and handles all instrument-related operations:
- * - Creating, reading, updating, and deleting instruments
- * - Access control based on user role (admin, surveyor, or creator-only)
- * - Calibration status tracking and reporting
- */
-
 import mongoose from 'mongoose';
 import createError from 'http-errors';
 import { InstrumentDetails } from '../models/instrumentDetails.js';
@@ -16,7 +8,16 @@ import {
 } from '../utils/accessControl.js';
 
 export const instrumentController = {
-  // Create a new instrument
+  /**
+   * Create a new instrument.
+   * Surveyors can only create instruments for their own company.
+   *
+   * @route POST /api/instruments
+   * @param {Object} req - Express request with instrument fields in body
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next (for error middleware)
+   * @returns {Object} JSON with { success, message, data }
+   */
   createInstrument: async (req, res, next) => {
     try {
       const {
@@ -32,10 +33,8 @@ export const instrumentController = {
         notes,
       } = req.body;
 
-      // Get user ID from authenticated user
       const createdBy = req.user.id;
 
-      // Basic validation
       if (!type || !serialNumber || !company) {
         return next(
           createError(
@@ -45,7 +44,7 @@ export const instrumentController = {
         );
       }
 
-      // Check if instrument with the same serial number already exists
+      // Prevent duplicate serial numbers
       const existingInstrument = await InstrumentDetails.findOne({
         serialNumber,
       });
@@ -58,7 +57,7 @@ export const instrumentController = {
         );
       }
 
-      // For surveyors, ensure company matches their own company
+      // Surveyors can only register instruments under their own company
       if (req.user.role === 'surveyor' && req.user.company) {
         if (company.toLowerCase() !== req.user.company.toLowerCase()) {
           return next(
@@ -70,7 +69,6 @@ export const instrumentController = {
         }
       }
 
-      // Create new instrument
       const newInstrument = new InstrumentDetails({
         type,
         manufacturer,
@@ -79,13 +77,12 @@ export const instrumentController = {
         lastCalibrationDate,
         nextCalibrationDate,
         calibrationCertificate,
-        status: status || 'ACTIVE', // Default to ACTIVE if not provided
+        status: status || 'ACTIVE',
         company,
         notes,
         createdBy,
       });
 
-      // Save to database
       const savedInstrument = await newInstrument.save();
 
       res.status(201).json({
@@ -97,7 +94,6 @@ export const instrumentController = {
       console.error('Error creating instrument:', err);
 
       if (err.name === 'ValidationError') {
-        // Mongoose validation error
         const errors = Object.values(err.errors).map((error) => error.message);
         return next(createError(400, 'Validation failed', { errors }));
       }
@@ -106,33 +102,30 @@ export const instrumentController = {
     }
   },
 
-  // Get all instruments (with filtering options)
+  /**
+   * List all instruments the user has access to (filtered by role/company).
+   * Supports filtering by type, status, company, and free-text search.
+   *
+   * @route GET /api/instruments
+   * @param {Object} req - Express request with optional query params (type, status, company, search, page, limit)
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   * @returns {Object} JSON with { success, data: { instruments, pagination } }
+   */
   getAllInstruments: async (req, res, next) => {
     try {
       const { type, status, company, search, page = 1, limit = 10 } = req.query;
 
-      // Debug request
-      console.log('GET /instruments query params:', req.query);
-
-      // Build access filter based on user role
+      // Access filter ensures users only see instruments they're allowed to
       const filter = buildInstrumentAccessFilter(req.user);
 
-      // Debug user info
-      console.log('User making request:', {
-        id: req.user.id,
-        role: req.user.role,
-        company: req.user.company,
-      });
-
-      // Add filters if provided
       if (type) filter.type = type;
       if (status) filter.status = status;
       if (company) {
-        // Use case-insensitive matching for company filter parameter
         filter.company = new RegExp('^' + company + '$', 'i');
       }
 
-      // Search functionality
+      // Search across serial number, manufacturer, model, and company
       if (search) {
         const searchRegex = new RegExp(search, 'i');
         filter.$or = [
@@ -143,21 +136,14 @@ export const instrumentController = {
         ];
       }
 
-      console.log('Final filter:', JSON.stringify(filter, null, 2));
-
-      // Calculate pagination
       const skip = (page - 1) * limit;
 
-      // Execute query with pagination
       const instruments = await InstrumentDetails.find(filter)
         .sort({ updatedAt: -1 })
         .skip(skip)
         .limit(parseInt(limit))
         .populate('createdBy', 'firstName lastName email');
 
-      console.log('Found instruments count:', instruments.length);
-
-      // Get total count for pagination
       const total = await InstrumentDetails.countDocuments(filter);
 
       res.status(200).json({
@@ -178,7 +164,15 @@ export const instrumentController = {
     }
   },
 
-  // Get instrument by ID
+  /**
+   * Get a single instrument by ID. Checks access permissions.
+   *
+   * @route GET /api/instruments/:id
+   * @param {Object} req - Express request (req.params.id)
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   * @returns {Object} JSON with { success, data }
+   */
   getInstrumentById: async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -196,7 +190,6 @@ export const instrumentController = {
         return next(createError(404, 'Instrument not found'));
       }
 
-      // Check if user has permission to view this instrument
       if (!hasInstrumentAccess(req.user, instrument)) {
         return next(
           createError(403, 'You do not have permission to view this instrument')
@@ -213,7 +206,15 @@ export const instrumentController = {
     }
   },
 
-  // Update instrument
+  /**
+   * Update an instrument. Surveyors cannot change the company field.
+   *
+   * @route PUT /api/instruments/:id
+   * @param {Object} req - Express request with update data in body
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   * @returns {Object} JSON with { success, message, data }
+   */
   updateInstrument: async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -223,14 +224,12 @@ export const instrumentController = {
         return next(createError(400, 'Invalid instrument ID'));
       }
 
-      // Find the instrument
       const instrument = await InstrumentDetails.findById(id);
 
       if (!instrument) {
         return next(createError(404, 'Instrument not found'));
       }
 
-      // Check if user has permission to update this instrument
       if (!hasInstrumentAccess(req.user, instrument)) {
         return next(
           createError(
@@ -240,7 +239,7 @@ export const instrumentController = {
         );
       }
 
-      // For surveyors, ensure they can't change company to something else
+      // Prevent surveyors from reassigning instruments to a different company
       if (req.user.role === 'surveyor' && updateData.company) {
         if (
           updateData.company.toLowerCase() !== req.user.company.toLowerCase()
@@ -254,10 +253,9 @@ export const instrumentController = {
         }
       }
 
-      // Don't allow changing the createdBy field
+      // Never allow changing the original creator
       delete updateData.createdBy;
 
-      // Update the instrument
       const updatedInstrument = await InstrumentDetails.findByIdAndUpdate(
         id,
         updateData,
@@ -273,7 +271,6 @@ export const instrumentController = {
       console.error('Error updating instrument:', err);
 
       if (err.name === 'ValidationError') {
-        // Mongoose validation error
         const errors = Object.values(err.errors).map((error) => error.message);
         return next(createError(400, 'Validation failed', { errors }));
       }
@@ -282,7 +279,15 @@ export const instrumentController = {
     }
   },
 
-  // Delete instrument
+  /**
+   * Delete an instrument permanently. Checks access permissions.
+   *
+   * @route DELETE /api/instruments/:id
+   * @param {Object} req - Express request (req.params.id)
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   * @returns {Object} JSON with { success, message }
+   */
   deleteInstrument: async (req, res, next) => {
     try {
       const { id } = req.params;
@@ -291,14 +296,12 @@ export const instrumentController = {
         return next(createError(400, 'Invalid instrument ID'));
       }
 
-      // Find the instrument
       const instrument = await InstrumentDetails.findById(id);
 
       if (!instrument) {
         return next(createError(404, 'Instrument not found'));
       }
 
-      // Check if user has permission to delete this instrument
       if (!hasInstrumentAccess(req.user, instrument)) {
         return next(
           createError(
@@ -308,7 +311,6 @@ export const instrumentController = {
         );
       }
 
-      // Delete the instrument
       await InstrumentDetails.findByIdAndDelete(id);
 
       res.status(200).json({
@@ -321,16 +323,22 @@ export const instrumentController = {
     }
   },
 
-  // Get calibration status summary
+  /**
+   * Get calibration status summary: how many instruments are
+   * calibrated, upcoming (next 30 days), or overdue.
+   *
+   * @route GET /api/instruments/calibration-status
+   * @param {Object} req - Express request
+   * @param {Object} res - Express response
+   * @param {Function} next - Express next
+   * @returns {Object} JSON with { success, data: { total, upcoming, overdue, calibrated } }
+   */
   getCalibrationStatus: async (req, res, next) => {
     try {
-      // Build access filter based on user role
       const accessFilter = buildInstrumentAccessFilter(req.user);
-
-      // Count instruments by calibration status
       const now = new Date();
 
-      // Get upcoming calibrations (next 30 days)
+      // Instruments due for calibration within the next 30 days
       const upcomingFilter = {
         ...accessFilter,
         nextCalibrationDate: {
@@ -342,7 +350,7 @@ export const instrumentController = {
         upcomingFilter
       );
 
-      // Get overdue calibrations
+      // Instruments past their calibration date
       const overdueFilter = {
         ...accessFilter,
         nextCalibrationDate: { $lt: now },
@@ -351,7 +359,6 @@ export const instrumentController = {
         overdueFilter
       );
 
-      // Get total count
       const totalCount = await InstrumentDetails.countDocuments(accessFilter);
 
       res.status(200).json({

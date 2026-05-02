@@ -1,12 +1,19 @@
 import { Token } from '../models/modelsIndex.js';
 
 export const tokenController = {
-  // Get all active tokens for a user
+  /**
+   * List all active (non-revoked) tokens for a user.
+   * Admins can view any user's tokens; regular users can only view their own.
+   *
+   * @route GET /api/token/:userId
+   * @param {Object} req - Express request (req.params.userId, req.user)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data } — array of token summaries
+   */
   getActiveTokens: async (req, res) => {
     try {
       const userId = req.params.userId;
 
-      // Only allow admins or the token owner to view
       if (req.user.role !== 'admin' && req.user.id !== userId) {
         return res.status(403).json({
           success: false,
@@ -40,12 +47,18 @@ export const tokenController = {
     }
   },
 
-  // Revoke a specific token
+  /**
+   * Revoke a specific token (end a single session).
+   *
+   * @route PUT /api/token/:userId/:tokenId/revoke
+   * @param {Object} req - Express request (req.params.userId, req.params.tokenId)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message }
+   */
   revokeToken: async (req, res) => {
     try {
       const { userId, tokenId } = req.params;
 
-      // Only allow admins or the token owner to revoke
       if (req.user.role !== 'admin' && req.user.id !== userId) {
         return res.status(403).json({
           success: false,
@@ -83,12 +96,18 @@ export const tokenController = {
     }
   },
 
-  // Revoke all tokens for a user
+  /**
+   * Revoke all active tokens for a user (end all sessions).
+   *
+   * @route PUT /api/token/:userId/revoke-all
+   * @param {Object} req - Express request (req.params.userId)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message }
+   */
   revokeAllTokens: async (req, res) => {
     try {
       const { userId } = req.params;
 
-      // Only allow admins or the token owner
       if (req.user.role !== 'admin' && req.user.id !== userId) {
         return res.status(403).json({
           success: false,
@@ -121,13 +140,19 @@ export const tokenController = {
     }
   },
 
-  // Get token history
+  /**
+   * Get paginated token history for a user (includes revoked tokens).
+   *
+   * @route GET /api/token/:userId/history
+   * @param {Object} req - Express request (req.params.userId, req.query.page, req.query.limit)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data: { tokens, pagination } }
+   */
   getTokenHistory: async (req, res) => {
     try {
       const { userId } = req.params;
       const { page = 1, limit = 100 } = req.query;
 
-      // Only allow admins or the token owner
       if (req.user.role !== 'admin' && req.user.id !== userId) {
         return res.status(403).json({
           success: false,

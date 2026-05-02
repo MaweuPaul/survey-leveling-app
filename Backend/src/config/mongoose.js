@@ -9,8 +9,6 @@ const __dirname = dirname(__filename);
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
-console.log('Mongoose configuration loading...');
-
 const databaseUrl = process.env.MONGODB_URI;
 
 if (!databaseUrl) {
@@ -20,6 +18,10 @@ if (!databaseUrl) {
 
 mongoose.set('strictQuery', true);
 
+/**
+ * Connect to MongoDB with connection pooling and timeouts.
+ * Exits the process if the connection fails.
+ */
 const connect = async () => {
   try {
     console.log('Attempting MongoDB connection...');
@@ -35,6 +37,7 @@ const connect = async () => {
   }
 };
 
+// Connection event listeners for debugging
 mongoose.connection.on('connected', () => {
   console.log('Mongoose connected to DB');
 });
@@ -51,7 +54,5 @@ const database = {
   connect,
   connection: mongoose.connection,
 };
-
-console.log('Mongoose configuration loaded');
 
 export default database;

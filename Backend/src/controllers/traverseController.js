@@ -2,7 +2,16 @@ import { TraverseSurvey } from '../models/modelsIndex.js';
 import { calculateTraverse } from '../utils/traverseCalculations.js';
 
 export const traverseController = {
-  // Create a new traverse survey
+  /**
+   * Create a new traverse survey.
+   * Runs the traverse calculation if observations exist,
+   * and updates unknown station coordinates from the results.
+   *
+   * @route POST /api/traverse
+   * @param {Object} req - Express request with traverse data in body
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message, data }
+   */
   create: async (req, res) => {
     try {
       const {
@@ -20,7 +29,6 @@ export const traverseController = {
         coordinateSystem,
       } = req.body;
 
-      // Validation
       if (!name || !name.trim()) {
         return res.status(400).json({
           success: false,
@@ -42,10 +50,10 @@ export const traverseController = {
         });
       }
 
-      // Calculate traverse if observations exist
       let closure = {};
       let isAdjusted = false;
 
+      // Run the traverse calculation pipeline
       if (observations.length > 0) {
         const calcResult = calculateTraverse({
           stations,
@@ -59,7 +67,7 @@ export const traverseController = {
           closure = calcResult.closure;
           isAdjusted = adjustmentMethod !== 'none';
 
-          // Update station coordinates from calculation
+          // Backfill unknown station coordinates from the calculation
           if (calcResult.calculatedCoordinates) {
             for (const calc of calcResult.calculatedCoordinates) {
               const station = stations.find(
@@ -116,7 +124,15 @@ export const traverseController = {
     }
   },
 
-  // Update an existing traverse survey
+  /**
+   * Update an existing traverse survey.
+   * Recalculates if stations or observations changed.
+   *
+   * @route PUT /api/traverse/:id
+   * @param {Object} req - Express request with updated data in body
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message, data }
+   */
   update: async (req, res) => {
     try {
       const traverseSurvey = await TraverseSurvey.findById(req.params.id);
@@ -150,10 +166,10 @@ export const traverseController = {
         coordinateSystem,
       } = req.body;
 
-      // Recalculate if stations/observations changed
       let closure = traverseSurvey.closure;
       let isAdjusted = traverseSurvey.isAdjusted;
 
+      // Recalculate if both stations and observations are provided
       if (observations && observations.length > 0 && stations && stations.length >= 2) {
         const calcResult = calculateTraverse({
           stations,
@@ -167,6 +183,7 @@ export const traverseController = {
           closure = calcResult.closure;
           isAdjusted = (adjustmentMethod || traverseSurvey.adjustmentMethod) !== 'none';
 
+          // Update unknown station coordinates
           if (calcResult.calculatedCoordinates) {
             for (const calc of calcResult.calculatedCoordinates) {
               const station = stations.find(
@@ -181,7 +198,7 @@ export const traverseController = {
         }
       }
 
-      // Update fields
+      // Apply field updates (only if provided)
       if (name) traverseSurvey.name = name.trim();
       if (date) traverseSurvey.date = date;
       if (location !== undefined) traverseSurvey.location = location?.trim();
@@ -213,7 +230,14 @@ export const traverseController = {
     }
   },
 
-  // Calculate traverse without saving
+  /**
+   * Run traverse calculation without saving — useful for previewing results.
+   *
+   * @route POST /api/traverse/calculate
+   * @param {Object} req - Express request with traverse data in body
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data } containing the calculation result
+   */
   calculate: async (req, res) => {
     try {
       const result = calculateTraverse(req.body);
@@ -230,7 +254,14 @@ export const traverseController = {
     }
   },
 
-  // Get all traverse surveys
+  /**
+   * List all non-archived traverse surveys for the authenticated user.
+   *
+   * @route GET /api/traverse
+   * @param {Object} req - Express request (req.user.id)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, count, data }
+   */
   getAll: async (req, res) => {
     try {
       const traverseSurveys = await TraverseSurvey.find({
@@ -252,7 +283,14 @@ export const traverseController = {
     }
   },
 
-  // Get a single traverse by id
+  /**
+   * Get a single traverse survey by ID. Verifies ownership.
+   *
+   * @route GET /api/traverse/:id
+   * @param {Object} req - Express request (req.params.id)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data }
+   */
   getOne: async (req, res) => {
     try {
       const traverseSurvey = await TraverseSurvey.findById(req.params.id);
@@ -283,7 +321,14 @@ export const traverseController = {
     }
   },
 
-  // Soft delete a survey
+  /**
+   * Soft-delete a traverse survey (sets isArchived = true).
+   *
+   * @route DELETE /api/traverse/:id
+   * @param {Object} req - Express request (req.params.id)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message }
+   */
   deleteOne: async (req, res) => {
     try {
       const traverseSurvey = await TraverseSurvey.findById(req.params.id);

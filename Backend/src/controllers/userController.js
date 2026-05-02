@@ -14,7 +14,7 @@ const JWT_CONFIG = {
     expiresIn: '7d',
   },
 };
-//  cookie config
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
@@ -23,7 +23,16 @@ const COOKIE_OPTIONS = {
   domain: process.env.COOKIE_DOMAIN || 'localhost',
   path: '/',
 };
-// Helper function to generate tokens
+
+/**
+ * Generate access + refresh tokens for a user.
+ * Sets the refresh token as an HTTP-only cookie on the response.
+ *
+ * @param {string} userId - MongoDB user ID
+ * @param {string} role - user role ('surveyor', 'admin')
+ * @param {Object} res - Express response object (used to set cookie)
+ * @returns {Promise<{ accessToken: string, refreshToken: string }>}
+ */
 const generateTokens = async (userId, role, res) => {
   try {
     const accessToken = jwt.sign(
@@ -49,7 +58,15 @@ const generateTokens = async (userId, role, res) => {
 };
 
 export const userController = {
-  // Register new user
+  /**
+   * Register a new user. Only 'surveyor' role is allowed through this endpoint.
+   * Hashes password, creates user, generates tokens, stores refresh token in DB.
+   *
+   * @route POST /api/users/register
+   * @param {Object} req - Express request with { firstName, lastName, email, password, company, role }
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data: { user, _token } }
+   */
   register: async (req, res) => {
     const { firstName, lastName, email, password, company, role } = req.body;
 
@@ -65,6 +82,7 @@ export const userController = {
       const hashedPassword = await bcrypt.hash(password, salt);
       const transformedRole = role.toLowerCase();
 
+      // Only surveyor role can register through this endpoint
       if (transformedRole !== 'surveyor')
         return res.status(403).json({
           success: false,
@@ -84,14 +102,12 @@ export const userController = {
 
       const savedUser = await newUser.save();
 
-      // Generate tokens
       const { accessToken, refreshToken } = await generateTokens(
         savedUser._id,
         savedUser.role,
         res
       );
 
-      // Store refresh token in database
       await Token.create({
         userId: savedUser._id,
         refreshToken,
@@ -124,11 +140,21 @@ export const userController = {
       });
     }
   },
-  // Login user
+
+  /**
+   * Authenticate a user with email and password.
+   * Deletes all existing tokens for the user before issuing new ones (single-session).
+   *
+   * @route POST /api/users/login
+   * @param {Object} req - Express request with { email, password }
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data: { user, _token } }
+   */
   login: async (req, res) => {
     try {
       const { email, password } = req.body;
 
+      // Case-insensitive email lookup
       const user = await User.findOne({
         email: { $regex: new RegExp(`^${email}$`, 'i') },
       }).select('+password');
@@ -149,17 +175,15 @@ export const userController = {
       }
 
       try {
-        // Delete existing tokens
+        // Revoke all previous sessions
         await Token.deleteMany({ userId: user._id });
 
-        // Generate new tokens
         const { accessToken, refreshToken } = await generateTokens(
           user._id,
           user.role,
           res
         );
 
-        // Create new token
         await Token.create({
           userId: user._id,
           refreshToken,
@@ -167,12 +191,10 @@ export const userController = {
           ipAddress: req.ip,
         });
 
-        // Update last login
         await User.findByIdAndUpdate(user._id, {
           lastLogin: new Date(),
         });
 
-        // Set refresh token in HTTP-only cookie
         res.cookie('refreshToken', refreshToken, COOKIE_OPTIONS);
 
         return res.status(200).json({
@@ -205,10 +227,17 @@ export const userController = {
     }
   },
 
-  // Refresh token
+  /**
+   * Issue a new access token using the refresh token from cookies.
+   * Rotates the refresh token (old one is replaced with a new one).
+   *
+   * @route POST /api/users/refresh-token
+   * @param {Object} req - Express request (refresh token read from cookies)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, data: { _token, user } }
+   */
   refreshToken: async (req, res) => {
     try {
-      // Get refresh token from cookie
       const refreshToken = req.cookies.refreshToken;
 
       if (!refreshToken) {
@@ -218,17 +247,15 @@ export const userController = {
         });
       }
 
-      // Verify token
       const decoded = jwt.verify(refreshToken, JWT_CONFIG.refreshToken.secret);
 
-      // Get token from database and check if it's revoked
+      // Validate token exists in DB and isn't revoked
       const tokenDoc = await Token.findOne({
         userId: decoded.userId,
         refreshToken: refreshToken,
       });
 
       if (!tokenDoc || tokenDoc.isRevoked) {
-        // Clear the cookie if token is revoked or not found
         res.clearCookie('refreshToken', COOKIE_OPTIONS);
 
         return res.status(401).json({
@@ -238,7 +265,6 @@ export const userController = {
         });
       }
 
-      // Get user and validate
       const user = await User.findById(decoded.userId);
       if (!user) {
         res.clearCookie('refreshToken', COOKIE_OPTIONS);
@@ -248,25 +274,21 @@ export const userController = {
         });
       }
 
-      // Generate new tokens - PASS RES HERE
+      // Rotate tokens — generate new pair and replace the old refresh token
       const { accessToken, refreshToken: newRefreshToken } =
-        await generateTokens(user._id, user.role, res); // Pass res here
+        await generateTokens(user._id, user.role, res);
 
-      // Update token in database
       await Token.findOneAndUpdate(
         { userId: user._id, refreshToken },
         {
           refreshToken: newRefreshToken,
           userAgent: req.headers['user-agent'],
           ipAddress: req.ip,
-          isRevoked: false, // Ensure new token is not revoked
+          isRevoked: false,
           createdAt: new Date(),
         },
         { new: true }
       );
-
-      // Set new refresh token in cookie is now handled by generateTokens
-      // res.cookie('refreshToken', newRefreshToken, COOKIE_OPTIONS);
 
       return res.json({
         success: true,
@@ -282,7 +304,6 @@ export const userController = {
         },
       });
     } catch (error) {
-      // Clear cookie if refresh failed
       res.clearCookie('refreshToken', COOKIE_OPTIONS);
 
       let message = 'Invalid refresh token';
@@ -302,10 +323,16 @@ export const userController = {
     }
   },
 
-  // Logout user
+  /**
+   * Logout the current session by revoking the refresh token.
+   *
+   * @route POST /api/users/logout
+   * @param {Object} req - Express request (req.user.id, req.body.refreshToken or cookie)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message }
+   */
   logout: async (req, res) => {
     try {
-      // Get refresh token from body or cookie
       const refreshToken = req.body.refreshToken || req.cookies.refreshToken;
       const userId = req.user.id;
 
@@ -316,22 +343,21 @@ export const userController = {
         });
       }
 
-      // Find and update the token record using just userId and refreshToken
+      // Mark the specific token as revoked
       const token = await Token.findOneAndUpdate(
         {
           userId,
           refreshToken,
-          isRevoked: false, // Only update if not already revoked
+          isRevoked: false,
         },
         {
           isRevoked: true,
           revokedAt: new Date(),
           revokedBy: userId,
         },
-        { new: true } // Return updated document
+        { new: true }
       );
 
-      // Clear cookies
       const cookieOptions = {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -342,9 +368,7 @@ export const userController = {
       res.clearCookie('refreshToken', cookieOptions);
       res.clearCookie('accessToken', cookieOptions);
 
-      // If token wasn't found, user might be already logged out
       if (!token) {
-        console.log('Token not found or already revoked');
         return res.status(200).json({
           success: true,
           message: 'Already logged out',
@@ -366,12 +390,18 @@ export const userController = {
     }
   },
 
-  //logout from all devices
+  /**
+   * Revoke all active tokens for the current user (logout everywhere).
+   *
+   * @route POST /api/users/logout-all
+   * @param {Object} req - Express request (req.user.id)
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message, devicesLoggedOut }
+   */
   logoutAll: async (req, res) => {
     try {
       const userId = req.user.id;
 
-      // Update all active tokens for this user
       const result = await Token.updateMany(
         {
           userId,
@@ -409,7 +439,15 @@ export const userController = {
       });
     }
   },
-  // Get user profile
+
+  /**
+   * Get the authenticated user's profile (excludes password).
+   *
+   * @route GET /api/users/profile
+   * @param {Object} req - Express request (req.userId)
+   * @param {Object} res - Express response
+   * @returns {Object} user profile JSON
+   */
   getProfile: async (req, res) => {
     try {
       const user = await User.findById(req.userId).select('-password');
@@ -426,13 +464,20 @@ export const userController = {
     }
   },
 
-  // Update user profile
+  /**
+   * Update the authenticated user's profile.
+   * Checks email uniqueness if email is being changed.
+   *
+   * @route PUT /api/users/profile
+   * @param {Object} req - Express request with { firstName, lastName, company, email } in body
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message, user }
+   */
   updateProfile: async (req, res) => {
     try {
       const { firstName, lastName, company, email } = req.body;
       const userId = req.userId;
 
-      // Find user and ensure they exist
       const user = await User.findById(userId);
       if (!user) {
         return res
@@ -440,7 +485,7 @@ export const userController = {
           .json({ success: false, message: 'User not found' });
       }
 
-      // If email is being updated, check for uniqueness
+      // Check email uniqueness if it's being changed
       if (email && email !== user.email) {
         const emailExists = await User.findOne({
           email: email.toLowerCase(),
@@ -485,7 +530,6 @@ export const userController = {
         },
       });
     } catch (error) {
-      // Handle different types of errors
       if (error.name === 'ValidationError') {
         return res.status(400).json({
           success: false,
@@ -506,55 +550,49 @@ export const userController = {
     }
   },
 
-  // Forgot Password
+  /**
+   * Initiate a password reset. Generates a random token, stores it in DB, and emails a reset link.
+   * Always returns 200 regardless of whether the email exists (security best practice).
+   *
+   * @route POST /api/users/forgot-password
+   * @param {Object} req - Express request with { email }
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message }
+   */
   forgotPassword: async (req, res) => {
     try {
       const { email } = req.body;
 
-      // Find user by email
       const user = await User.findOne({ email });
 
-      // For security, don't reveal if email exists or not
+      // Don't reveal whether the email exists
       if (!user) {
-        console.log(
-          `Password reset requested for non-existent email: ${email}`
-        );
         return res.status(200).json({
           success: true,
           message: 'Password reset instructions have been sent to your email',
         });
       }
 
-      // Generate a random token
       const tokenBuffer = await crypto.randomBytes(32);
       const token = tokenBuffer.toString('hex');
 
-      // Store the token in the PasswordReset collection
+      // Token expires in 1 hour
       await PasswordReset.create({
         email: user.email,
         token: token,
-        expires: new Date(Date.now() + 3600000), // 1 hour expiration
+        expires: new Date(Date.now() + 3600000),
       });
 
-      // Create password reset URL
       const resetUrl = `${
         process.env.FRONTEND_URL || 'http://localhost:5173'
       }/reset-password/${token}`;
 
       try {
-        // Send the password reset email
-        console.log(
-          `Attempting to send password reset email to: ${user.email} with URL: ${resetUrl}`
-        );
         const emailResult = await sendPasswordResetEmail(user.email, resetUrl);
-
-        console.log(`Password reset email sent to ${user.email}.`);
-        console.log(`Email result:`, JSON.stringify(emailResult, null, 2));
 
         return res.status(200).json({
           success: true,
           message: 'Password reset instructions have been sent to your email',
-          // Include the preview URL only in development for testing
           previewUrl:
             process.env.NODE_ENV !== 'production'
               ? emailResult.previewUrl
@@ -563,9 +601,8 @@ export const userController = {
         });
       } catch (emailError) {
         console.error('Error sending password reset email:', emailError);
-        console.error('Error details:', JSON.stringify(emailError, null, 2));
 
-        // Don't expose the error to the client, but log it server-side
+        // Don't expose email failures to the client
         return res.status(200).json({
           success: true,
           message: 'Password reset instructions have been sent to your email',
@@ -582,12 +619,20 @@ export const userController = {
     }
   },
 
-  // Reset Password
+  /**
+   * Complete the password reset using a valid token.
+   * Hashes the new password, marks the token as used, and invalidates all existing sessions.
+   *
+   * @route POST /api/users/reset-password
+   * @param {Object} req - Express request with { token, password }
+   * @param {Object} res - Express response
+   * @returns {Object} JSON with { success, message }
+   */
   resetPassword: async (req, res) => {
     try {
       const { token, password } = req.body;
 
-      // Find the token in the database
+      // Find an unexpired, unused token
       const passwordReset = await PasswordReset.findOne({
         token,
         expires: { $gt: new Date() },
@@ -601,7 +646,6 @@ export const userController = {
         });
       }
 
-      // Find the user by email
       const user = await User.findOne({ email: passwordReset.email });
 
       if (!user) {
@@ -611,19 +655,17 @@ export const userController = {
         });
       }
 
-      // Hash the new password
       const salt = await bcrypt.genSalt(10);
       const hashedPassword = await bcrypt.hash(password, salt);
 
-      // Update user's password
       user.password = hashedPassword;
       await user.save();
 
-      // Mark the token as used
+      // Mark token as used so it can't be reused
       passwordReset.used = true;
       await passwordReset.save();
 
-      // Invalidate all existing tokens for this user
+      // Invalidate all existing sessions — forces re-login with new password
       await Token.deleteMany({ userId: user._id });
 
       return res.status(200).json({

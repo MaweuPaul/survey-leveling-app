@@ -1,17 +1,20 @@
 /**
- * Calculate survey data using the Rise and Fall method with these exact formulas:
- * - BS-FS
- * - PREVIOUS BS-CURRENT IS
- * - PREVIOUS IS-CURRENT IS
- * - PREVIOUS IS-CURRENT FS
- * - LAST BS-CURRENT FS (for consecutive foresights)
+ * Rise & Fall method
+ * Height difference between consecutive points determines rise (positive) or fall (negative).
+ * RL of each point = previous RL + height difference.
  *
- * @param {Array} points - Array of survey points
- * @param {Number} startBenchMark - Starting benchmark elevation
- * @returns {Object} - Calculated survey data with points and summary
+ * Formula priority for computing height difference:
+ *   1. prev BS - current FS   (first change point)
+ *   2. prev BS - current IS   (IS follows a BS)
+ *   3. prev IS - current IS   (consecutive intermediates)
+ *   4. prev IS - current FS   (FS follows an IS)
+ *   5. last BS - current FS   (consecutive foresights — walks back to find last BS)
+ *
+ * @param {Array} points - raw survey points with BS/IS/FS readings
+ * @param {number} startBenchMark - known elevation of the first benchmark point
+ * @returns {{ points: Array, summary: Object }} calculated points with rise/fall values and arithmetic check
  */
 export const calculateRiseAndFall = (points, startBenchMark) => {
-  // Validation
   if (!points || !Array.isArray(points) || points.length === 0) {
     throw new Error('Points array is required and must not be empty');
   }
@@ -24,7 +27,6 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     throw new Error('Valid startBenchMark elevation is required');
   }
 
-  // Track totals
   let backSightSum = 0;
   let foreSightSum = 0;
   let intermediateSightSum = 0;
@@ -32,7 +34,7 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
   let riseSum = 0;
   let fallSum = 0;
 
-  // Prepare calculated points array
+  // Normalize all readings to numbers, initialize calculated fields
   const calculatedPoints = points.map((point) => ({
     pointId: point.pointId,
     stationName: point.stationName,
@@ -58,7 +60,7 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     movementType: null,
   }));
 
-  // Add readings to sums
+  // Accumulate sums for the arithmetic check
   calculatedPoints.forEach((point) => {
     if (point.backSight !== null) backSightSum += point.backSight;
     if (point.foreSight !== null) foreSightSum += point.foreSight;
@@ -67,48 +69,39 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     totalDistance += point.interval;
   });
 
-  // First point is always the benchmark
+  // First point is always the benchmark — its RL is known
   if (calculatedPoints.length > 0) {
     calculatedPoints[0].reducedLevel = startBenchMark;
     calculatedPoints[0].movementType = 'benchmark';
   }
 
-  // Process remaining points with Rise and Fall method
+  // Main loop — apply the 5 formulas in priority order to find height difference
   for (let i = 1; i < calculatedPoints.length; i++) {
     const current = calculatedPoints[i];
     const prev = calculatedPoints[i - 1];
     let heightDiff = null;
 
-    // FORMULA 1: BS-FS (for point A)
     if (i === 1 && prev.backSight !== null && current.foreSight !== null) {
-      // For first change point: BS-FS = prev.BS - current.FS
+      // Formula 1: first change point — prev BS minus current FS
       heightDiff = prev.backSight - current.foreSight;
     }
-
-    // FORMULA 2: PREVIOUS BS-CURRENT IS (for points A-I1, B-I1, C-I1)
     else if (current.intermediateSight !== null && prev.backSight !== null) {
-      // When IS follows BS: prev.BS - current.IS
+      // Formula 2: IS immediately after a BS — prev BS minus current IS
       heightDiff = prev.backSight - current.intermediateSight;
     }
-
-    // FORMULA 3: PREVIOUS IS-CURRENT IS (for points A-I2, A-I3)
     else if (
       current.intermediateSight !== null &&
       prev.intermediateSight !== null
     ) {
-      // When IS follows IS: prev.IS - current.IS
+      // Formula 3: consecutive intermediates — prev IS minus current IS
       heightDiff = prev.intermediateSight - current.intermediateSight;
     }
-
-    // FORMULA 4: PREVIOUS IS-CURRENT FS (for points B, C, D)
     else if (current.foreSight !== null && prev.intermediateSight !== null) {
-      // When FS follows IS: prev.IS - current.FS
+      // Formula 4: FS after an IS — prev IS minus current FS
       heightDiff = prev.intermediateSight - current.foreSight;
     }
-
-    // FORMULA 5: LAST BS-CURRENT FS (for consecutive foresights)
     else if (current.foreSight !== null) {
-      // Find the last backSight to use for consecutive foresights
+      // Formula 5: consecutive foresights — walk backwards to find the last BS
       let lastBsIndex = i - 1;
       while (
         lastBsIndex >= 0 &&
@@ -123,11 +116,10 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
       }
     }
 
-    // Store height difference
     current.heightDifference =
       heightDiff !== null ? Number(heightDiff.toFixed(3)) : null;
 
-    // Determine rise or fall based on height difference
+    // Classify as rise, fall, or level based on sign
     if (heightDiff !== null) {
       if (heightDiff > 0) {
         current.rise = Number(heightDiff.toFixed(3));
@@ -145,7 +137,7 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
         current.movementType = 'level';
       }
 
-      // Calculate reduced level
+      // RL = previous RL + height difference
       current.reducedLevel = Number(
         (prev.reducedLevel + heightDiff).toFixed(3)
       );
@@ -158,18 +150,15 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     }
   }
 
-  // Round sums to 3 decimal places
   riseSum = Number(riseSum.toFixed(3));
   fallSum = Number(fallSum.toFixed(3));
   backSightSum = Number(backSightSum.toFixed(3));
   foreSightSum = Number(foreSightSum.toFixed(3));
   intermediateSightSum = Number(intermediateSightSum.toFixed(3));
 
-  // Calculate closing errors
   const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
   const riseFallDifference = Number((riseSum - fallSum).toFixed(3));
 
-  // Use first and last points for level difference
   const pointsSorted = [...calculatedPoints].sort(
     (a, b) => a.interval - b.interval
   );
@@ -186,10 +175,10 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
       ? Number((lastRL - firstRL).toFixed(3))
       : null;
 
-  // Calculate closing error
   const closingError = levelDifference;
 
-  // Arithmetic check
+  // Arithmetic check: all three must agree within tolerance
+  // ΣBS - ΣFS = ΣRise - ΣFall = last RL - first RL
   const arithmeticCheck = {
     bsMinusFs: sumDifference,
     riseMinusFall: riseFallDifference,

@@ -1,5 +1,11 @@
-import { math } from './calculations';
+import { math } from './calculations.js';
 
+/**
+ * Extract the two reference points from raw traverse data.
+ *
+ * @param {Object} data - traverse data with referencepoint and referencepoint2
+ * @returns {Promise<{ referencePoint: Object, referencePoint2: Object }>}
+ */
 const extractData = async (data) => {
   return {
     referencePoint: data.referencepoint,
@@ -7,7 +13,13 @@ const extractData = async (data) => {
   };
 };
 
-// Calculate distance and azimuth between two points
+/**
+ * Calculate the distance and azimuth between two reference points.
+ * Uses the inverse COGO calculation (rectangular → polar).
+ *
+ * @param {Object} data - traverse data containing two reference points with { Easting, Northing }
+ * @returns {Promise<{ distance: number, azimuth: number }>}
+ */
 const distanceAndAzimuth = async (data) => {
   try {
     const extractedData = await extractData(data);
@@ -21,7 +33,6 @@ const distanceAndAzimuth = async (data) => {
       northing: extractedData.referencePoint2.Northing,
     };
 
-    // Use the math function to calculate distance and azimuth
     const result = math.calculateFromRectangular(point1, point2);
 
     return {
@@ -34,7 +45,15 @@ const distanceAndAzimuth = async (data) => {
   }
 };
 
-// Calculate coordinates for a new point given a starting point, distance and azimuth
+/**
+ * Calculate new point coordinates from a starting point, distance, and azimuth.
+ * Uses the forward COGO calculation (polar → rectangular).
+ *
+ * @param {Object} startPoint - starting point with { Easting, Northing }
+ * @param {number} distance - distance to the new point
+ * @param {number} azimuth - bearing in degrees
+ * @returns {Promise<{ Easting: number, Northing: number }>}
+ */
 const calculateNewPoint = async (startPoint, distance, azimuth) => {
   try {
     const point = {

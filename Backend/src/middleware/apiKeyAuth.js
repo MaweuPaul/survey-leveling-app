@@ -1,3 +1,13 @@
+/**
+ * API key authentication middleware.
+ * Validates the X-API-Key header against encrypted keys in the database.
+ * Tracks daily usage and enforces limits for LIMITED keys.
+ * Attaches `req.apiKey` with key metadata for downstream handlers.
+ *
+ * @param {Object} req - Express request (reads X-API-Key header)
+ * @param {Object} res - Express response
+ * @param {Function} next - Express next middleware
+ */
 export const apiKeyAuth = async (req, res, next) => {
   try {
     const providedKey = req.header('X-API-Key');
@@ -18,7 +28,7 @@ export const apiKeyAuth = async (req, res, next) => {
       });
     }
 
-    // Decrypt and validate key
+    // Decrypt the stored key and compare against the provided one
     const decryptedKey = ApiKeyUtils.decryptKey(
       keyDoc.key,
       keyDoc.iv,
@@ -32,13 +42,13 @@ export const apiKeyAuth = async (req, res, next) => {
       });
     }
 
-    // Check and reset daily usage if needed
+    // Reset daily counter if a new day has started
     const wasReset = keyDoc.checkAndResetDaily();
     if (wasReset) {
       await keyDoc.save();
     }
 
-    // Check daily limit
+    // Enforce daily rate limit for LIMITED keys
     if (keyDoc.isDailyLimitExceeded()) {
       return res.status(429).json({
         success: false,
@@ -46,7 +56,7 @@ export const apiKeyAuth = async (req, res, next) => {
       });
     }
 
-    // Update usage statistics
+    // Increment usage counters
     await ApiKey.findByIdAndUpdate(keyDoc._id, {
       $inc: {
         usageCount: 1,
@@ -55,7 +65,7 @@ export const apiKeyAuth = async (req, res, next) => {
       lastUsed: new Date(),
     });
 
-    // Add API key info to request
+    // Attach key metadata for downstream handlers
     req.apiKey = {
       id: keyDoc._id,
       type: keyDoc.type,

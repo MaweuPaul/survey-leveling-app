@@ -1,3 +1,10 @@
+/**
+ * Count cross-section point types in a survey.
+ * Points with no crossSectionType or empty string default to 'center'.
+ *
+ * @param {Array} surveyPoints - array of survey point objects
+ * @returns {{ hasCrossSections: boolean, leftPoints: number, rightPoints: number, centerlinePoints: number }}
+ */
 export const processCrossSectionInfo = (surveyPoints) => {
   let leftPoints = 0;
   let rightPoints = 0;
@@ -17,7 +24,6 @@ export const processCrossSectionInfo = (surveyPoints) => {
         !point.crossSectionType ||
         point.crossSectionType === ''
       ) {
-        // Count as centerline if it's explicitly 'center', empty string, or if no type is specified
         centerlinePoints++;
       }
     });

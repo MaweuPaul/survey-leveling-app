@@ -1,38 +1,29 @@
-/**
- * Access Control Utilities
- *
- * This file contains utility functions for handling access control across the application.
- * These functions help determine if a user has permission to access, modify, or delete resources.
- */
-
 import mongoose from 'mongoose';
 
 /**
- * Check if a user has access to an instrument
+ * Check if a user has access to a specific instrument.
  *
  * Access rules:
- * - Admin users have access to all instruments
- * - Surveyors can access instruments from their company
- * - Other users can only access instruments they created
+ *  - Admin: access to all instruments
+ *  - Surveyor: access to instruments from their company (case-insensitive)
+ *  - Other roles: only instruments they created
  *
- * @param {Object} user - User object with id, role, and company properties
- * @param {Object} instrument - Instrument object with company and createdBy properties
- * @returns {boolean} - Whether the user has access to the instrument
+ * @param {Object} user - user object with { id, role, company }
+ * @param {Object} instrument - instrument document with { company, createdBy }
+ * @returns {boolean} true if the user can access the instrument
  */
 export const hasInstrumentAccess = (user, instrument) => {
-  // Admin has access to all instruments
   if (user.role === 'admin') {
     return true;
   }
 
-  // Surveyors can access instruments from their company
   if (user.role === 'surveyor') {
     const userCompany = (user.company || '').toLowerCase();
     const instrumentCompany = (instrument.company || '').toLowerCase();
     return userCompany === instrumentCompany;
   }
 
-  // Other users can only access instruments they created
+  // Fall back to creator-only access
   const instrumentCreatorId = instrument.createdBy?._id || instrument.createdBy;
   const userIdStr = user.id.toString();
   const creatorIdStr = instrumentCreatorId.toString();
@@ -41,20 +32,20 @@ export const hasInstrumentAccess = (user, instrument) => {
 };
 
 /**
- * Build a MongoDB query filter based on user role for instrument access
+ * Build a MongoDB query filter that restricts results based on user role.
+ * Admins see everything, surveyors see their company's instruments,
+ * others only see what they created.
  *
- * @param {Object} user - User object with id, role, and company properties
- * @returns {Object} - MongoDB query filter object
+ * @param {Object} user - user object with { id, role, company }
+ * @returns {Object} MongoDB filter object to use in .find() queries
  */
 export const buildInstrumentAccessFilter = (user) => {
   const filter = {};
 
   if (user.role !== 'admin') {
     if (user.role === 'surveyor' && user.company) {
-      // Case-insensitive exact match for company
       filter.company = new RegExp('^' + user.company + '$', 'i');
     } else {
-      // Filter by creator
       filter.createdBy = user.id;
     }
   }
@@ -63,9 +54,9 @@ export const buildInstrumentAccessFilter = (user) => {
 };
 
 /**
- * Check if a string is a valid MongoDB ObjectId
+ * Check if a string is a valid MongoDB ObjectId.
  *
- * @param {string} id - ID to validate
- * @returns {boolean} - Whether the ID is a valid ObjectId
+ * @param {string} id - ID string to validate
+ * @returns {boolean}
  */
 export const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);

@@ -1,15 +1,18 @@
 import nodemailer from 'nodemailer';
 
-// Create test account for Ethereal to ensure we can always send test emails
+/**
+ * Create an Ethereal test email account for development.
+ * Falls back to placeholder credentials if account creation fails.
+ *
+ * @returns {Promise<{ user: string, pass: string }>}
+ */
 const createTestAccount = async () => {
   try {
-    // Generate test SMTP service account
     const testAccount = await nodemailer.createTestAccount();
     console.log('Created test email account:', testAccount.user);
     return testAccount;
   } catch (error) {
     console.error('Failed to create test email account:', error);
-    // Fallback to default values if creation fails
     return {
       user: 'ethereal.user@ethereal.email',
       pass: 'ethereal_password',
@@ -17,11 +20,14 @@ const createTestAccount = async () => {
   }
 };
 
-// Gmail transport configuration
+/**
+ * Create a Gmail SMTP transport using app password credentials.
+ *
+ * @returns {Object} nodemailer transport
+ */
 const createGmailTransport = () => {
   console.log('Creating Gmail transporter with user:', process.env.EMAIL_USER);
 
-  // Gmail configuration based on nodemailer recommended settings
   return nodemailer.createTransport({
     service: 'gmail',
     auth: {
@@ -31,17 +37,20 @@ const createGmailTransport = () => {
   });
 };
 
-// Create transporter for sending emails
+/**
+ * Create the appropriate email transporter based on environment.
+ * Production and FORCE_PRODUCTION_EMAIL=true use Gmail.
+ * Everything else uses Ethereal (test inbox with preview URLs).
+ *
+ * @returns {Promise<Object>} nodemailer transport
+ */
 const createTransporter = async () => {
-  // Check if we're in production environment or if we're forcing production email settings
   if (
     process.env.NODE_ENV === 'production' ||
     process.env.FORCE_PRODUCTION_EMAIL === 'true'
   ) {
-    // Use Gmail transport
     return createGmailTransport();
   } else {
-    // For development/testing, use Ethereal
     const testAccount = await createTestAccount();
 
     console.log('Creating test email transporter with:', testAccount.user);
@@ -59,13 +68,15 @@ const createTransporter = async () => {
 };
 
 /**
- * Send an email
- * @param {Object} options - Email options
- * @param {string} options.to - Recipient email
- * @param {string} options.subject - Email subject
- * @param {string} options.text - Plain text version of the email
- * @param {string} options.html - HTML version of the email
- * @returns {Promise<Object>} - Result of the email sending operation
+ * Send an email. Automatically selects the right transport (Gmail vs Ethereal).
+ * Returns a preview URL in development for Ethereal test emails.
+ *
+ * @param {Object} options
+ * @param {string} options.to - recipient email address
+ * @param {string} options.subject - email subject line
+ * @param {string} options.text - plain text body
+ * @param {string} options.html - HTML body
+ * @returns {Promise<{ success: boolean, messageId: string, previewUrl?: string, realEmail?: boolean }>}
  */
 export const sendEmail = async ({ to, subject, text, html }) => {
   try {
@@ -93,11 +104,11 @@ export const sendEmail = async ({ to, subject, text, html }) => {
     console.log('Email sent successfully!');
     console.log(`Message ID: ${info.messageId}`);
 
-    // Only log and return preview URL for non-production environments and non-forced production emails
     const isRealEmail =
       process.env.FORCE_PRODUCTION_EMAIL === 'true' ||
       process.env.NODE_ENV === 'production';
 
+    // In dev, return the Ethereal preview URL so the email can be inspected
     if (!isRealEmail && info.messageUrl) {
       console.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
 
@@ -108,7 +119,6 @@ export const sendEmail = async ({ to, subject, text, html }) => {
       };
     }
 
-    // For real emails, tell the user to check their inbox
     console.log(`Real email sent to: ${to}`);
 
     return {
@@ -129,10 +139,12 @@ export const sendEmail = async ({ to, subject, text, html }) => {
 };
 
 /**
- * Send a password reset email
- * @param {string} email - Recipient email
- * @param {string} resetUrl - Password reset URL
- * @returns {Promise<Object>} - Result of the email sending operation
+ * Send a password reset email with a clickable reset link.
+ * Token expires in 1 hour.
+ *
+ * @param {string} email - recipient email address
+ * @param {string} resetUrl - full password reset URL (includes token)
+ * @returns {Promise<Object>} result from sendEmail()
  */
 export const sendPasswordResetEmail = async (email, resetUrl) => {
   const subject = 'Password Reset Request';
@@ -211,7 +223,7 @@ The Surveyor Team
     
     <p>If you didn't request this reset, you can safely ignore this email and your password will remain unchanged.</p>
     
-    <p>Thanks,<br>The surveyor Team</p>
+    <p>Thanks,<br>The Surveyor Team</p>
     
     <div class="footer">
       <p>This is an automated email, please do not reply.</p>
