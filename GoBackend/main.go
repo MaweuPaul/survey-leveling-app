@@ -2,14 +2,12 @@ package main
 
 import (
 	"gobackend/config"
+	"gobackend/routes"
 	"os"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
-	"go.mongodb.org/mongo-driver/mongo"
 )
-
-var DB *mongo.Database
 
 func main() {
 	godotenv.Load()
@@ -17,5 +15,6 @@ func main() {
 
 	r := gin.Default()
 	r.SetTrustedProxies(nil)
+	routes.SetupRoutes(r)
 	r.Run(":" + os.Getenv("PORT"))
 }

@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit';
 /** Rate limiter for login attempts — 10 attempts per 15 minutes. */
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 12,
   message: {
     success: false,
     message: 'Too many login attempts, please try again after 15 minutes',

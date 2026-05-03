@@ -42,7 +42,6 @@ func UpdateMember(c *gin.Context) {
 	}
 	c.ShouldBindJSON(&input)
 
-	// then call service
 	err = services.UpdateMemberRole(projectID, userID, input.Role)
 	if err != nil {
 		c.JSON(500, gin.H{"error": err.Error()})

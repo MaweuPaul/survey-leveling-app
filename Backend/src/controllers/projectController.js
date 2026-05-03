@@ -6,7 +6,8 @@ import Project from '../models/projectModel.js';
  * @param {Function} fn - async route handler (req, res, next)
  * @returns {Function} wrapped handler
  */
-const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const asyncHandler = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
 
 /**
  * List all projects for the authenticated user, sorted by most recently updated.
@@ -17,7 +18,9 @@ const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, ne
  * @returns {Object} JSON with { success, data: Project[] }
  */
 export const getProjects = asyncHandler(async (req, res) => {
-  const projects = await Project.find({ owner: req.user._id }).sort({ updatedAt: -1 });
+  const projects = await Project.find({ owner: req.user._id }).sort({
+    updatedAt: -1,
+  });
   res.status(200).json({ success: true, data: projects });
 });
 
@@ -30,8 +33,14 @@ export const getProjects = asyncHandler(async (req, res) => {
  * @returns {Object} JSON with { success, data: Project }
  */
 export const getProject = asyncHandler(async (req, res) => {
-  const project = await Project.findOne({ _id: req.params.id, owner: req.user._id });
-  if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+  const project = await Project.findOne({
+    _id: req.params.id,
+    owner: req.user._id,
+  });
+  if (!project)
+    return res
+      .status(404)
+      .json({ success: false, message: 'Project not found' });
   res.status(200).json({ success: true, data: project });
 });
 
@@ -44,13 +53,50 @@ export const getProject = asyncHandler(async (req, res) => {
  * @returns {Object} JSON with { success, data: Project }
  */
 export const createProject = asyncHandler(async (req, res) => {
-  const { name, clientName, jobNumber, description, status, startDate, endDate, location, coordinateSystem } = req.body;
-  if (!name) return res.status(400).json({ success: false, message: 'Project name is required' });
+  const {
+    name,
+    clientName,
+    jobNumber,
+    description,
+    status,
+    startDate,
+    endDate,
+    location,
+    coordinateSystem,
+  } = req.body;
 
+  if (!name)
+    return res
+      .status(400)
+      .json({ success: false, message: 'Project name is required' });
+
+  // 1. create project first
   const project = await Project.create({
-    name, clientName, jobNumber, description, status, startDate, endDate, location, coordinateSystem,
-    owner: req.user._id,
+    name,
+    clientName,
+    jobNumber,
+    description,
+    status,
+    startDate,
+    endDate,
+    location,
+    coordinateSystem,
+    owner: req.user.id,
   });
+
+  // 2. then add owner as member in Go
+  await fetch(`${process.env.GO_BACKEND_URL}/projects/${project._id}/members`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: req.header('Authorization'),
+    },
+    body: JSON.stringify({
+      userId: req.user.id,
+      role: 'owner',
+    }),
+  });
+
   res.status(201).json({ success: true, data: project });
 });
 
@@ -66,9 +112,12 @@ export const updateProject = asyncHandler(async (req, res) => {
   const project = await Project.findOneAndUpdate(
     { _id: req.params.id, owner: req.user._id },
     req.body,
-    { new: true, runValidators: true }
+    { new: true, runValidators: true },
   );
-  if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+  if (!project)
+    return res
+      .status(404)
+      .json({ success: false, message: 'Project not found' });
   res.status(200).json({ success: true, data: project });
 });
 
@@ -81,7 +130,13 @@ export const updateProject = asyncHandler(async (req, res) => {
  * @returns {Object} JSON with { success, message }
  */
 export const deleteProject = asyncHandler(async (req, res) => {
-  const project = await Project.findOneAndDelete({ _id: req.params.id, owner: req.user._id });
-  if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+  const project = await Project.findOneAndDelete({
+    _id: req.params.id,
+    owner: req.user._id,
+  });
+  if (!project)
+    return res
+      .status(404)
+      .json({ success: false, message: 'Project not found' });
   res.status(200).json({ success: true, message: 'Project deleted' });
 });

@@ -7,13 +7,14 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import path from 'path';
-import app from './app.js';
-import db from './src/config/mongoose.js';
 
+// Load env vars FIRST — before any module reads process.env at import time
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
 dotenv.config({ path: path.join(__dirname, '.env') });
+
+import app from './app.js';
+import db from './src/config/mongoose.js';
 
 const port = process.env.PORT || 3000;
 

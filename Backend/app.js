@@ -1,8 +1,3 @@
-/**
- * Express application setup.
- * Configures middleware stack: security headers, CORS, body parsing,
- * cookie parsing, logging, API routes, and error handling.
- */
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -12,45 +7,43 @@ import cookieParser from 'cookie-parser';
 
 const app = express();
 
-// Trust first proxy (needed for rate limiting behind reverse proxies like Render/Heroku)
 app.set('trust proxy', 1);
 
-// Security and parsing middleware
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      'http://localhost:5173',
+      'http://localhost:3000',
+      process.env.CLIENT_URL,
+      process.env.FRONTEND_URL,
+    ].filter(Boolean);
+
+    // Allow server-to-server requests (no origin) and whitelisted origins
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS: origin '${origin}' not allowed`));
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  exposedHeaders: ['Set-Cookie'],
+};
+
+app.use(cors(corsOptions));
 app.use(helmet());
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 
-// CORS — only allow requests from the configured frontend origin
-const allowedOrigins = [
-  process.env.CLIENT_URL || 'http://localhost:5173',
-].filter(Boolean);
-
-const corsOptions = {
-  origin: function (origin, callback) {
-    // Allow requests with no origin (mobile apps, curl, server-to-server)
-    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-};
-
-app.use(cors(corsOptions));
-
 app.use('/api', routes);
 
-// Health check — used by deployment platforms and monitoring
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Global error handler — catches anything not handled by route-level middleware
 app.use((err, req, res, next) => {
   res.status(500).json({
     error:
