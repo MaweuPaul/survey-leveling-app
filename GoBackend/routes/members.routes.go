@@ -15,5 +15,11 @@ func MemberRoutes(r *gin.Engine) {
 		members.GET("", controllers.GetProjectMembers)
 		members.PUT("/:userId", controllers.UpdateMember)
 		members.DELETE("/:userId", controllers.RemoveMember)
+		members.GET("/search", controllers.SearchMembers)
+		members.POST("/invite", controllers.InviteMember)
 	}
+
+	// Internal endpoint — called by Node.js after user registration, no auth cookie needed
+	r.POST("/members/accept-invite", controllers.AcceptInvite)
 }
+

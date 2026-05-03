@@ -183,6 +183,13 @@ export const validationRules = {
 
   // ── Levelling Survey Endpoints ─────────────────────────────────
   createLevel: [
+    body('projectId')
+      .trim()
+      .notEmpty()
+      .withMessage('Project ID is required')
+      .isMongoId()
+      .withMessage('Invalid Project ID format'),
+
     body('projectName')
       .trim()
       .notEmpty()

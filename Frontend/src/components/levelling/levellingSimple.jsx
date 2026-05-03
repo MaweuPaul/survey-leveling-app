@@ -37,6 +37,7 @@ import {
   updateSurvey,
 } from '@/services/surveyService';
 import { getInstruments } from '@/services/intruments';
+import { getProjects } from '@/services/projectService';
 import {
   Tooltip,
   TooltipContent,
@@ -191,6 +192,8 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [pointToDelete, setPointToDelete] = useState(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
 
   const getPreferences = () => {
     try {
@@ -203,6 +206,7 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
   const prefs = getPreferences();
 
   const defaultValues = {
+    projectId: '',
     projectName: '',
     projectLocation: '',
     company: user?.company || '',
@@ -243,9 +247,10 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
 
   const surveyPoints = watch('surveyPoints');
 
-  // Load instruments on component mount
+  // Load instruments and projects on component mount
   useEffect(() => {
     fetchInstruments();
+    fetchProjects();
     // If surveyId is present, we're in edit mode
     if (surveyId) {
       setIsEditMode(true);
@@ -283,6 +288,7 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
 
       // Format the data for the form
       const formattedData = {
+        projectId: surveyData.projectId || '',
         projectName: surveyData.projectName || '',
         projectLocation: surveyData.projectLocation || '',
         company: surveyData.company || '',
@@ -343,6 +349,27 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
       setInstruments([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchProjects = async () => {
+    setLoadingProjects(true);
+    try {
+      const response = await getProjects();
+      if (response && response.success && Array.isArray(response.projects)) {
+        setProjects(response.projects);
+      } else {
+        setProjects([]);
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to load projects. ' + (error.message || ''),
+        variant: 'destructive',
+      });
+      setProjects([]);
+    } finally {
+      setLoadingProjects(false);
     }
   };
 
@@ -590,6 +617,47 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
                 Survey Details
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                <FormField
+                  control={control}
+                  name="projectId"
+                  rules={{ required: 'Project is required' }}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-gray-700">
+                        Project
+                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
+                          (?)
+                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
+                            Select the project this survey belongs to
+                          </span>
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <BorderedSelect
+                          {...field}
+                          onChange={(e) => {
+                            const selectedId = e.target.value;
+                            field.onChange(selectedId);
+                            const selectedProject = projects.find(p => p._id === selectedId);
+                            if (selectedProject) {
+                              setValue('projectName', selectedProject.name || '');
+                              setValue('projectLocation', selectedProject.location || '');
+                            }
+                          }}
+                        >
+                          <option value="">Select a Project</option>
+                          {projects.map((project) => (
+                            <option key={project._id} value={project._id}>
+                              {project.name}
+                            </option>
+                          ))}
+                        </BorderedSelect>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <FormField
                   control={control}
                   name="projectName"

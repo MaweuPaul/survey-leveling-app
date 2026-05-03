@@ -10,17 +10,25 @@ import (
 )
 
 func CreateMember(c *gin.Context) {
+	projectID, err := primitive.ObjectIDFromHex(c.Param("projectId"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "invalid project id"})
+		return
+	}
 
-	var member models.Member
-	if err := c.ShouldBindJSON(&member); err != nil {
+	var body struct {
+		UserID primitive.ObjectID `json:"userId"`
+		Role   string             `json:"role"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(400, gin.H{"error": err.Error()})
 		return
 	}
-	createdMember, err := services.AddMember(member.ProjectID, member.UserID, member.Role)
+
+	createdMember, err := services.AddMember(projectID, body.UserID, body.Role)
 	if err != nil {
 		c.JSON(500, gin.H{"error": err.Error()})
 		return
-
 	}
 	c.JSON(http.StatusCreated, gin.H{"message": "Member added successfully", "member": createdMember})
 }
@@ -62,6 +70,9 @@ func GetProjectMembers(c *gin.Context) {
 	if err != nil {
 		c.JSON(500, gin.H{"error": err.Error()})
 		return
+	}
+	if members == nil {
+		members = []map[string]interface{}{}
 	}
 	c.JSON(http.StatusOK, gin.H{"members": members})
 }

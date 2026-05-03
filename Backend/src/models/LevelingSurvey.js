@@ -18,6 +18,11 @@ const LevelingSurveySchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    projectId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Project',
+      required: [true, 'Project ID is required'],
+    },
     surveyor: {
       type: String,
       required: [true, 'Surveyor name is required'],
@@ -58,6 +63,11 @@ const LevelingSurveySchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'User ID is required'],
+    },
+    projectId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Project',
+      required: [true, 'Project ID is required'],
     },
     // Add legacy field for compatibility
     user: {
@@ -232,7 +242,7 @@ const LevelingSurveySchema = new mongoose.Schema(
     timestamps: true,
     toJSON: { virtuals: true, getters: true },
     toObject: { virtuals: true, getters: true },
-  }
+  },
 );
 
 // Virtual for total distance
@@ -265,11 +275,12 @@ LevelingSurveySchema.virtual('finalReducedLevel').get(function () {
 });
 
 // Add index for better query performance
+LevelingSurveySchema.index({ projectId: 1, userId: 1, createdAt: -1 });
 LevelingSurveySchema.index({ userId: 1, createdAt: -1 });
 LevelingSurveySchema.index({ projectName: 1 });
 LevelingSurveySchema.index({ 'metadata.revisionNumber': 1 });
 
 export const LevelingSurvey = mongoose.model(
   'LevelingSurvey',
-  LevelingSurveySchema
+  LevelingSurveySchema,
 );

@@ -43,6 +43,7 @@ import {
   Square,
 } from 'lucide-react';
 import { getSurveys, deleteSurvey } from '../../services/surveyService';
+import { getProjects } from '../../services/projectService';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,6 +74,8 @@ const LevelSurveyList = () => {
   const [surveyToDelete, setSurveyToDelete] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [projectFilter, setProjectFilter] = useState('all');
+  const [projects, setProjects] = useState([]);
   const [sortConfig, setSortConfig] = useState({
     key: 'surveyDate',
     direction: 'desc',
@@ -114,6 +117,20 @@ const LevelSurveyList = () => {
   const surveysData = data || [];
 
   useEffect(() => {
+    const fetchProjects = async () => {
+      try {
+        const response = await getProjects();
+        if (response && response.success && Array.isArray(response.projects)) {
+          setProjects(response.projects);
+        }
+      } catch (err) {
+        console.error('Failed to load projects', err);
+      }
+    };
+    fetchProjects();
+  }, []);
+
+  useEffect(() => {
     let result = [...surveysData];
 
     // Apply search filter
@@ -132,6 +149,11 @@ const LevelSurveyList = () => {
     // Apply status filter
     if (statusFilter !== 'all') {
       result = result.filter((survey) => survey.status === statusFilter);
+    }
+
+    // Apply project filter
+    if (projectFilter !== 'all') {
+      result = result.filter((survey) => survey.projectId === projectFilter);
     }
 
     // Apply sorting
@@ -165,7 +187,7 @@ const LevelSurveyList = () => {
 
     // Only update filteredSurveys, don't update surveys state
     setFilteredSurveys(result);
-  }, [surveysData, searchQuery, statusFilter, sortConfig]);
+  }, [surveysData, searchQuery, statusFilter, projectFilter, sortConfig]);
 
   const handleViewSurvey = (surveyId) => {
     navigate(`/level/${surveyId}`);
@@ -291,6 +313,7 @@ const LevelSurveyList = () => {
   const clearFilters = () => {
     setSearchQuery('');
     setStatusFilter('all');
+    setProjectFilter('all');
     setSortConfig({
       key: 'surveyDate',
       direction: 'desc',
@@ -365,6 +388,23 @@ const LevelSurveyList = () => {
                   <SelectItem value="draft">Draft</SelectItem>
                 </SelectContent>
               </Select>
+              <Select
+                value={projectFilter}
+                onValueChange={setProjectFilter}
+                className="min-w-[150px]"
+              >
+                <SelectTrigger className="w-full md:w-[150px]">
+                  <SelectValue placeholder="Filter by project" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Projects</SelectItem>
+                  {projects.map((project) => (
+                    <SelectItem key={project._id} value={project._id}>
+                      {project.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 variant="outline"
                 size="icon"
@@ -373,7 +413,7 @@ const LevelSurveyList = () => {
               >
                 <SlidersHorizontal size={18} />
               </Button>
-              {(searchQuery || statusFilter !== 'all' || showFilters) && (
+              {(searchQuery || statusFilter !== 'all' || projectFilter !== 'all' || showFilters) && (
                 <Button variant="ghost" size="sm" onClick={clearFilters}>
                   Clear
                 </Button>
@@ -463,7 +503,7 @@ const LevelSurveyList = () => {
           {/* Survey summary stats */}
           <div className="flex flex-wrap justify-between items-center bg-gray-50 p-3 rounded-md text-sm text-gray-600">
             <div>
-              {searchQuery || statusFilter !== 'all' ? (
+              {searchQuery || statusFilter !== 'all' || projectFilter !== 'all' ? (
                 <p>
                   Showing{' '}
                   <span className="font-medium">{filteredSurveys.length}</span>{' '}
@@ -519,7 +559,7 @@ const LevelSurveyList = () => {
       {/* Content Section */}
       {filteredSurveys.length === 0 ? (
         <div className="bg-white/10 p-6 text-center text-white w-full">
-          {searchQuery || statusFilter !== 'all' ? (
+          {searchQuery || statusFilter !== 'all' || projectFilter !== 'all' ? (
             <>
               <FileText className="h-12 w-12 mx-auto mb-3 text-white/70" />
               <p>No matching surveys found.</p>

@@ -1,4 +1,6 @@
+import mongoose from 'mongoose';
 import { LevelingSurvey } from '../models/LevelingSurvey.js';
+import Project from '../models/projectModel.js';
 import { calculateHeightOfCollimation } from '../utils/heightOfCollimation.js';
 import { calculateRiseAndFall } from '../utils/riseAndFall.js';
 
@@ -215,10 +217,14 @@ export const getAllSurveys = async (req, res) => {
   try {
     const calculationType = validateCalculationType(req.query.calculationType);
     const shouldCalculate = req.query.calculate !== 'false';
+    const projectId = req.query.projectId;
 
-    const surveys = await LevelingSurvey.find({
-      userId: req.user.id,
-    }).sort({ createdAt: -1 });
+    const query = { userId: req.user.id };
+    if (projectId) {
+      query.projectId = projectId;
+    }
+
+    const surveys = await LevelingSurvey.find(query).sort({ createdAt: -1 });
 
     const simplifiedSurveys = surveys.map((survey) => {
       const hasCompleteCalculations =
@@ -399,6 +405,34 @@ export const createSurvey = async (req, res) => {
     const queryCalculationType = req.query.calculationType;
 
     const surveyData = { ...req.body };
+    const { projectId } = surveyData;
+
+    if (!projectId) {
+      return res.status(400).json({ success: false, message: 'projectId is required' });
+    }
+
+    // Verify the project exists
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ success: false, message: 'Project not found' });
+    }
+
+    // Check if user is owner
+    const isOwner = project.owner.toString() === req.user.id;
+    
+    // Check if user is a member in the members collection (managed by Go backend)
+    let isMember = false;
+    if (!isOwner) {
+      const member = await mongoose.connection.db.collection('members').findOne({
+        projectId: new mongoose.Types.ObjectId(projectId),
+        userId: new mongoose.Types.ObjectId(req.user.id)
+      });
+      isMember = !!member;
+    }
+
+    if (!isOwner && !isMember) {
+      return res.status(403).json({ success: false, message: 'Not authorized to add surveys to this project' });
+    }
     surveyData.calculations = surveyData.calculations || {};
     surveyData.calculations.adjustmentMethod =
       surveyData.calculations.adjustmentMethod || 'none';
@@ -545,6 +579,7 @@ export const updateSurvey = async (req, res) => {
 
     const updateData = { ...req.body };
     delete updateData.userId; // never allow userId override
+    delete updateData.projectId; // never allow projectId override
 
     // Accept points from either 'surveyPoints' or 'points' field
     let pointsData = [];

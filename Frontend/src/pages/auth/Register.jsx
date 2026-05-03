@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation, Navigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,14 +9,19 @@ import {
   CheckCircle,
   XCircle,
   EyeOffIcon,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '@/Hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
 import { useToast } from '@/Hooks/use-toast';
+import { goInstance } from '@/services/axios';
 
 import image1 from '../../../public/image1.png';
 
 const Register = () => {
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get('invite');
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -38,6 +43,7 @@ const Register = () => {
     hasUppercase: false,
   });
   const [registrationComplete, setRegistrationComplete] = useState(false);
+  const [isAcceptingInvite, setIsAcceptingInvite] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -155,7 +161,7 @@ const Register = () => {
     if (!validateForm()) return;
 
     try {
-      await registerUser({
+      const result = await registerUser({
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
@@ -163,23 +169,43 @@ const Register = () => {
         role: 'surveyor',
       });
 
-      // Show success toast
-      toast({
-        title: 'Registration successful!',
-        description: 'Setting up your account...',
-        variant: 'success',
-      });
+      // If this is an invite registration, accept the invite
+      if (inviteToken && result?.user?.id) {
+        setIsAcceptingInvite(true);
+        try {
+          await goInstance.post('/members/accept-invite', {
+            token: inviteToken,
+            userId: result.user.id,
+          });
+          toast({
+            title: 'Welcome to the project!',
+            description: 'You have been added to the project successfully.',
+          });
+        } catch (inviteErr) {
+          console.error('Failed to accept invite:', inviteErr);
+          toast({
+            title: 'Invite issue',
+            description: 'Account created but the invite link may have expired.',
+            variant: 'destructive',
+          });
+        } finally {
+          setIsAcceptingInvite(false);
+        }
+      } else {
+        toast({
+          title: 'Registration successful!',
+          description: 'Setting up your account...',
+          variant: 'success',
+        });
+      }
 
-      // Mark registration as complete to prevent redirect logic from overriding
       setRegistrationComplete(true);
 
-      // Navigate to instrument details page after successful registration
-
       setTimeout(() => {
-        navigate('/instrument-details', { replace: true });
+        // Invite registrations go to projects, normal registrations to instrument setup
+        navigate(inviteToken ? '/projects' : '/instrument-details', { replace: true });
       }, 100);
     } catch (err) {
-      // Error handling is done in useAuth hook
       toast({
         title: 'Registration failed',
         description: 'Please try again.',
@@ -237,9 +263,22 @@ const Register = () => {
             <SurveyorLogoWithTagline />
           </motion.div>
 
+          {/* Invite banner */}
+          {inviteToken && (
+            <motion.div
+              variants={itemVariants}
+              className="mb-4 flex items-center gap-3 bg-yellow-50 border border-yellow-200 rounded-xl px-4 py-3"
+            >
+              <UserPlus size={18} className="text-yellow-600 flex-shrink-0" />
+              <p className="text-sm text-yellow-800">
+                You've been <strong>invited to join a project</strong>. Create your account below to accept.
+              </p>
+            </motion.div>
+          )}
+
           <motion.div className="mb-8" variants={itemVariants}>
             <h1 className="text-2xl font-semibold text-gray-800">
-              Create your account
+              {inviteToken ? 'Accept your invitation' : 'Create your account'}
             </h1>
           </motion.div>
 
@@ -527,16 +566,16 @@ const Register = () => {
             <motion.div variants={itemVariants}>
               <Button
                 type="submit"
-                disabled={loading}
+                disabled={loading || isAcceptingInvite}
                 className="w-full h-12 bg-yellow-500 hover:bg-yellow-600 rounded-xl font-medium transition-colors"
               >
-                {loading ? (
+                {loading || isAcceptingInvite ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating Account...
+                    {isAcceptingInvite ? 'Joining Project...' : 'Creating Account...'}
                   </>
                 ) : (
-                  'Create Account'
+                  inviteToken ? 'Create Account & Join Project' : 'Create Account'
                 )}
               </Button>
             </motion.div>

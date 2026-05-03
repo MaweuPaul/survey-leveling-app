@@ -44,6 +44,7 @@ const ErrorPage = lazy(() => import('./pages/ErrorPage'));
 const Error404 = lazy(() => import('./pages/Error404'));
 const ProjectList = lazy(() => import('./pages/Projects/ProjectList'));
 const NewProject = lazy(() => import('./pages/Projects/NewProject'));
+const ProjectDashboard = lazy(() => import('./pages/Projects/ProjectDashboard'));
 
 function App() {
   const { isAuthenticated } = useAuth();
@@ -312,6 +313,16 @@ function App() {
             <ProtectedRoute>
               <Suspense fallback={<LoadingSpinner />}>
                 <NewProject />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects/:projectId"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<LoadingSpinner />}>
+                <ProjectDashboard />
               </Suspense>
             </ProtectedRoute>
           }

@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Project from '../models/projectModel.js';
 
 /**
@@ -18,10 +19,28 @@ const asyncHandler = (fn) => (req, res, next) =>
  * @returns {Object} JSON with { success, data: Project[] }
  */
 export const getProjects = asyncHandler(async (req, res) => {
-  const projects = await Project.find({ owner: req.user._id }).sort({
+  // Find projects where user is owner
+  const ownedProjects = await Project.find({ owner: req.user.id });
+  const ownedProjectIds = ownedProjects.map(p => p._id.toString());
+
+  // Find projects where user is a member (query the 'members' collection)
+  const memberDocs = await mongoose.connection.db.collection('members').find({
+    userId: new mongoose.Types.ObjectId(req.user.id)
+  }).toArray();
+  
+  const memberProjectIds = memberDocs.map(doc => doc.projectId);
+
+  // Combine and fetch all unique projects
+  const allProjects = await Project.find({
+    $or: [
+      { owner: req.user.id },
+      { _id: { $in: memberProjectIds } }
+    ]
+  }).sort({
     updatedAt: -1,
   });
-  res.status(200).json({ success: true, data: projects });
+
+  res.status(200).json({ success: true, data: allProjects });
 });
 
 /**
@@ -35,12 +54,32 @@ export const getProjects = asyncHandler(async (req, res) => {
 export const getProject = asyncHandler(async (req, res) => {
   const project = await Project.findOne({
     _id: req.params.id,
-    owner: req.user._id,
   });
+
   if (!project)
     return res
       .status(404)
       .json({ success: false, message: 'Project not found' });
+
+  // Check if user is owner
+  const isOwner = project.owner && project.owner.toString() === req.user.id;
+
+  // If not owner, check if user is a member
+  let isMember = false;
+  if (!isOwner) {
+    const memberDoc = await mongoose.connection.db.collection('members').findOne({
+      projectId: project._id,
+      userId: new mongoose.Types.ObjectId(req.user.id)
+    });
+    isMember = !!memberDoc;
+  }
+
+  if (!isOwner && !isMember) {
+    return res
+      .status(403)
+      .json({ success: false, message: 'You do not have access to this project' });
+  }
+
   res.status(200).json({ success: true, data: project });
 });
 
@@ -110,7 +149,7 @@ export const createProject = asyncHandler(async (req, res) => {
  */
 export const updateProject = asyncHandler(async (req, res) => {
   const project = await Project.findOneAndUpdate(
-    { _id: req.params.id, owner: req.user._id },
+    { _id: req.params.id, owner: req.user.id },
     req.body,
     { new: true, runValidators: true },
   );
@@ -132,7 +171,7 @@ export const updateProject = asyncHandler(async (req, res) => {
 export const deleteProject = asyncHandler(async (req, res) => {
   const project = await Project.findOneAndDelete({
     _id: req.params.id,
-    owner: req.user._id,
+    owner: req.user.id,
   });
   if (!project)
     return res

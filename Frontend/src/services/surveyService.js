@@ -3,10 +3,11 @@ import { instance } from './axios';
 // Get all surveys for the current user
 export const getSurveys = async (options = {}) => {
   try {
-    const { calculationType, calculate = false } = options;
+    const { calculationType, calculate = false, projectId } = options;
 
     const params = {};
     if (calculationType) params.calculationType = calculationType;
+    if (projectId) params.projectId = projectId;
     params.calculate = calculate.toString();
     const response = await instance.get('/level/list', { params });
 

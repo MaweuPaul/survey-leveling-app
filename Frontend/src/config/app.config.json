@@ -1,0 +1,17 @@
+{
+  "appName": "Surveyor",
+  "appShortName": "Surveyor",
+  "tagline": "Precision Surveying, Simplified.",
+  "supportEmail": "support@surveyor.app",
+  "websiteUrl": "https://survey-leveling-app.vercel.app",
+  "logoUrl": "/logo.png",
+  "faviconUrl": "/favicon.ico",
+  "primaryColor": "#f59e0b",
+  "companyName": "Surveyor",
+  "footerText": "© 2026 Surveyor. All rights reserved.",
+  "socialLinks": {
+    "twitter": "",
+    "linkedin": "",
+    "github": ""
+  }
+}
