@@ -16,7 +16,37 @@ export const AuthProvider = ({ children }) => {
   });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [restoring, setRestoring] = useState(true);
   const navigate = useNavigate();
+
+  // Restore session from cookie on mount if sessionStorage is empty
+  useEffect(() => {
+    const storedUser = sessionStorage.getItem('user');
+    if (!storedUser) {
+      instance.get('/users/profile')
+        .then((res) => {
+          const u = res.data?.data || res.data?.user || res.data;
+          if (u && u._id) {
+            const normalized = {
+              id: u._id,
+              firstName: u.firstName,
+              lastName: u.lastName,
+              email: u.email,
+              company: u.company,
+              role: u.role,
+            };
+            setUser(normalized);
+            sessionStorage.setItem('user', JSON.stringify(normalized));
+          }
+        })
+        .catch(() => {
+          // No valid cookie — stay logged out, don't redirect
+        })
+        .finally(() => setRestoring(false));
+    } else {
+      setRestoring(false);
+    }
+  }, []);
 
   useEffect(() => {
     authEvents.onLogout = (reason) => {
@@ -78,6 +108,7 @@ export const AuthProvider = ({ children }) => {
     user,
     error,
     loading,
+    restoring,
     isAuthenticated: !!user,
     loginUser,
     registerUser,

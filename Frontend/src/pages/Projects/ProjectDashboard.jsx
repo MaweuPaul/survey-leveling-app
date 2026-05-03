@@ -4,14 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { getProject } from '@/services/projectService';
 import { getSurveys } from '@/services/surveyService';
-import { goInstance } from '@/services/axios';
+import { instance, goInstance } from '@/services/axios';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/Hooks/use-toast';
 import {
-  FolderOpen, Plus, Loader2, AlertTriangle, Users, MapPin, Calendar, FileText, ArrowLeft, Trash2
+  FolderOpen, Plus, Loader2, AlertTriangle, Users, MapPin, Calendar, FileText, ArrowLeft, Trash2, Route
 } from 'lucide-react';
 import { format } from 'date-fns';
 import AddMemberModal from './components/AddMemberModal';
@@ -79,6 +79,15 @@ const ProjectDashboard = () => {
   });
 
   const surveys = surveysData || [];
+
+  // Fetch Traverse Surveys for this project
+  const { data: traversesData, isLoading: isLoadingTraverses } = useQuery({
+    queryKey: ['projectTraverses', projectId],
+    queryFn: async () => {
+      const res = await instance.get(`/api/traverse?projectId=${projectId}`);
+      return res.data?.data || [];
+    },
+  });
 
   if (isLoadingProject) {
     return (
@@ -231,7 +240,7 @@ const ProjectDashboard = () => {
             </CardContent>
           </Card>
 
-          {/* Surveys */}
+          {/* Leveling Surveys */}
           <Card className="lg:col-span-3">
             <CardHeader>
               <CardTitle>Leveling Surveys</CardTitle>
@@ -243,10 +252,10 @@ const ProjectDashboard = () => {
               ) : surveys.length === 0 ? (
                 <div className="text-center py-10 border-2 border-dashed rounded-xl">
                   <FileText size={48} className="mx-auto text-gray-300 mb-4" />
-                  <p className="text-gray-500 font-medium">No surveys found</p>
-                  <p className="text-gray-400 text-sm mb-4">Create your first survey for this project</p>
+                  <p className="text-gray-500 font-medium">No leveling surveys found</p>
+                  <p className="text-gray-400 text-sm mb-4">Create your first leveling survey for this project</p>
                   <Button onClick={() => navigate('/level/new')} className="bg-yellow-500 hover:bg-yellow-600 text-white">
-                    <Plus size={14} className="mr-1" /> New Survey
+                    <Plus size={14} className="mr-1" /> New Leveling Survey
                   </Button>
                 </div>
               ) : (
@@ -270,6 +279,50 @@ const ProjectDashboard = () => {
                         <div className="flex justify-between text-xs text-gray-400">
                           <span className="flex items-center gap-1"><Calendar size={12} /> {format(new Date(survey.surveyDate || survey.createdAt), 'dd MMM yyyy')}</span>
                           <span className="flex items-center gap-1"><Users size={12} /> {survey.surveyor}</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Traverse Surveys */}
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Traverse Surveys</CardTitle>
+              <CardDescription>Traverse surveys associated with this project</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoadingTraverses ? (
+                <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin text-yellow-500" /></div>
+              ) : (traversesData || []).length === 0 ? (
+                <div className="text-center py-10 border-2 border-dashed rounded-xl">
+                  <Route size={48} className="mx-auto text-gray-300 mb-4" />
+                  <p className="text-gray-500 font-medium">No traverse surveys found</p>
+                  <p className="text-gray-400 text-sm mb-4">Create your first traverse survey for this project</p>
+                  <Button onClick={() => navigate('/traverse/new')} className="bg-yellow-500 hover:bg-yellow-600 text-white">
+                    <Plus size={14} className="mr-1" /> New Traverse Survey
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+                  {(traversesData || []).map(t => (
+                    <Card
+                      key={t._id}
+                      className="hover:shadow-md transition-shadow cursor-pointer border-gray-200"
+                      onClick={() => navigate(`/traverse/${t._id}`)}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex justify-between items-start mb-2">
+                          <h3 className="font-semibold text-gray-900 truncate" title={t.name}>{t.name}</h3>
+                          <Badge variant="outline" className="text-xs capitalize">{t.traverseType}</Badge>
+                        </div>
+                        <p className="text-xs text-gray-500 mb-3 line-clamp-1">{t.location || 'No location'}</p>
+                        <div className="flex justify-between text-xs text-gray-400">
+                          <span className="flex items-center gap-1"><Calendar size={12} /> {format(new Date(t.date || t.createdAt), 'dd MMM yyyy')}</span>
+                          <span className="flex items-center gap-1"><Users size={12} /> {t.surveyor || '—'}</span>
                         </div>
                       </CardContent>
                     </Card>

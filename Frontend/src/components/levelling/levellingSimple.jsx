@@ -36,7 +36,7 @@ import {
   getSurveyById,
   updateSurvey,
 } from '@/services/surveyService';
-import { getInstruments } from '@/services/intruments';
+import { getInstruments, registerInstrument, INSTRUMENT_TYPES } from '@/services/intruments';
 import { getProjects } from '@/services/projectService';
 import {
   Tooltip,
@@ -66,6 +66,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import BorderedInput from '@/components/survey/BorderedInput';
 import BorderedSelect from '@/components/survey/BorderedSelect';
 import BorderedButton from '@/components/survey/BorderedButton';
+import AddInstrumentForm from '@/components/levelling/AddInstrumentForm';
 import {
   Table,
   TableBody,
@@ -194,6 +195,7 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
   const [isEditMode, setIsEditMode] = useState(false);
   const [projects, setProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
+  const [showAddInstrumentModal, setShowAddInstrumentModal] = useState(false);
 
   const getPreferences = () => {
     try {
@@ -356,8 +358,9 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
     setLoadingProjects(true);
     try {
       const response = await getProjects();
-      if (response && response.success && Array.isArray(response.projects)) {
-        setProjects(response.projects);
+      // API returns { success, data: [...] }
+      if (response?.success && Array.isArray(response.data)) {
+        setProjects(response.data);
       } else {
         setProjects([]);
       }
@@ -719,15 +722,15 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
                     <FormItem>
                       <FormLabel className="text-sm font-medium text-gray-700">
                         Company
-                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
-                          (?)
-                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
-                            Organization conducting the survey
-                          </span>
-                        </span>
                       </FormLabel>
                       <FormControl>
-                        <BorderedInput {...field} />
+                        <BorderedInput
+                          {...field}
+                          readOnly
+                          disabled
+                          className="bg-gray-50 cursor-not-allowed"
+                          title="Automatically set from your account"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -742,15 +745,15 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
                     <FormItem>
                       <FormLabel className="text-sm font-medium text-gray-700">
                         Surveyor
-                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
-                          (?)
-                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
-                            Name of the person conducting the survey
-                          </span>
-                        </span>
                       </FormLabel>
                       <FormControl>
-                        <BorderedInput {...field} />
+                        <BorderedInput
+                          {...field}
+                          readOnly
+                          disabled
+                          className="bg-gray-50 cursor-not-allowed"
+                          title="Automatically set from your account"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -872,40 +875,44 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
                     <FormItem>
                       <FormLabel className="text-sm font-medium text-gray-700">
                         Instrument
-                        <span className="ml-1 text-gray-500 text-xs cursor-help group relative inline-block">
-                          (?)
-                          <span className="hidden group-hover:block absolute left-0 bottom-full mb-1 w-64 p-2 bg-white shadow-lg rounded border border-gray-200 text-xs text-gray-600 z-50">
-                            Survey equipment used for taking measurements
-                          </span>
-                        </span>
                       </FormLabel>
-                      <FormControl>
-                        <BorderedSelect
-                          {...field}
-                          disabled={loading || instruments.length === 0}
-                        >
-                          <option value="">Select an instrument</option>
-                          {Array.isArray(instruments) &&
-                          instruments.length > 0 ? (
-                            instruments.map((instrument) => (
-                              <option
-                                key={instrument._id}
-                                value={instrument._id}
-                              >
-                                {instrument.type} - {instrument.manufacturer}{' '}
-                                {instrument.model} (SN:{' '}
-                                {instrument.serialNumber})
+                      <div className="flex gap-2">
+                        <FormControl>
+                          <BorderedSelect
+                            {...field}
+                            disabled={loading || instruments.length === 0}
+                          >
+                            <option value="">Select an instrument</option>
+                            {Array.isArray(instruments) &&
+                            instruments.length > 0 ? (
+                              instruments.map((instrument) => (
+                                <option
+                                  key={instrument._id}
+                                  value={instrument._id}
+                                >
+                                  {instrument.type} - {instrument.manufacturer}{' '}
+                                  {instrument.model} (SN:{' '}
+                                  {instrument.serialNumber})
+                                </option>
+                              ))
+                            ) : (
+                              <option value="" disabled>
+                                {loading
+                                  ? 'Loading instruments...'
+                                  : 'No instruments — add one →'}
                               </option>
-                            ))
-                          ) : (
-                            <option value="" disabled>
-                              {loading
-                                ? 'Loading instruments...'
-                                : 'No instruments available'}
-                            </option>
-                          )}
-                        </BorderedSelect>
-                      </FormControl>
+                            )}
+                          </BorderedSelect>
+                        </FormControl>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddInstrumentModal(true)}
+                          className="flex-shrink-0 px-3 py-2 text-xs font-medium border border-gray-300 rounded-md bg-white hover:bg-yellow-50 hover:border-yellow-400 transition-colors text-gray-700"
+                          title="Add a new instrument"
+                        >
+                          + Add
+                        </button>
+                      </div>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1265,6 +1272,24 @@ const SurveyFormContent = ({ showCrossSections = false }) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Add Instrument Modal */}
+      {showAddInstrumentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 mx-4">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Add New Instrument</h2>
+            <AddInstrumentForm
+              onSuccess={(newInstrument) => {
+                setInstruments((prev) => [...prev, newInstrument]);
+                setValue('instrument', newInstrument._id);
+                setShowAddInstrumentModal(false);
+                toast({ title: 'Instrument added', description: `${newInstrument.type} added and selected.` });
+              }}
+              onClose={() => setShowAddInstrumentModal(false)}
+            />
+          </div>
+        </div>
+      )}
     </Form>
   );
 };

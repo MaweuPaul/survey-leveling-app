@@ -27,6 +27,7 @@ export const traverseController = {
         observations,
         adjustmentMethod,
         coordinateSystem,
+        projectId,
       } = req.body;
 
       if (!name || !name.trim()) {
@@ -98,6 +99,7 @@ export const traverseController = {
         coordinateSystem: coordinateSystem || 'local',
         isAdjusted,
         createdBy: req.user.id,
+        projectId: projectId || null,
       });
 
       await traverseSurvey.save();
@@ -264,10 +266,10 @@ export const traverseController = {
    */
   getAll: async (req, res) => {
     try {
-      const traverseSurveys = await TraverseSurvey.find({
-        createdBy: req.user.id,
-        isArchived: false,
-      }).sort({ createdAt: -1 });
+      const filter = { createdBy: req.user.id, isArchived: false };
+      if (req.query.projectId) filter.projectId = req.query.projectId;
+
+      const traverseSurveys = await TraverseSurvey.find(filter).sort({ createdAt: -1 });
 
       res.status(200).json({
         success: true,

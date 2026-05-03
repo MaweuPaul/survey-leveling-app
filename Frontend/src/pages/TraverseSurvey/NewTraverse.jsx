@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { createTraverseSurvey, calculateTraverse } from '@/services/traverseService';
+import { getProjects } from '@/services/projectService';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -82,7 +84,14 @@ const NewTraverse = () => {
     distanceUnit: prefs.defaultUnits === 'feet' ? 'foot' : prefs.defaultUnits === 'yards' ? 'yard' : 'meter',
     coordinateSystem: 'local',
     adjustmentMethod: prefs.defaultAdjustmentMethod || 'compass',
+    projectId: '',
   });
+
+  const { data: projectsData } = useQuery({
+    queryKey: ['projects'],
+    queryFn: getProjects,
+  });
+  const projects = projectsData?.projects || [];
 
   const [stations, setStations] = useState([
     { ...EMPTY_STATION, stationName: 'A', isKnownPoint: true, stationType: 'control' },
@@ -658,6 +667,18 @@ const NewTraverse = () => {
                       <SelectItem value="EPSG:32737">UTM Zone 37S</SelectItem>
                       <SelectItem value="EPSG:32636">UTM Zone 36N</SelectItem>
                       <SelectItem value="EPSG:32637">UTM Zone 37N</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">Project <span className="text-gray-400 font-normal">(optional)</span></label>
+                  <Select value={form.projectId} onValueChange={(v) => updateForm('projectId', v)}>
+                    <SelectTrigger><SelectValue placeholder="No project" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">No project</SelectItem>
+                      {projects.map((p) => (
+                        <SelectItem key={p._id} value={p._id}>{p.name}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

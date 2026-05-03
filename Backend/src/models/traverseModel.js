@@ -158,6 +158,11 @@ const traverseSurveySchema = new Schema(
       type: Boolean,
       default: false,
     },
+    projectId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Project',
+      default: null,
+    },
   },
   { timestamps: true }
 );

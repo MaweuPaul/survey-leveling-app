@@ -1,7 +1,7 @@
 package controllers
 
 import (
-	"gobackend/models"
+	
 	"gobackend/services"
 	"net/http"
 
