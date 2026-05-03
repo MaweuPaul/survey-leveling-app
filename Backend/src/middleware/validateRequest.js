@@ -144,11 +144,11 @@ export const validationRules = {
   ],
 
   logout: [
-    body('refreshToken')
+    cookie('refreshToken')
       .notEmpty()
-      .withMessage('Refresh token is required')
+      .withMessage('No refresh token found in cookies')
       .isString()
-      .withMessage('Refresh token must be a string'),
+      .withMessage('Invalid refresh token format'),
   ],
 
   logoutAll: [],

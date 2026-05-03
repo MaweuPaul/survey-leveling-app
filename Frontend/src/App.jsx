@@ -47,7 +47,7 @@ const NewProject = lazy(() => import('./pages/Projects/NewProject'));
 const ProjectDashboard = lazy(() => import('./pages/Projects/ProjectDashboard'));
 
 function App() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, restoring } = useAuth();
 
   return (
     <>
@@ -66,7 +66,9 @@ function App() {
         <Route
           path="/dashboard"
           element={
-            isAuthenticated ? (
+            restoring ? (
+              <LoadingSpinner />
+            ) : isAuthenticated ? (
               <Navigate to="/level" replace />
             ) : (
               <Navigate to="/login" replace />
