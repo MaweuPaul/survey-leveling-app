@@ -175,3 +175,100 @@ func AcceptInvite(token string, userID primitive.ObjectID) error {
 	)
 	return err
 }
+
+// ListInvites returns all invite tokens for a project.
+func ListInvites(projectID primitive.ObjectID) ([]models.InviteToken, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	invitesCol := config.GetCollection("invitetokens")
+	cursor, err := invitesCol.Find(ctx, bson.M{"projectId": projectID},
+		options.Find().SetSort(bson.M{"createdAt": -1}),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var invites []models.InviteToken
+	if err := cursor.All(ctx, &invites); err != nil {
+		return nil, err
+	}
+	if invites == nil {
+		invites = []models.InviteToken{}
+	}
+	return invites, nil
+}
+
+// RevokeInvite permanently deletes an invite token.
+func RevokeInvite(inviteID primitive.ObjectID, projectID primitive.ObjectID) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	invitesCol := config.GetCollection("invitetokens")
+	res, err := invitesCol.DeleteOne(ctx, bson.M{"_id": inviteID, "projectId": projectID})
+	if err != nil {
+		return err
+	}
+	if res.DeletedCount == 0 {
+		return fmt.Errorf("invite not found")
+	}
+	return nil
+}
+
+// ResendInvite deletes the old token and sends a fresh invite email.
+func ResendInvite(callerID primitive.ObjectID, inviteID primitive.ObjectID, projectID primitive.ObjectID) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	invitesCol := config.GetCollection("invitetokens")
+
+	// Find the existing invite
+	var old models.InviteToken
+	if err := invitesCol.FindOne(ctx, bson.M{"_id": inviteID, "projectId": projectID}).Decode(&old); err != nil {
+		return fmt.Errorf("invite not found")
+	}
+
+	// Delete old token
+	if _, err := invitesCol.DeleteOne(ctx, bson.M{"_id": inviteID}); err != nil {
+		return err
+	}
+
+	// Get caller company
+	usersCol := config.GetCollection("users")
+	var caller models.User
+	callerCompany := ""
+	if err := usersCol.FindOne(ctx, bson.M{"_id": callerID}).Decode(&caller); err == nil {
+		callerCompany = caller.Company
+	}
+
+	// Generate fresh token
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return fmt.Errorf("failed to generate token: %v", err)
+	}
+	token := hex.EncodeToString(tokenBytes)
+
+	newInvite := models.InviteToken{
+		ID:        primitive.NewObjectID(),
+		Token:     token,
+		ProjectID: projectID,
+		Email:     old.Email,
+		Role:      old.Role,
+		Company:   callerCompany,
+		Used:      false,
+		ExpiresAt: time.Now().Add(48 * time.Hour),
+		CreatedAt: time.Now(),
+	}
+	if _, err := invitesCol.InsertOne(ctx, newInvite); err != nil {
+		return fmt.Errorf("failed to store new invite: %v", err)
+	}
+
+	frontendURL := os.Getenv("FRONTEND_URL")
+	if frontendURL == "" {
+		frontendURL = "http://localhost:5173"
+	}
+	inviteLink := fmt.Sprintf("%s/register?invite=%s", frontendURL, token)
+
+	return utils.SendInviteEmail(old.Email, inviteLink, callerCompany)
+}

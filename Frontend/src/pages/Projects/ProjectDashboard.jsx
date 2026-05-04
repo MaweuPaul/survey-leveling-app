@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/Hooks/use-toast';
 import { useProjectSocket } from '@/Hooks/useProjectSocket';
 import {
-  FolderOpen, Plus, Loader2, AlertTriangle, Users, MapPin, Calendar, FileText, ArrowLeft, Trash2, Route
+  FolderOpen, Plus, Loader2, AlertTriangle, Users, MapPin, Calendar, FileText, ArrowLeft, Trash2, Route,
+  Mail, RefreshCw, XCircle, Clock
 } from 'lucide-react';
 import { format } from 'date-fns';
 import AddMemberModal from './components/AddMemberModal';
@@ -81,6 +82,26 @@ const ProjectDashboard = () => {
     onError: (err) => toast({ title: 'Error', description: err.response?.data?.error || err.message, variant: 'destructive' }),
   });
 
+  const revokeInviteMutation = useMutation({
+    mutationFn: (inviteId) =>
+      goInstance.delete(`/projects/${projectId}/members/invites/${inviteId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['projectInvites', projectId]);
+      toast({ title: 'Invite revoked' });
+    },
+    onError: (err) => toast({ title: 'Error', description: err.response?.data?.error || err.message, variant: 'destructive' }),
+  });
+
+  const resendInviteMutation = useMutation({
+    mutationFn: (inviteId) =>
+      goInstance.post(`/projects/${projectId}/members/invites/${inviteId}/resend`),
+    onSuccess: () => {
+      queryClient.invalidateQueries(['projectInvites', projectId]);
+      toast({ title: 'Invite resent', description: 'A new invite email has been sent.' });
+    },
+    onError: (err) => toast({ title: 'Error', description: err.response?.data?.error || err.message, variant: 'destructive' }),
+  });
+
   // Fetch Project Details
   const { data: projectData, isLoading: isLoadingProject, error: projectError } = useQuery({
     queryKey: ['project', projectId],
@@ -99,6 +120,19 @@ const ProjectDashboard = () => {
   });
 
   const members = membersData?.members || [];
+
+  // Fetch Pending Invites (from Go backend)
+  const { data: invitesData, isLoading: isLoadingInvites } = useQuery({
+    queryKey: ['projectInvites', projectId],
+    queryFn: async () => {
+      const response = await goInstance.get(`/projects/${projectId}/members/invites`);
+      return response.data?.invites || [];
+    },
+    // Don't fail loudly if the user isn't an owner
+    retry: false,
+  });
+
+  const invites = invitesData || [];
 
   // Fetch Surveys for this project
   const { data: surveysData, isLoading: isLoadingSurveys } = useQuery({
@@ -270,6 +304,104 @@ const ProjectDashboard = () => {
               )}
             </CardContent>
           </Card>
+
+          {/* Pending Invitations */}
+          <Card className="lg:col-span-3 shadow-sm border-gray-200">
+              <CardHeader className="flex flex-row items-center justify-between pb-4 bg-gray-50/50 border-b border-gray-100">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Mail size={16} className="text-yellow-500" /> Pending Invitations
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {invites.filter(i => !i.used).length} pending · {invites.filter(i => i.used).length} accepted
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4">
+                {isLoadingInvites ? (
+                  <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>
+                ) : invites.length === 0 ? (
+                  <div className="text-center py-8 text-gray-400">
+                    <Mail size={32} className="mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">No invitations sent yet. Use the <strong>+ Members</strong> button to invite collaborators.</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-gray-100 text-left text-xs text-gray-400 uppercase tracking-wide">
+                          <th className="pb-2 pr-4 font-medium">Email</th>
+                          <th className="pb-2 pr-4 font-medium">Role</th>
+                          <th className="pb-2 pr-4 font-medium">Status</th>
+                          <th className="pb-2 pr-4 font-medium">Sent</th>
+                          <th className="pb-2 pr-4 font-medium">Expires</th>
+                          <th className="pb-2 font-medium text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {invites.map((invite) => {
+                          const isExpired = !invite.used && new Date(invite.expiresAt) < new Date();
+                          const statusLabel = invite.used ? 'Accepted' : isExpired ? 'Expired' : 'Pending';
+                          const statusClass = invite.used
+                            ? 'bg-green-100 text-green-700'
+                            : isExpired
+                            ? 'bg-red-100 text-red-600'
+                            : 'bg-yellow-100 text-yellow-700';
+
+                          return (
+                            <tr key={invite.id} className="hover:bg-gray-50/50 transition-colors">
+                              <td className="py-3 pr-4 font-medium text-gray-800">{invite.email}</td>
+                              <td className="py-3 pr-4">
+                                <Badge variant="outline" className="text-xs capitalize border-gray-200 text-gray-500">
+                                  {invite.role}
+                                </Badge>
+                              </td>
+                              <td className="py-3 pr-4">
+                                <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${statusClass}`}>
+                                  {statusLabel}
+                                </span>
+                              </td>
+                              <td className="py-3 pr-4 text-gray-400">
+                                {format(new Date(invite.createdAt), 'dd MMM yyyy')}
+                              </td>
+                              <td className="py-3 pr-4 text-gray-400">
+                                {invite.used ? '—' : format(new Date(invite.expiresAt), 'dd MMM yyyy')}
+                              </td>
+                              <td className="py-3 text-right">
+                                {!invite.used && (
+                                  <div className="flex items-center justify-end gap-1">
+                                    <button
+                                      title="Resend invite"
+                                      disabled={resendInviteMutation.isPending}
+                                      onClick={() => resendInviteMutation.mutate(invite.id)}
+                                      className="p-1.5 rounded hover:bg-blue-50 text-gray-400 hover:text-blue-500 transition-colors disabled:opacity-50 flex items-center gap-1 text-xs"
+                                    >
+                                      <RefreshCw size={12} /> Resend
+                                    </button>
+                                    <button
+                                      title="Revoke invite"
+                                      disabled={revokeInviteMutation.isPending}
+                                      onClick={() => {
+                                        if (window.confirm(`Revoke invite for ${invite.email}?`)) {
+                                          revokeInviteMutation.mutate(invite.id);
+                                        }
+                                      }}
+                                      className="p-1.5 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors disabled:opacity-50 flex items-center gap-1 text-xs"
+                                    >
+                                      <XCircle size={12} /> Revoke
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
           {/* Leveling Surveys */}
           <Card className="lg:col-span-3 shadow-sm border-gray-200">

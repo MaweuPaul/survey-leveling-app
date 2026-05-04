@@ -14,6 +14,9 @@ func MemberRoutes(r *gin.Engine) {
 	members.GET("", middlewares.ProjectMemberMiddleware, controllers.GetProjectMembers)
 	members.GET("/search", middlewares.ProjectMemberMiddleware, controllers.SearchMembers)
 	members.POST("/invite", middlewares.ProjectMemberMiddleware, middlewares.RequireRole("owner"), controllers.InviteMember)
+	members.GET("/invites", middlewares.ProjectMemberMiddleware, middlewares.RequireRole("owner"), controllers.ListInvites)
+	members.DELETE("/invites/:inviteId", middlewares.ProjectMemberMiddleware, middlewares.RequireRole("owner"), controllers.RevokeInvite)
+	members.POST("/invites/:inviteId/resend", middlewares.ProjectMemberMiddleware, middlewares.RequireRole("owner"), controllers.ResendInvite)
 	members.PUT("/:userId", middlewares.ProjectMemberMiddleware, middlewares.RequireRole("owner"), controllers.UpdateMember)
 	members.DELETE("/:userId", middlewares.ProjectMemberMiddleware, middlewares.RequireRole("owner"), controllers.RemoveMember)
 
