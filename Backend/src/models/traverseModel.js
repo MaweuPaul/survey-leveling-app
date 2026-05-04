@@ -161,7 +161,7 @@ const traverseSurveySchema = new Schema(
     projectId: {
       type: Schema.Types.ObjectId,
       ref: 'Project',
-      default: null,
+      required: [true, 'Project is required'],
     },
   },
   { timestamps: true }

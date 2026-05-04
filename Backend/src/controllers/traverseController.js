@@ -37,6 +37,13 @@ export const traverseController = {
         });
       }
 
+      if (!projectId) {
+        return res.status(400).json({
+          success: false,
+          message: 'A project must be selected before creating a traverse survey',
+        });
+      }
+
       if (!stations || stations.length < 2) {
         return res.status(400).json({
           success: false,

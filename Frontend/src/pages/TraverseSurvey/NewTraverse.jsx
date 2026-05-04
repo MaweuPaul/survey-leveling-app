@@ -91,7 +91,7 @@ const NewTraverse = () => {
     queryKey: ['projects'],
     queryFn: getProjects,
   });
-  const projects = projectsData?.projects || [];
+  const projects = projectsData?.data || [];
 
   const [stations, setStations] = useState([
     { ...EMPTY_STATION, stationName: 'A', isKnownPoint: true, stationType: 'control' },
@@ -451,6 +451,11 @@ const NewTraverse = () => {
       return;
     }
 
+    if (!form.projectId) {
+      toast({ title: 'Project required', description: 'Please select a project before saving the traverse.', variant: 'destructive' });
+      return;
+    }
+
     const validStations = stations.filter((s) => s.stationName.trim());
     const validObs = observations.filter((o) => o.fromStation.trim() && o.toStation.trim());
 
@@ -671,16 +676,22 @@ const NewTraverse = () => {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Project <span className="text-gray-400 font-normal">(optional)</span></label>
+                  <label className="text-sm font-medium">Project <span className="text-red-500">*</span></label>
                   <Select value={form.projectId} onValueChange={(v) => updateForm('projectId', v)}>
-                    <SelectTrigger><SelectValue placeholder="No project" /></SelectTrigger>
+                    <SelectTrigger className={!form.projectId ? 'border-amber-300' : ''}>
+                      <SelectValue placeholder="Select a project..." />
+                    </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">No project</SelectItem>
-                      {projects.map((p) => (
-                        <SelectItem key={p._id} value={p._id}>{p.name}</SelectItem>
-                      ))}
+                      {projects.length === 0 ? (
+                        <SelectItem value="__none__" disabled>No projects — create one first</SelectItem>
+                      ) : (
+                        projects.map((p) => (
+                          <SelectItem key={p._id} value={p._id}>{p.name}</SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
+                  {!form.projectId && <p className="text-xs text-amber-600">Required — surveys must belong to a project</p>}
                 </div>
               </div>
             </CardContent>
