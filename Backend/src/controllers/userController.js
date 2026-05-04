@@ -136,7 +136,6 @@ export const userController = {
       }).select('+password');
 
       if (!user || !user.password) {
-        console.log(`[DEBUG] Login failed: User not found or no password for email: ${email}`);
         return res
           .status(401)
           .json({ success: false, message: 'Invalid email or password' });
@@ -144,7 +143,6 @@ export const userController = {
 
       const isPasswordValid = await bcrypt.compare(password, user.password);
       if (!isPasswordValid) {
-        console.log(`[DEBUG] Login failed: Password mismatch for email: ${email}`);
         return res
           .status(401)
           .json({ success: false, message: 'Invalid email or password' });
