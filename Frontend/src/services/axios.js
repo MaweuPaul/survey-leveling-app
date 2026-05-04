@@ -87,6 +87,14 @@ instance.interceptors.response.use(
       }
     }
 
+    // Surface rate-limit messages to the caller
+    if (error.response?.status === 429) {
+      const msg = error.response.data?.message || 'Too many requests. Please try again later.';
+      const e = new Error(msg);
+      e.response = error.response;
+      return Promise.reject(e);
+    }
+
     return Promise.reject(error);
   },
 );
@@ -115,6 +123,13 @@ goInstance.interceptors.response.use(
         }
         return Promise.reject(refreshError);
       }
+    }
+    // Surface rate-limit messages to the caller
+    if (error.response?.status === 429) {
+      const msg = error.response.data?.message || 'Too many requests. Please try again later.';
+      const e = new Error(msg);
+      e.response = error.response;
+      return Promise.reject(e);
     }
     return Promise.reject(error);
   },
