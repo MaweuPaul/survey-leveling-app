@@ -140,7 +140,7 @@ const ProjectDashboard = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4 space-y-6 max-w-6xl mx-auto">
+      <div className="p-4 md:p-8 space-y-8 w-full">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
@@ -167,10 +167,10 @@ const ProjectDashboard = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Project Details */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
+          <Card className="lg:col-span-2 shadow-sm border-gray-200">
+            <CardHeader className="bg-gray-50/50 pb-4 border-b border-gray-100">
               <CardTitle>Project Details</CardTitle>
             </CardHeader>
             <CardContent>
@@ -212,8 +212,8 @@ const ProjectDashboard = () => {
           </Card>
 
           {/* Members */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <Card className="shadow-sm border-gray-200">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-gray-50/50 border-b border-gray-100">
               <CardTitle className="text-lg">Members</CardTitle>
               <Button variant="ghost" size="sm" onClick={() => setIsAddMemberModalOpen(true)}>
                 <Plus size={16} />
@@ -272,10 +272,14 @@ const ProjectDashboard = () => {
           </Card>
 
           {/* Leveling Surveys */}
-          <Card className="lg:col-span-3">
-            <CardHeader>
-              <CardTitle>Leveling Surveys</CardTitle>
-              <CardDescription>Surveys associated with this project</CardDescription>
+          <Card className="lg:col-span-3 shadow-sm border-gray-200">
+            <CardHeader className="bg-gray-50/50 pb-4 border-b border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Leveling Surveys</CardTitle>
+                  <CardDescription className="mt-1">Surveys associated with this project</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               {isLoadingSurveys ? (
@@ -320,10 +324,14 @@ const ProjectDashboard = () => {
           </Card>
 
           {/* Traverse Surveys */}
-          <Card className="lg:col-span-3">
-            <CardHeader>
-              <CardTitle>Traverse Surveys</CardTitle>
-              <CardDescription>Traverse surveys associated with this project</CardDescription>
+          <Card className="lg:col-span-3 shadow-sm border-gray-200">
+            <CardHeader className="bg-gray-50/50 pb-4 border-b border-gray-100">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Traverse Surveys</CardTitle>
+                  <CardDescription className="mt-1">Traverse surveys associated with this project</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               {isLoadingTraverses ? (

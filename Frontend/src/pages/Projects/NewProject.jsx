@@ -61,7 +61,7 @@ const NewProject = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4 max-w-2xl space-y-6">
+      <div className="p-4 md:p-8 w-full space-y-8">
         <div className="flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={() => navigate('/projects')}>
             <ArrowLeft size={14} className="mr-1" /> Back
@@ -72,9 +72,11 @@ const NewProject = () => {
         </div>
 
         <form onSubmit={handleSubmit}>
-          <Card>
-            <CardHeader><CardTitle className="text-base">Project Details</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
+          <Card className="shadow-sm border-gray-200">
+            <CardHeader className="bg-gray-50/50 pb-4 border-b border-gray-100">
+              <CardTitle className="text-base">Project Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-6">
               <div>
                 <Label>Project Name <span className="text-red-500">*</span></Label>
                 <Input value={form.name} onChange={e => update('name', e.target.value)} placeholder="e.g. A104 Road Survey" className="mt-1" />

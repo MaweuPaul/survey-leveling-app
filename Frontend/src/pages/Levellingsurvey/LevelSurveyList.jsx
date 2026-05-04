@@ -558,29 +558,29 @@ const LevelSurveyList = () => {
 
       {/* Content Section */}
       {filteredSurveys.length === 0 ? (
-        <div className="bg-white/10 p-6 text-center text-white w-full">
+        <div className="text-center py-20 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50/50 mt-6 mx-4 md:mx-0">
           {searchQuery || statusFilter !== 'all' || projectFilter !== 'all' ? (
             <>
-              <FileText className="h-12 w-12 mx-auto mb-3 text-white/70" />
-              <p>No matching surveys found.</p>
+              <FileText className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+              <p className="text-gray-500 font-medium">No matching surveys found.</p>
               <Button
                 variant="outline"
                 onClick={clearFilters}
-                className="bg-white/10 text-white hover:bg-white/20 border-white/20 mt-2"
+                className="mt-4 border-gray-300 text-gray-700 hover:bg-gray-100"
               >
                 Clear filters
               </Button>
             </>
           ) : (
             <>
-              <FileText className="h-12 w-12 mx-auto mb-3 text-white/70" />
-              <p>No level surveys found. Create your first level survey!</p>
+              <FileText className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+              <p className="text-gray-500 font-medium">No level surveys found.</p>
+              <p className="text-gray-400 text-sm mb-4 mt-1">Create your first level survey!</p>
               <Button
-                variant="outline"
                 onClick={handleCreateSurvey}
-                className="bg-white/10 text-white hover:bg-white/20 border-white/20 mt-2"
+                className="bg-yellow-500 hover:bg-yellow-600 text-white mt-2"
               >
-                Create new survey
+                <AddIcon size={14} className="mr-2" /> Create new survey
               </Button>
             </>
           )}
