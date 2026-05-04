@@ -84,7 +84,7 @@ const ProjectDashboard = () => {
   const { data: traversesData, isLoading: isLoadingTraverses } = useQuery({
     queryKey: ['projectTraverses', projectId],
     queryFn: async () => {
-      const res = await instance.get(`/api/traverse?projectId=${projectId}`);
+      const res = await instance.get(`/traverse?projectId=${projectId}`);
       return res.data?.data || [];
     },
   });
