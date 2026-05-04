@@ -20,7 +20,7 @@ export const goInstance = axios.create({
     import.meta.env.VITE_GO_API_URL ||
     (import.meta.env.DEV
       ? 'http://localhost:5000'
-      : 'https://survey-leveling-app.onrender.com'), // Adjust prod URL as needed
+      : 'https://surevor-go-backend.onrender.com'),
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
