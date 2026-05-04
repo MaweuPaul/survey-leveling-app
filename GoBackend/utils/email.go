@@ -67,7 +67,9 @@ func SendInviteEmail(toEmail, inviteLink, inviterCompany string) error {
 			ServerName:         host,
 		}
 
-		conn, err := tls.Dial("tcp", addr, tlsconfig)
+		// Force IPv4 ("tcp4") because Go's default dialer prefers IPv6, 
+		// which hangs on some networks when contacting smtp.gmail.com
+		conn, err := tls.Dial("tcp4", addr, tlsconfig)
 		if err != nil {
 			return fmt.Errorf("failed to connect to SMTP server over TLS: %v", err)
 		}
