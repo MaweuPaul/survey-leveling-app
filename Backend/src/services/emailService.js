@@ -1,139 +1,62 @@
-import nodemailer from 'nodemailer';
+import axios from 'axios';
 
 /**
- * Create an Ethereal test email account for development.
- * Falls back to placeholder credentials if account creation fails.
- *
- * @returns {Promise<{ user: string, pass: string }>}
- */
-const createTestAccount = async () => {
-  try {
-    const testAccount = await nodemailer.createTestAccount();
-    console.log('Created test email account:', testAccount.user);
-    return testAccount;
-  } catch (error) {
-    console.error('Failed to create test email account:', error);
-    return {
-      user: 'ethereal.user@ethereal.email',
-      pass: 'ethereal_password',
-    };
-  }
-};
-
-/**
- * Create a Gmail SMTP transport using app password credentials.
- *
- * @returns {Object} nodemailer transport
- */
-const createGmailTransport = () => {
-  console.log('Creating Gmail transporter with user:', process.env.EMAIL_USER);
-
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  });
-};
-
-/**
- * Create the appropriate email transporter based on environment.
- * Production and FORCE_PRODUCTION_EMAIL=true use Gmail.
- * Everything else uses Ethereal (test inbox with preview URLs).
- *
- * @returns {Promise<Object>} nodemailer transport
- */
-const createTransporter = async () => {
-  if (
-    process.env.NODE_ENV === 'production' ||
-    process.env.FORCE_PRODUCTION_EMAIL === 'true'
-  ) {
-    return createGmailTransport();
-  } else {
-    const testAccount = await createTestAccount();
-
-    console.log('Creating test email transporter with:', testAccount.user);
-
-    return nodemailer.createTransport({
-      host: 'smtp.ethereal.email',
-      port: 587,
-      secure: false,
-      auth: {
-        user: testAccount.user,
-        pass: testAccount.pass,
-      },
-    });
-  }
-};
-
-/**
- * Send an email. Automatically selects the right transport (Gmail vs Ethereal).
- * Returns a preview URL in development for Ethereal test emails.
+ * Send an email using the Brevo HTTP API.
+ * This bypasses Render's SMTP port blocks.
  *
  * @param {Object} options
  * @param {string} options.to - recipient email address
  * @param {string} options.subject - email subject line
- * @param {string} options.text - plain text body
+ * @param {string} options.text - plain text body (optional if html is provided)
  * @param {string} options.html - HTML body
- * @returns {Promise<{ success: boolean, messageId: string, previewUrl?: string, realEmail?: boolean }>}
+ * @returns {Promise<{ success: boolean, messageId: string }>}
  */
 export const sendEmail = async ({ to, subject, text, html }) => {
   try {
-    console.log(`Preparing to send email to: ${to}`);
-    console.log(`Subject: ${subject}`);
-
-    const transporter = await createTransporter();
-
-    const from =
-      process.env.NODE_ENV === 'production' ||
-      process.env.FORCE_PRODUCTION_EMAIL === 'true'
-        ? process.env.EMAIL_FROM
-        : 'Surveyor <test@example.com>';
-
-    console.log(`Sending from: ${from}`);
-
-    const info = await transporter.sendMail({
-      from,
-      to,
-      subject,
-      text,
-      html,
-    });
-
-    console.log('Email sent successfully!');
-    console.log(`Message ID: ${info.messageId}`);
-
-    const isRealEmail =
-      process.env.FORCE_PRODUCTION_EMAIL === 'true' ||
-      process.env.NODE_ENV === 'production';
-
-    // In dev, return the Ethereal preview URL so the email can be inspected
-    if (!isRealEmail && info.messageUrl) {
-      console.log(`Preview URL: ${nodemailer.getTestMessageUrl(info)}`);
-
-      return {
-        success: true,
-        messageId: info.messageId,
-        previewUrl: nodemailer.getTestMessageUrl(info),
-      };
+    const apiKey = process.env.BREVO_API_KEY;
+    if (!apiKey) {
+      throw new Error('BREVO_API_KEY is not set in .env');
     }
 
-    console.log(`Real email sent to: ${to}`);
+    const fromEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+    const appName = 'Surveyor';
 
+    console.log(`Preparing to send email to: ${to} via Brevo API`);
+    console.log(`Subject: ${subject}`);
+
+    const payload = {
+      sender: {
+        name: appName,
+        email: fromEmail,
+      },
+      to: [
+        { email: to }
+      ],
+      subject: subject,
+      htmlContent: html || text,
+    };
+
+    const response = await axios.post(
+      'https://api.brevo.com/v3/smtp/email',
+      payload,
+      {
+        headers: {
+          'api-key': apiKey,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      }
+    );
+
+    console.log('Email sent successfully via Brevo API!');
+    
     return {
       success: true,
-      messageId: info.messageId,
+      messageId: response.data?.messageId || 'brevo-api-success',
       realEmail: true,
     };
   } catch (error) {
-    console.error('Error sending email:', error);
-    if (error.code) {
-      console.error(`Error code: ${error.code}`);
-    }
-    if (error.command) {
-      console.error(`Command: ${error.command}`);
-    }
+    console.error('Error sending email via Brevo API:', error?.response?.data || error.message);
     throw error;
   }
 };

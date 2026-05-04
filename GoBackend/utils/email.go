@@ -18,7 +18,7 @@ func SendInviteEmail(toEmail, inviteLink, inviterCompany string) error {
 
 	fromEmail := os.Getenv("EMAIL_FROM")
 	if fromEmail == "" {
-		fromEmail = os.Getenv("EMAIL_USER") // Fallback to your main email if not explicitly set
+		fromEmail = os.Getenv("EMAIL_USER") // Fallback to main email if not explicitly set
 	}
 
 	appName := os.Getenv("APP_NAME")

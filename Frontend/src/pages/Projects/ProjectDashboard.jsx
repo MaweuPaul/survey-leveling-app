@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/Hooks/use-toast';
+import { useProjectSocket } from '@/Hooks/useProjectSocket';
 import {
   FolderOpen, Plus, Loader2, AlertTriangle, Users, MapPin, Calendar, FileText, ArrowLeft, Trash2, Route
 } from 'lucide-react';
@@ -29,6 +30,36 @@ const ProjectDashboard = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
+
+  useProjectSocket(projectId, {
+    'survey.created': (newSurvey) => {
+      queryClient.setQueryData(['projectSurveys', projectId], (oldData) => {
+        if (!oldData) return [newSurvey];
+        const exists = oldData.find(s => s._id === newSurvey._id);
+        if (exists) return oldData;
+        return [newSurvey, ...oldData];
+      });
+      toast({ title: 'New survey added', description: newSurvey.projectName });
+    },
+    'survey.updated': (updatedSurvey) => {
+      queryClient.setQueryData(['projectSurveys', projectId], (oldData) => {
+        if (!oldData) return [];
+        return oldData.map(s => (s._id === updatedSurvey._id ? { ...s, ...updatedSurvey } : s));
+      });
+      toast({ title: 'Survey updated', description: updatedSurvey.projectName });
+    },
+    'survey.deleted': ({ _id }) => {
+      queryClient.setQueryData(['projectSurveys', projectId], (oldData) => {
+        if (!oldData) return [];
+        return oldData.filter(s => s._id !== _id);
+      });
+      toast({ title: 'Survey deleted', variant: 'destructive' });
+    },
+    'member.added': () => {
+      queryClient.invalidateQueries(['projectMembers', projectId]);
+      toast({ title: 'New member joined the project' });
+    }
+  });
 
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, role }) =>

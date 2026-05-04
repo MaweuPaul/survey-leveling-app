@@ -103,7 +103,6 @@ func GetProjectMemebers(projectID primitive.ObjectID) ([]map[string]interface{},
 	return result, nil
 }
 
-
 func RemoveMember(projectID, userID primitive.ObjectID) error {
 
 	collection := config.GetCollection("members")

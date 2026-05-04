@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useProjectSocket } from '@/Hooks/useProjectSocket';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -167,6 +168,31 @@ const ViewSurveyContent = () => {
 
       setIsRecalculating(false);
     },
+  });
+
+  // Real-time updates when another user edits the survey
+  // We use the survey object's projectId (if available) to connect
+  // If survey hasn't loaded yet, it will connect once loaded
+  useProjectSocket(survey?.projectId, {
+    'survey.updated': (updatedSurvey) => {
+      if (updatedSurvey._id === surveyId) {
+        toast({
+          title: 'Survey Updated',
+          description: 'A collaborator just saved changes to this survey. Refreshing...',
+        });
+        queryClient.invalidateQueries(['survey', surveyId]);
+      }
+    },
+    'survey.deleted': (deletedSurvey) => {
+      if (deletedSurvey._id === surveyId) {
+        toast({
+          title: 'Survey Deleted',
+          description: 'This survey was deleted by a collaborator.',
+          variant: 'destructive',
+        });
+        navigate('/level');
+      }
+    }
   });
 
   useEffect(() => {

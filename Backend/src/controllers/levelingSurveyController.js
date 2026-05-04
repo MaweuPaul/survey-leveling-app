@@ -3,6 +3,7 @@ import { LevelingSurvey } from '../models/LevelingSurvey.js';
 import Project from '../models/projectModel.js';
 import { calculateHeightOfCollimation } from '../utils/heightOfCollimation.js';
 import { calculateRiseAndFall } from '../utils/riseAndFall.js';
+import { broadcast } from '../utils/broadcast.js';
 
 const VALID_CALCULATION_TYPES = ['heightOfCollimation', 'riseAndFall'];
 
@@ -49,8 +50,7 @@ const sanitizeSurveyResponse = (survey, calculatedData, calculationType) => {
         survey.projectName.toLowerCase().includes('hoc'))
     ) {
       finalCalculationType = 'heightOfCollimation';
-    }
-    else if (survey.calculations && survey.calculations.calculationType) {
+    } else if (survey.calculations && survey.calculations.calculationType) {
       finalCalculationType = survey.calculations.calculationType;
     }
   }
@@ -239,7 +239,7 @@ export const getAllSurveys = async (req, res) => {
         : 0;
       const centerlinePoints = survey.points
         ? survey.points.filter(
-            (p) => p.crossSectionType === 'center' || !p.crossSectionType
+            (p) => p.crossSectionType === 'center' || !p.crossSectionType,
           ).length
         : 0;
 
@@ -329,15 +329,13 @@ export const getSurveyById = async (req, res) => {
 
     if (survey.calculations && survey.calculations.calculationType) {
       calculationType = survey.calculations.calculationType;
-    }
-    else if (
+    } else if (
       survey.projectName &&
       (survey.projectName.toLowerCase().includes('height of collimation') ||
         survey.projectName.toLowerCase().includes('hoc'))
     ) {
       calculationType = 'heightOfCollimation';
-    }
-    else {
+    } else {
       calculationType = requestedCalcType;
     }
 
@@ -353,12 +351,12 @@ export const getSurveyById = async (req, res) => {
         if (calculationType === 'riseAndFall') {
           calculatedData = calculateRiseAndFall(
             survey.points,
-            survey.benchmarkElevation
+            survey.benchmarkElevation,
           );
         } else {
           calculatedData = calculateHeightOfCollimation(
             survey.points,
-            survey.benchmarkElevation
+            survey.benchmarkElevation,
           );
         }
 
@@ -408,30 +406,41 @@ export const createSurvey = async (req, res) => {
     const { projectId } = surveyData;
 
     if (!projectId) {
-      return res.status(400).json({ success: false, message: 'projectId is required' });
+      return res
+        .status(400)
+        .json({ success: false, message: 'projectId is required' });
     }
 
     // Verify the project exists
     const project = await Project.findById(projectId);
     if (!project) {
-      return res.status(404).json({ success: false, message: 'Project not found' });
+      return res
+        .status(404)
+        .json({ success: false, message: 'Project not found' });
     }
 
     // Check if user is owner
     const isOwner = project.owner.toString() === req.user.id;
-    
+
     // Check if user is a member in the members collection (managed by Go backend)
     let isMember = false;
     if (!isOwner) {
-      const member = await mongoose.connection.db.collection('members').findOne({
-        projectId: new mongoose.Types.ObjectId(projectId),
-        userId: new mongoose.Types.ObjectId(req.user.id)
-      });
+      const member = await mongoose.connection.db
+        .collection('members')
+        .findOne({
+          projectId: new mongoose.Types.ObjectId(projectId),
+          userId: new mongoose.Types.ObjectId(req.user.id),
+        });
       isMember = !!member;
     }
 
     if (!isOwner && !isMember) {
-      return res.status(403).json({ success: false, message: 'Not authorized to add surveys to this project' });
+      return res
+        .status(403)
+        .json({
+          success: false,
+          message: 'Not authorized to add surveys to this project',
+        });
     }
     surveyData.calculations = surveyData.calculations || {};
     surveyData.calculations.adjustmentMethod =
@@ -481,12 +490,12 @@ export const createSurvey = async (req, res) => {
         if (calculationType === 'riseAndFall') {
           calculatedData = calculateRiseAndFall(
             survey.points,
-            survey.benchmarkElevation
+            survey.benchmarkElevation,
           );
         } else {
           calculatedData = calculateHeightOfCollimation(
             survey.points,
-            survey.benchmarkElevation
+            survey.benchmarkElevation,
           );
         }
 
@@ -500,16 +509,28 @@ export const createSurvey = async (req, res) => {
         }
 
         if (calculatedData) {
+          broadcast(survey.projectId, 'survey.created', {
+            _id: survey._id,
+            projectName: survey.projectName,
+            status: survey.status,
+            createdAt: survey.createdAt,
+          });
           return res.status(201).json({
             success: true,
             message: 'Survey created and calculated successfully',
             data: sanitizeSurveyResponse(
               survey,
               calculatedData,
-              calculationType
+              calculationType,
             ),
           });
         } else {
+          broadcast(survey.projectId, 'survey.created', {
+            _id: survey._id,
+            projectName: survey.projectName,
+            status: survey.status,
+            createdAt: survey.createdAt,
+          });
           return res.status(201).json({
             success: true,
             message: 'Survey created successfully',
@@ -519,6 +540,12 @@ export const createSurvey = async (req, res) => {
       } catch (calcError) {}
     }
 
+    broadcast(survey.projectId, 'survey.created', {
+      _id: survey._id,
+      projectName: survey.projectName,
+      status: survey.status,
+      createdAt: survey.createdAt,
+    });
     return res.status(201).json({
       success: true,
       message: shouldCalculate
@@ -527,7 +554,7 @@ export const createSurvey = async (req, res) => {
       data: sanitizeSurveyResponse(
         survey,
         null,
-        survey.calculations?.calculationType
+        survey.calculations?.calculationType,
       ),
     });
   } catch (error) {
@@ -631,17 +658,23 @@ export const updateSurvey = async (req, res) => {
     const updatedSurvey = await LevelingSurvey.findByIdAndUpdate(
       id,
       updateData,
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     );
 
     // Return early if calculations were explicitly skipped
     if (skipCalculations) {
+      broadcast(updatedSurvey.projectId, 'survey.updated', {
+        _id: updatedSurvey._id,
+        projectName: updatedSurvey.projectName,
+        status: updatedSurvey.status,
+        updatedAt: updatedSurvey.updatedAt,
+      });
       return res.status(200).json({
         success: true,
         data: sanitizeSurveyResponse(
           updatedSurvey,
           null,
-          updatedSurvey.calculations?.calculationType
+          updatedSurvey.calculations?.calculationType,
         ),
         message:
           'Survey updated successfully as draft. Calculations skipped as requested.',
@@ -662,12 +695,12 @@ export const updateSurvey = async (req, res) => {
         if (calculationType === 'riseAndFall') {
           calculatedData = calculateRiseAndFall(
             updatedSurvey.points,
-            updatedSurvey.benchmarkElevation
+            updatedSurvey.benchmarkElevation,
           );
         } else {
           calculatedData = calculateHeightOfCollimation(
             updatedSurvey.points,
-            updatedSurvey.benchmarkElevation
+            updatedSurvey.benchmarkElevation,
           );
         }
 
@@ -687,16 +720,28 @@ export const updateSurvey = async (req, res) => {
         }
 
         if (calculatedData) {
+          broadcast(updatedSurvey.projectId, 'survey.updated', {
+            _id: updatedSurvey._id,
+            projectName: updatedSurvey.projectName,
+            status: updatedSurvey.status,
+            updatedAt: updatedSurvey.updatedAt,
+          });
           return res.status(200).json({
             success: true,
             message: 'Survey updated and calculated successfully',
             data: sanitizeSurveyResponse(
               updatedSurvey,
               calculatedData,
-              calculationType
+              calculationType,
             ),
           });
         } else {
+          broadcast(updatedSurvey.projectId, 'survey.updated', {
+            _id: updatedSurvey._id,
+            projectName: updatedSurvey.projectName,
+            status: updatedSurvey.status,
+            updatedAt: updatedSurvey.updatedAt,
+          });
           return res.status(200).json({
             success: true,
             message: 'Survey updated but calculation failed',
@@ -704,25 +749,37 @@ export const updateSurvey = async (req, res) => {
           });
         }
       } catch (calcError) {
+        broadcast(updatedSurvey.projectId, 'survey.updated', {
+          _id: updatedSurvey._id,
+          projectName: updatedSurvey.projectName,
+          status: updatedSurvey.status,
+          updatedAt: updatedSurvey.updatedAt,
+        });
         return res.status(200).json({
           success: true,
           data: sanitizeSurveyResponse(
             updatedSurvey,
             null,
-            updatedSurvey.calculations?.calculationType
+            updatedSurvey.calculations?.calculationType,
           ),
           calculationError: calcError.message,
         });
       }
     }
 
+    broadcast(updatedSurvey.projectId, 'survey.updated', {
+      _id: updatedSurvey._id,
+      projectName: updatedSurvey.projectName,
+      status: updatedSurvey.status,
+      updatedAt: updatedSurvey.updatedAt,
+    });
     return res.status(200).json({
       success: true,
       message: 'Survey updated without recalculation',
       data: sanitizeSurveyResponse(
         updatedSurvey,
         null,
-        updatedSurvey.calculations?.calculationType
+        updatedSurvey.calculations?.calculationType,
       ),
     });
   } catch (error) {
@@ -764,6 +821,11 @@ export const deleteSurvey = async (req, res) => {
     }
 
     await LevelingSurvey.findByIdAndDelete(id);
+
+    broadcast(survey.projectId, 'survey.deleted', {
+      _id: id,
+      projectId: survey.projectId,
+    });
 
     return res.status(200).json({
       success: true,
