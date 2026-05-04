@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { register, login, logout } from '@/services/auth';
-import { instance, authEvents } from '@/services/axios';
+import { instance, authEvents, tokenStore } from '@/services/axios';
 
 const AuthContext = createContext(null);
 
@@ -25,7 +25,13 @@ export const AuthProvider = ({ children }) => {
     if (!storedUser) {
       instance.get('/users/profile')
         .then((res) => {
-          const u = res.data?.data || res.data?.user || res.data;
+          const data = res.data?.data;
+          const u = data?.user || res.data?.user || res.data;
+          
+          if (data?.accessToken) {
+            tokenStore.set(data.accessToken);
+          }
+
           if (u && u._id) {
             const normalized = {
               id: u._id,
@@ -45,6 +51,12 @@ export const AuthProvider = ({ children }) => {
         .finally(() => setRestoring(false));
     } else {
       setRestoring(false);
+      // We have user in sessionStorage, but we need to fetch a fresh accessToken for memory
+      instance.get('/users/profile').then(res => {
+         if (res.data?.data?.accessToken) {
+            tokenStore.set(res.data.data.accessToken);
+         }
+      }).catch(() => {});
     }
   }, []);
 
@@ -52,6 +64,7 @@ export const AuthProvider = ({ children }) => {
     authEvents.onLogout = (reason) => {
       setUser(null);
       sessionStorage.removeItem('user');
+      tokenStore.clear();
       navigate(`/login?reason=${reason || 'session_expired'}`);
     };
 
@@ -67,6 +80,9 @@ export const AuthProvider = ({ children }) => {
       const data = await login(credentials);
       setUser(data.user);
       sessionStorage.setItem('user', JSON.stringify(data.user));
+      if (data.accessToken) {
+        tokenStore.set(data.accessToken);
+      }
       return data;
     } catch (err) {
       setError(err.message || 'Failed to login');
@@ -83,6 +99,9 @@ export const AuthProvider = ({ children }) => {
       const data = await register(formData);
       setUser(data.user);
       sessionStorage.setItem('user', JSON.stringify(data.user));
+      if (data.accessToken) {
+        tokenStore.set(data.accessToken);
+      }
       return data;
     } catch (err) {
       setError(err.message || 'Failed to register');
@@ -100,6 +119,7 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setUser(null);
       sessionStorage.removeItem('user');
+      tokenStore.clear();
       navigate('/login');
     }
   };

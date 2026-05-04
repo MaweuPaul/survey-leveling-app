@@ -35,6 +35,24 @@ export const authEvents = {
   onAuthError: null,
 };
 
+// In-memory token store — avoids httpOnly cookie cross-domain issue
+// The Node.js backend returns the accessToken in the response body on login/refresh
+let _accessToken = null;
+export const tokenStore = {
+  set: (token) => { _accessToken = token; },
+  get: () => _accessToken,
+  clear: () => { _accessToken = null; },
+};
+
+// Attach Bearer token to all Go backend requests
+goInstance.interceptors.request.use((config) => {
+  const token = tokenStore.get();
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`;
+  }
+  return config;
+});
+
 instance.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -49,10 +67,15 @@ instance.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        await instance.post('/users/refresh-token');
+        const refreshRes = await instance.post('/users/refresh-token');
+        // Store the new access token for Go backend calls
+        if (refreshRes.data?.data?.accessToken) {
+          tokenStore.set(refreshRes.data.data.accessToken);
+        }
         return instance(originalRequest);
       } catch (refreshError) {
         console.error('Refresh token failed:', refreshError);
+        tokenStore.clear();
 
         if (typeof authEvents.onLogout === 'function') {
           authEvents.onLogout('refresh_token_failed');
@@ -76,10 +99,15 @@ goInstance.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
-        await instance.post('/users/refresh-token');
+        const refreshRes = await instance.post('/users/refresh-token');
+        if (refreshRes.data?.data?.accessToken) {
+          tokenStore.set(refreshRes.data.data.accessToken);
+          originalRequest.headers['Authorization'] = `Bearer ${refreshRes.data.data.accessToken}`;
+        }
         return goInstance(originalRequest);
       } catch (refreshError) {
         console.error('Refresh token failed:', refreshError);
+        tokenStore.clear();
         if (typeof authEvents.onLogout === 'function') {
           authEvents.onLogout('refresh_token_failed');
         } else {

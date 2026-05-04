@@ -75,7 +75,7 @@ export const userController = {
 
       const savedUser = await newUser.save();
 
-      const { refreshToken } = await generateTokens(
+      const { accessToken, refreshToken } = await generateTokens(
         savedUser._id,
         savedUser.role,
         res,
@@ -92,6 +92,7 @@ export const userController = {
         success: true,
         message: 'User created successfully',
         data: {
+          accessToken,
           user: {
             id: savedUser._id,
             firstName: savedUser.firstName,
@@ -150,7 +151,7 @@ export const userController = {
 
       await Token.deleteMany({ userId: user._id });
 
-      const { refreshToken } = await generateTokens(user._id, user.role, res);
+      const { accessToken, refreshToken } = await generateTokens(user._id, user.role, res);
 
       await Token.create({
         userId: user._id,
@@ -165,6 +166,7 @@ export const userController = {
         success: true,
         message: 'Login successful',
         data: {
+          accessToken,
           user: {
             id: user._id,
             firstName: user.firstName,
@@ -223,7 +225,7 @@ export const userController = {
           .json({ success: false, message: 'User not found' });
       }
 
-      const { refreshToken: newRefreshToken } = await generateTokens(
+      const { accessToken: newAccessToken, refreshToken: newRefreshToken } = await generateTokens(
         user._id,
         user.role,
         res,
@@ -244,6 +246,7 @@ export const userController = {
       return res.json({
         success: true,
         data: {
+          accessToken: newAccessToken,
           user: {
             id: user._id,
             firstName: user.firstName,
@@ -337,7 +340,22 @@ export const userController = {
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-      res.status(200).json(user);
+
+      // Generate a fresh access token for the frontend's memory store
+      // This is crucial for cross-domain requests to the Go backend after a hard refresh
+      const accessToken = jwt.sign(
+        { userId: user._id, role: user.role },
+        JWT_CONFIG().accessToken.secret,
+        { expiresIn: JWT_CONFIG().accessToken.expiresIn }
+      );
+
+      res.status(200).json({
+        success: true,
+        data: {
+          accessToken,
+          user,
+        }
+      });
     } catch (error) {
       res.status(500).json({
         success: false,
