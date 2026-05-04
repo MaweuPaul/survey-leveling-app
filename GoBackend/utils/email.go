@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"crypto/tls"
 	"fmt"
 	"net/smtp"
 	"os"
@@ -14,7 +15,7 @@ func SendInviteEmail(toEmail, inviteLink, inviterCompany string) error {
 	}
 	port := os.Getenv("SMTP_PORT")
 	if port == "" {
-		port = "587"
+		port = "465" // Default to 465 for secure TLS (often allowed on Render free tiers)
 	}
 	user := os.Getenv("EMAIL_USER")
 	pass := os.Getenv("EMAIL_PASSWORD")
@@ -58,5 +59,55 @@ func SendInviteEmail(toEmail, inviteLink, inviterCompany string) error {
 
 	auth := smtp.PlainAuth("", user, pass, host)
 	addr := fmt.Sprintf("%s:%s", host, port)
+
+	if port == "465" {
+		// Port 465 requires TLS from the very start of the TCP connection
+		tlsconfig := &tls.Config{
+			InsecureSkipVerify: false,
+			ServerName:         host,
+		}
+
+		conn, err := tls.Dial("tcp", addr, tlsconfig)
+		if err != nil {
+			return fmt.Errorf("failed to connect to SMTP server over TLS: %v", err)
+		}
+		defer conn.Close()
+
+		c, err := smtp.NewClient(conn, host)
+		if err != nil {
+			return fmt.Errorf("failed to create SMTP client: %v", err)
+		}
+
+		if err = c.Auth(auth); err != nil {
+			return fmt.Errorf("SMTP authentication failed: %v", err)
+		}
+
+		if err = c.Mail(user); err != nil {
+			return fmt.Errorf("SMTP Mail() failed: %v", err)
+		}
+
+		if err = c.Rcpt(toEmail); err != nil {
+			return fmt.Errorf("SMTP Rcpt() failed: %v", err)
+		}
+
+		w, err := c.Data()
+		if err != nil {
+			return fmt.Errorf("SMTP Data() failed: %v", err)
+		}
+
+		_, err = w.Write(msg)
+		if err != nil {
+			return fmt.Errorf("failed to write email body: %v", err)
+		}
+
+		err = w.Close()
+		if err != nil {
+			return fmt.Errorf("failed to close email body writer: %v", err)
+		}
+
+		return c.Quit()
+	}
+
+	// Fallback to standard STARTTLS (e.g., for port 587 or 25)
 	return smtp.SendMail(addr, auth, user, []string{toEmail}, msg)
 }
