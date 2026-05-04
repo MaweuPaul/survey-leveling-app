@@ -34,7 +34,7 @@ const AddMemberModal = ({ isOpen, onClose, projectId, onMemberAdded }) => {
       console.error('Error searching users:', error);
       // Only show error toast if it's not a generic abort
       if (error.name !== 'CanceledError') {
-        toast({ title: 'Error', description: 'Failed to search users', variant: 'destructive' });
+        toast({ title: 'Error', description: error.response?.data?.message || error.response?.data?.error || 'Failed to search users', variant: 'destructive' });
       }
     } finally {
       setIsSearching(false);
@@ -89,7 +89,7 @@ const AddMemberModal = ({ isOpen, onClose, projectId, onMemberAdded }) => {
       handleClose();
     } catch (error) {
       console.error('Error adding/inviting member:', error);
-      toast({ title: 'Error', description: error.response?.data?.error || 'Failed to add member', variant: 'destructive' });
+      toast({ title: 'Error', description: error.response?.data?.message || error.response?.data?.error || 'Failed to add member', variant: 'destructive' });
     } finally {
       setIsSubmitting(false);
     }
