@@ -23,7 +23,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const storedUser = sessionStorage.getItem('user');
     if (!storedUser) {
-      instance.get('/users/profile')
+      instance.post('/users/refresh-token')
         .then((res) => {
           const data = res.data?.data;
           const u = data?.user || res.data?.user || res.data;
@@ -32,9 +32,9 @@ export const AuthProvider = ({ children }) => {
             tokenStore.set(data.accessToken);
           }
 
-          if (u && u._id) {
+          if (u && (u.id || u._id)) {
             const normalized = {
-              id: u._id,
+              id: u.id || u._id,
               firstName: u.firstName,
               lastName: u.lastName,
               email: u.email,
@@ -52,7 +52,7 @@ export const AuthProvider = ({ children }) => {
     } else {
       setRestoring(false);
       // We have user in sessionStorage, but we need to fetch a fresh accessToken for memory
-      instance.get('/users/profile').then(res => {
+      instance.post('/users/refresh-token').then(res => {
          if (res.data?.data?.accessToken) {
             tokenStore.set(res.data.data.accessToken);
          }

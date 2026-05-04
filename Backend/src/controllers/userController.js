@@ -340,22 +340,7 @@ export const userController = {
       if (!user) {
         return res.status(404).json({ message: 'User not found' });
       }
-
-      // Generate a fresh access token for the frontend's memory store
-      // This is crucial for cross-domain requests to the Go backend after a hard refresh
-      const accessToken = jwt.sign(
-        { userId: user._id, role: user.role },
-        JWT_CONFIG().accessToken.secret,
-        { expiresIn: JWT_CONFIG().accessToken.expiresIn }
-      );
-
-      res.status(200).json({
-        success: true,
-        data: {
-          accessToken,
-          user,
-        }
-      });
+      res.status(200).json(user);
     } catch (error) {
       res.status(500).json({
         success: false,
