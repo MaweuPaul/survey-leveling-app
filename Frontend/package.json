@@ -32,7 +32,7 @@
     "date-fns": "^3.3.1",
     "framer-motion": "^12.6.3",
     "js-cookie": "^3.0.5",
-    "jspdf": "^3.0.4",
+    "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.7",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.471.2",
