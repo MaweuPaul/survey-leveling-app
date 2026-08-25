@@ -1,886 +1,539 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { NavLink } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
   ArrowRight,
-  Check,
-  Map,
-  Globe,
-  Users,
+  ArrowUpRight,
+  Ruler,
+  Compass,
+  FolderKanban,
   BarChart3,
+  Users,
+  ShieldCheck,
   ChevronDown,
   Menu,
   X,
 } from 'lucide-react';
 import HeroSection from '@/components/hero';
-import SurveyorLogo from '@/components/logo';
+import TraversePlot from '@/components/TraversePlot';
+
+const levellingSample = [
+  { pt: 'BM1', bs: '1.115', is: '', fs: '', rl: '100.000' },
+  { pt: 'TP1', bs: '2.005', is: '', fs: '1.885', rl: '99.230' },
+  { pt: 'P2', bs: '', is: '1.430', fs: '', rl: '100.805' },
+];
+
+const secondaryFeatures = [
+  {
+    icon: FolderKanban,
+    title: 'Projects & instruments',
+    description:
+      'Group your surveys under a client project, and keep track of which instruments are due for calibration.',
+  },
+  {
+    icon: Users,
+    title: 'Team & permissions',
+    description:
+      'Add the rest of your team to a project and decide who can edit a survey and who can only view it.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Analytics dashboard',
+    description:
+      'See how many surveys you’ve completed, which methods you use most, and where your work is concentrated.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Secure by default',
+    description:
+      'Your login and your survey data are protected without you having to configure anything yourself.',
+  },
+];
+
+const audiences = [
+  {
+    title: 'Independent surveyors',
+    description:
+      'Run levelling and traverse jobs for clients without spreadsheets or manual reduction.',
+  },
+  {
+    title: 'Survey firms & consultancies',
+    description:
+      'Keep every project, instrument, and team member organized in one shared place.',
+  },
+  {
+    title: 'Site & construction engineers',
+    description:
+      'Check levels and boundaries on active sites and track survey history over time.',
+  },
+];
+
+const pipeline = [
+  { label: 'Create project', detail: 'instruments + members' },
+  { label: 'Enter readings', detail: 'BS / IS / FS or bearings' },
+  { label: 'Calculate automatically', detail: 'RL, closure, adjustment' },
+  { label: 'Review & track', detail: 'profiles, dashboard' },
+];
+
+const faqs = [
+  {
+    question: 'What kind of surveys can I do with Surveyor?',
+    answer:
+      "Two kinds. Levelling surveys, which work out how much higher or lower one point is than another, using either the Height of Collimation or Rise & Fall method, with support for cross sections and long profiles. And traverse surveys, which work out the coordinates of a series of points, for open, closed, and loop traverses, with Compass or Transit adjustment built in.",
+  },
+  {
+    question: 'Does it check my work for mistakes?',
+    answer:
+      "Yes. As you enter your field readings, Surveyor checks the arithmetic automatically and works out your closing error, so you can catch a mistake before it becomes a problem on site rather than back at the office.",
+  },
+  {
+    question: 'Can my whole team use it, not just me?',
+    answer:
+      'Yes. You can group surveys under a project, add your team members to it, and control what each person is allowed to do. For example, who can edit a survey and who can only view it.',
+  },
+  {
+    question: 'Is there a mobile app, or does it work offline?',
+    answer:
+      "Not yet. Right now Surveyor is a website you open in a browser, and you'll need an internet connection to use it. There's no dedicated phone app or offline field mode at this stage.",
+  },
+  {
+    question: 'Is my survey data safe?',
+    answer:
+      "Yes. Your account is protected by a secure login system, your password is never stored in plain text, and your data travels over an encrypted connection. Only people you've added to a project can see its surveys.",
+  },
+  {
+    question: 'What does it cost?',
+    answer:
+      "Nothing right now. Surveyor is free to use, with no paid plans or hidden limits. If you'd rather run it on your own server, the code is open for that too.",
+  },
+  {
+    question: 'Does it work with AutoCAD or GIS software?',
+    answer:
+      "Not at the moment. Surveyor is focused on doing the levelling and traverse calculations and keeping your survey records organized. It doesn't yet import or export to CAD or GIS formats.",
+  },
+];
+
+const navLinks = [
+  { href: '#features', label: 'Features' },
+  { href: '#how-it-works', label: 'How it works' },
+  { href: '#faq', label: 'FAQ' },
+];
+
+const dotGrid = (color) => ({
+  backgroundImage: `radial-gradient(${color} 1px, transparent 1px)`,
+  backgroundSize: '18px 18px',
+});
+
+const CornerMarks = ({ color = '#d1d5db' }) => (
+  <>
+    {[
+      'top-3 left-3',
+      'top-3 right-3 rotate-90',
+      'bottom-3 left-3 -rotate-90',
+      'bottom-3 right-3 rotate-180',
+    ].map((pos) => (
+      <svg
+        key={pos}
+        className={`absolute ${pos} h-4 w-4 pointer-events-none`}
+        viewBox="0 0 16 16"
+      >
+        <path d="M1 8 L1 1 L8 1" fill="none" stroke={color} strokeWidth="1.5" />
+      </svg>
+    ))}
+  </>
+);
+
+const TickRule = () => (
+  <div className="w-full h-6 overflow-hidden" aria-hidden="true">
+    <svg width="100%" height="100%" preserveAspectRatio="none">
+      <defs>
+        <pattern id="ticks" width="16" height="24" patternUnits="userSpaceOnUse">
+          <line x1="0.5" y1="24" x2="0.5" y2="10" stroke="#e5e7eb" strokeWidth="1" />
+          <line x1="8.5" y1="24" x2="8.5" y2="17" stroke="#e5e7eb" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#ticks)" />
+    </svg>
+  </div>
+);
+
+const MiniTable = ({ columns, rows }) => (
+  <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+    <div className="grid text-[11px] font-mono text-gray-400 uppercase tracking-wide bg-gray-50 px-4 py-2" style={{ gridTemplateColumns: `repeat(${columns.length}, 1fr)` }}>
+      {columns.map((c) => (
+        <span key={c}>{c}</span>
+      ))}
+    </div>
+    <div className="divide-y divide-gray-100">
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          className="grid px-4 py-2.5 text-sm font-mono text-gray-800"
+          style={{ gridTemplateColumns: `repeat(${columns.length}, 1fr)` }}
+        >
+          {Object.values(row).map((v, j) => (
+            <span key={j}>{v}</span>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 const LandingPage = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const { scrollYProgress } = useScroll();
-  const opacity = useTransform(scrollYProgress, [0, 0.05], [1, 0]);
-  const scale = useTransform(scrollYProgress, [0, 0.05], [1, 0.98]);
-
-  // Intersection Observer for animations
-  const [ref, setRef] = useState(null);
-  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    if (!ref) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsVisible(entry.isIntersecting);
-      },
-      { threshold: 0.1 }
-    );
-
-    observer.observe(ref);
-    return () => observer.unobserve(ref);
-  }, [ref]);
-
-  // Track scroll position for navbar appearance
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollPosition = window.scrollY;
-      setIsScrolled(scrollPosition > 10);
-    };
-
+    const handleScroll = () => setIsScrolled(window.scrollY > 10);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   return (
-    <div className="bg-gray-50 min-h-screen">
+    <div className="bg-white min-h-screen">
       {/* Navigation */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled ? 'bg-white shadow-md py-3' : 'bg-transparent py-5'
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b ${
+          isScrolled
+            ? 'bg-white/95 backdrop-blur-md border-gray-100 py-3'
+            : 'bg-[#faf7f0]/90 backdrop-blur-sm border-transparent py-4'
         }`}
       >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <span className="text-xl font-bold text-gray-900">
-                  <span className="text-yellow-500">S</span>urveyor
-                </span>
-              </div>
-              <nav className="hidden md:ml-10 md:flex space-x-8">
+            <span className="text-lg font-bold text-gray-900 tracking-tight">
+              <span className="text-yellow-500">S</span>urveyor
+            </span>
+            <nav className="hidden md:flex items-center space-x-8">
+              {navLinks.map((link) => (
                 <a
-                  href="#features"
-                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
+                  key={link.href}
+                  href={link.href}
+                  className="text-gray-600 hover:text-gray-900 font-medium text-sm transition-colors"
                 >
-                  Features
+                  {link.label}
                 </a>
-                <a
-                  href="#testimonials"
-                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
-                >
-                  Testimonials
-                </a>
-                <a
-                  href="#pricing"
-                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
-                >
-                  Pricing
-                </a>
-                <a
-                  href="#faq"
-                  className="text-gray-700 hover:text-yellow-500 font-medium transition-colors"
-                >
-                  FAQ
-                </a>
-              </nav>
-            </div>
-            <div className="hidden md:flex items-center space-x-4">
+              ))}
+            </nav>
+            <div className="hidden md:flex items-center space-x-6">
               <NavLink
                 to="/login"
-                className="text-gray-700 hover:text-yellow-600 font-medium transition-colors"
+                className="text-gray-600 hover:text-gray-900 font-medium text-sm transition-colors"
               >
                 Log in
               </NavLink>
               <NavLink to="/register">
-                <Button className="bg-yellow-500 hover:bg-yellow-600 text-black font-medium rounded-xl shadow-md shadow-yellow-500/10 hover:shadow-lg hover:shadow-yellow-500/20 transition-all">
+                <Button className="bg-gray-900 hover:bg-black text-white font-medium rounded-lg h-9 px-4 text-sm">
                   Sign up free
                 </Button>
               </NavLink>
             </div>
-            <div className="-mr-2 flex md:hidden">
-              <button
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-                className="inline-flex items-center justify-center p-2 rounded-md text-gray-700 hover:text-yellow-500 hover:bg-gray-100 focus:outline-none transition-colors"
-              >
-                <span className="sr-only">Open main menu</span>
-                {isMenuOpen ? (
-                  <X className="h-6 w-6" />
-                ) : (
-                  <Menu className="h-6 w-6" />
-                )}
-              </button>
-            </div>
+            <button
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              className="md:hidden inline-flex items-center justify-center p-2 rounded-md text-gray-700 hover:bg-gray-100"
+            >
+              {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
           </div>
         </div>
 
-        {/* Mobile menu */}
         {isMenuOpen && (
           <motion.div
-            className="md:hidden bg-white shadow-lg"
+            className="md:hidden bg-white border-t border-gray-100"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
           >
             <div className="pt-2 pb-3 space-y-1 px-4 sm:px-6">
-              <a
-                href="#features"
-                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Features
-              </a>
-              <a
-                href="#testimonials"
-                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Testimonials
-              </a>
-              <a
-                href="#pricing"
-                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Pricing
-              </a>
-              <a
-                href="#faq"
-                className="block py-2 px-3 text-gray-700 hover:text-yellow-500 hover:bg-yellow-50 rounded-md font-medium transition-colors"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                FAQ
-              </a>
+              {navLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="block py-2 px-3 text-gray-700 hover:bg-gray-50 rounded-md font-medium"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {link.label}
+                </a>
+              ))}
             </div>
-            <div className="pt-4 pb-3 border-t border-gray-200 px-4 sm:px-6">
-              <div className="flex items-center space-x-3">
-                <NavLink
-                  to="/login"
-                  className="block w-full text-center px-4 py-2 text-gray-700 hover:text-yellow-600 font-medium transition-colors"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  Log in
-                </NavLink>
-                <NavLink
-                  to="/register"
-                  className="block w-full"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-medium rounded-xl">
-                    Sign up free
-                  </Button>
-                </NavLink>
-              </div>
+            <div className="pt-4 pb-3 border-t border-gray-100 px-4 sm:px-6 flex items-center space-x-3">
+              <NavLink
+                to="/login"
+                className="block w-full text-center px-4 py-2 text-gray-700 font-medium"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                Log in
+              </NavLink>
+              <NavLink to="/register" className="block w-full" onClick={() => setIsMenuOpen(false)}>
+                <Button className="w-full bg-gray-900 hover:bg-black text-white font-medium rounded-lg">
+                  Sign up free
+                </Button>
+              </NavLink>
             </div>
           </motion.div>
         )}
       </header>
 
-      {/* Empty space to push content below fixed header */}
-      <div className="h-20"></div>
+      <div className="h-16"></div>
 
-      {/* Hero Section */}
-      <motion.section style={{ scale }}>
-        <HeroSection />
-      </motion.section>
-      {/* <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
-        <path
-          fill="#FFD700"
-          fill-opacity="1"
-          d="M0,288L48,256C96,224,192,160,288,128C384,96,480,96,576,96C672,96,768,96,864,122.7C960,149,1056,203,1152,202.7C1248,203,1344,149,1392,122.7L1440,96L1440,0L1392,0C1344,0,1248,0,1152,0C1056,0,960,0,864,0C768,0,672,0,576,0C480,0,384,0,288,0C192,0,96,0,48,0L0,0Z"
-        ></path>
-      </svg> */}
+      {/* Hero (full-bleed panel handled inside) */}
+      <HeroSection />
 
-      {/* Trusted by Section */}
-      <section className="py-14 bg-white relative">
-        <div className="absolute inset-0 bg-yellow-50 opacity-50 h-1/2 bottom-0"></div>
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="text-center">
-            <motion.h2
-              className="text-gray-700 text-sm uppercase tracking-widest font-medium"
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
+      {/* Features — alternating rows, not a uniform card grid */}
+      <section
+        id="features"
+        className="relative py-24 border-t border-gray-100 overflow-hidden"
+      >
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={dotGrid('#00000009')}
+        />
+        <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+            <motion.div
+              initial={{ opacity: 0, x: -20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.5 }}
             >
-              Trusted by survey professionals nationwide
-            </motion.h2>
-            <div className="mt-10 flex flex-wrap justify-center gap-x-12 gap-y-8">
-              {[
-                'Acme Surveying',
-                'GeoTech Ltd',
-                'Precision Mapping',
-                'SurveyPro Inc',
-                'Landmark Survey',
-              ].map((company, index) => (
+              <div className="flex items-center gap-2 text-gray-900 mb-4">
+                <Ruler className="h-5 w-5" />
+                <span className="text-sm font-mono uppercase tracking-wider text-gray-500">
+                  Levelling
+                </span>
+              </div>
+              <h2 className="font-display text-3xl font-medium text-gray-900 tracking-tight">
+                Reduced levels, computed as you type
+              </h2>
+              <p className="mt-4 text-gray-600 leading-relaxed max-w-md">
+                Height of Collimation and Rise &amp; Fall, with automatic
+                arithmetic checks and closing error, plus cross sections and
+                longitudinal profiles for every run.
+              </p>
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
+            >
+              <MiniTable
+                columns={['Pt', 'BS', 'IS', 'FS', 'RL']}
+                rows={levellingSample}
+              />
+            </motion.div>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center mt-24">
+            <motion.div
+              className="order-2 lg:order-1"
+              initial={{ opacity: 0, x: -20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.5 }}
+            >
+              <TraversePlot />
+            </motion.div>
+            <motion.div
+              className="order-1 lg:order-2"
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
+            >
+              <div className="flex items-center gap-2 text-gray-900 mb-4">
+                <Compass className="h-5 w-5" />
+                <span className="text-sm font-mono uppercase tracking-wider text-gray-500">
+                  Traverse
+                </span>
+              </div>
+              <h2 className="font-display text-3xl font-medium text-gray-900 tracking-tight">
+                Compass or Transit adjustment, applied automatically
+              </h2>
+              <p className="mt-4 text-gray-600 leading-relaxed max-w-md">
+                Open, closed, and loop traverses with angular closure and
+                coordinate calculation from known points. No spreadsheet
+                required.
+              </p>
+            </motion.div>
+          </div>
+
+          {/* Secondary features — compact, not another card grid */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-gray-100 mt-24 rounded-xl overflow-hidden">
+            {secondaryFeatures.map((f) => (
+              <div key={f.title} className="bg-white p-7 flex flex-col gap-3">
+                <f.icon className="h-5 w-5 text-gray-400 flex-shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-gray-900">{f.title}</h3>
+                  <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                    {f.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <TickRule />
+
+      {/* Who it's for */}
+      <section className="relative py-24 bg-[#faf7f0] border-b border-gray-100 overflow-hidden">
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={dotGrid('#00000010')}
+        />
+        <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-14">
+            <span className="text-sm font-mono uppercase tracking-wider text-gray-500">
+              Who it's for
+            </span>
+            <h2 className="font-display text-3xl font-medium text-gray-900 tracking-tight mt-3">
+              Built for anyone doing levelling or traverse work
+            </h2>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-10">
+            {audiences.map((a, index) => (
+              <motion.div
+                key={a.title}
+                initial={{ opacity: 0, y: 15 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.3 }}
+                transition={{ duration: 0.4, delay: index * 0.1 }}
+              >
+                <div className="h-1.5 w-1.5 rounded-full bg-yellow-400 mb-3" />
+                <h3 className="font-semibold text-gray-900">{a.title}</h3>
+                <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">
+                  {a.description}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How it works — a pipeline, not stacked step cards */}
+      <section id="how-it-works" className="py-24 bg-gray-50 border-y border-gray-100">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-4 mb-10">
+            <img
+              src="https://images.unsplash.com/photo-1628158088936-68ccaaa400dc?w=200&q=80&fm=jpg&fit=crop"
+              alt="Surveying tripod set up in the field"
+              className="h-14 w-14 rounded-xl object-cover shadow-sm"
+            />
+            <h2 className="font-display text-2xl font-medium text-gray-900 tracking-tight">
+              How it works
+            </h2>
+          </div>
+          <div className="flex flex-col md:flex-row md:items-stretch gap-4 md:gap-0">
+            {pipeline.map((step, index) => (
+              <React.Fragment key={step.label}>
                 <motion.div
-                  key={index}
-                  className="h-12 flex items-center justify-center"
-                  initial={{ opacity: 0, y: 20 }}
+                  className="flex-1 bg-white border border-gray-200 rounded-lg px-5 py-4"
+                  initial={{ opacity: 0, y: 10 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.1 }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  viewport={{ once: true, amount: 0.4 }}
+                  transition={{ duration: 0.4, delay: index * 0.08 }}
                 >
-                  <div className="bg-white shadow-md rounded-lg px-6 py-3 flex items-center border border-gray-100">
-                    <span className="text-gray-800 font-medium">{company}</span>
-                  </div>
+                  <p className="text-xs font-mono text-gray-400 mb-1">
+                    {String(index + 1).padStart(2, '0')}
+                  </p>
+                  <p className="font-medium text-gray-900">{step.label}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">{step.detail}</p>
                 </motion.div>
+                {index < pipeline.length - 1 && (
+                  <div className="hidden md:flex items-center px-2 text-gray-300">
+                    <ArrowUpRight className="h-4 w-4 rotate-45" />
+                  </div>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <TickRule />
+
+      {/* FAQ — plain list, no accordion cards */}
+      <section id="faq" className="py-24">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid lg:grid-cols-[280px_1fr] gap-10">
+            <h2 className="font-display text-2xl font-medium text-gray-900 tracking-tight">
+              Frequently asked questions
+            </h2>
+            <div className="divide-y divide-gray-100 max-w-2xl">
+              {faqs.map((item, index) => (
+                <motion.details
+                  key={item.question}
+                  className="group py-5"
+                  initial={{ opacity: 0 }}
+                  whileInView={{ opacity: 1 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ duration: 0.3, delay: index * 0.04 }}
+                >
+                  <summary className="cursor-pointer font-medium text-gray-900 flex justify-between items-center list-none">
+                    {item.question}
+                    <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0 ml-4 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="mt-3 text-sm text-gray-600 leading-relaxed pr-8">
+                    {item.answer}
+                  </p>
+                </motion.details>
               ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-20 bg-gray-50">
+      {/* Closing CTA */}
+      <section className="pb-24">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <motion.span
-              className="inline-block bg-yellow-100 text-yellow-800 rounded-full px-3 py-1 text-sm font-medium mb-4"
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.5 }}
-            >
-              Features
-            </motion.span>
-            <motion.h2
-              className="text-3xl md:text-4xl font-bold text-gray-900"
-              ref={setRef}
-              initial={{ opacity: 0, y: 20 }}
-              animate={isVisible ? { opacity: 1, y: 0 } : {}}
-              transition={{ duration: 0.8 }}
-            >
-              Powerful features to transform your surveying workflow
-            </motion.h2>
-            <motion.p
-              className="mt-4 text-lg text-gray-600"
-              initial={{ opacity: 0, y: 20 }}
-              animate={isVisible ? { opacity: 1, y: 0 } : {}}
-              transition={{ duration: 0.8, delay: 0.2 }}
-            >
-              Everything you need to plan, execute, and deliver high-quality
-              land surveys
-            </motion.p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {[
-              {
-                icon: <Map className="h-8 w-8 text-yellow-500" />,
-                title: 'Interactive Mapping',
-                description:
-                  'Create, edit, and visualize survey data on detailed interactive maps with precise GPS coordinates.',
-              },
-              {
-                icon: <Globe className="h-8 w-8 text-yellow-500" />,
-                title: 'GIS Integration',
-                description:
-                  'Seamlessly integrate with GIS systems to enrich your survey data with additional geographic information.',
-              },
-
-              {
-                icon: <BarChart3 className="h-8 w-8 text-yellow-500" />,
-                title: 'Advanced Reporting',
-                description:
-                  'Generate professional reports with customizable templates, charts, and data visualization.',
-              },
-            ].map((feature, index) => (
-              <motion.div
-                key={index}
-                className="bg-white rounded-xl p-8 shadow-lg border border-gray-100 hover:shadow-xl transition-all hover:-translate-y-1"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.1 }}
-                transition={{ duration: 0.5, delay: 0.2 + index * 0.1 }}
-              >
-                <div className="bg-yellow-100 p-4 rounded-lg inline-block mb-5">
-                  {feature.icon}
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">
-                  {feature.title}
-                </h3>
-                <p className="text-gray-600">{feature.description}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <motion.span
-              className="inline-block bg-yellow-100 text-yellow-800 rounded-full px-3 py-1 text-sm font-medium mb-4"
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.1 }}
-              transition={{ duration: 0.5 }}
-            >
-              Process
-            </motion.span>
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
-              How Surveyor Works
-            </h2>
-            <p className="mt-4 text-lg text-gray-600">
-              Simple, intuitive workflow that adapts to your surveying process
-            </p>
-          </div>
-
-          <div className="relative">
-            <div className="absolute top-8 left-1/2 transform -translate-x-1/2 w-1 h-full bg-yellow-200 lg:block hidden"></div>
-
-            {[
-              {
-                step: '01',
-                title: 'Plan Your Survey',
-                description:
-                  'Set up your project, define survey parameters, and assign team members to specific tasks.',
-              },
-              {
-                step: '02',
-                title: 'Collect Field Data',
-                description:
-                  'Use our mobile app to gather measurements, photos, and notes directly in the field.',
-              },
-              {
-                step: '03',
-                title: 'Process & Analyze',
-                description:
-                  'Process your data with our powerful tools to create accurate 3D models and detailed maps.',
-              },
-              {
-                step: '04',
-                title: 'Generate Deliverables',
-                description:
-                  'Create professional reports, CAD files, and other deliverables to share with clients.',
-              },
-            ].map((item, index) => (
-              <div
-                key={index}
-                className={`flex flex-col ${
-                  index % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'
-                } items-center mb-20 last:mb-0`}
-              >
-                <div className="lg:w-1/2 lg:px-16">
-                  <motion.div
-                    className="bg-yellow-50 rounded-xl p-8 shadow-lg relative border border-yellow-100"
-                    initial={{ opacity: 0, x: index % 2 === 0 ? -50 : 50 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true, amount: 0.5 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <div className="bg-yellow-400 text-black text-xl font-bold h-14 w-14 rounded-full flex items-center justify-center absolute -top-7 left-8 shadow-lg">
-                      {item.step}
-                    </div>
-                    <h3 className="text-xl font-semibold text-gray-900 mb-4 mt-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-gray-600">{item.description}</p>
-                  </motion.div>
-                </div>
-                <div className="lg:w-1/2 mb-8 lg:mb-0 flex justify-center">
-                  <motion.div
-                    className="bg-gray-100 rounded-xl h-64 w-full max-w-md flex items-center justify-center shadow-inner"
-                    initial={{ opacity: 0, x: index % 2 === 0 ? 50 : -50 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true, amount: 0.5 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <span className="text-gray-500">
-                      [Step {item.step} Illustration]
-                    </span>
-                  </motion.div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Testimonial Section */}
-      <section id="testimonials" className="py-16 bg-gray-50">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
-              What Surveyors Say About Us
-            </h2>
-            <p className="mt-4 text-lg text-gray-600">
-              Join thousands of satisfied surveyors who've transformed their
-              workflow
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {[
-              {
-                quote:
-                  "Surveyor has completely transformed how our team works. We've cut our project time by 40% and improved accuracy significantly.",
-                name: 'Michael Thompson',
-                role: 'Senior Surveyor, Thompson & Associates',
-              },
-              {
-                quote:
-                  "The seamless collaboration features make it easy to work with my team, even when we're miles apart. Best investment we've made this year.",
-                name: 'Sarah Martinez',
-                role: 'Survey Manager, GeoTech Solutions',
-              },
-              {
-                quote:
-                  'As someone running a small surveying business, Surveyor gives me enterprise-level tools at a price I can afford. Game changer.',
-                name: 'David Wilson',
-                role: 'Owner, Wilson Land Surveying',
-              },
-            ].map((testimonial, index) => (
-              <motion.div
-                key={index}
-                className="bg-white rounded-xl p-6 shadow-md"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.1 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-              >
-                <div className="mb-4 flex">
-                  {[...Array(5)].map((_, i) => (
-                    <svg
-                      key={i}
-                      className="h-5 w-5 text-yellow-400"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                </div>
-                <p className="text-gray-600 mb-6 italic">
-                  "{testimonial.quote}"
-                </p>
-                <div>
-                  <p className="font-semibold text-gray-900">
-                    {testimonial.name}
-                  </p>
-                  <p className="text-gray-500 text-sm">{testimonial.role}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="py-16 bg-white">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
-              Simple, Transparent Pricing
-            </h2>
-            <p className="mt-4 text-lg text-gray-600">
-              Choose the plan that works best for your surveying needs
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            {[
-              {
-                name: 'Starter',
-                price: '$49',
-                features: [
-                  '3 active projects',
-                  '5GB storage',
-                  'Basic reporting',
-                  'Email support',
-                  'Mobile app access',
-                ],
-              },
-              {
-                name: 'Professional',
-                price: '$99',
-                popular: true,
-                features: [
-                  '15 active projects',
-                  '25GB storage',
-                  'Advanced reporting',
-                  'Priority support',
-                  'Team collaboration',
-                  'API access',
-                ],
-              },
-              {
-                name: 'Enterprise',
-                price: '$199',
-                features: [
-                  'Unlimited projects',
-                  '100GB storage',
-                  'Custom reporting',
-                  '24/7 support',
-                  'Advanced collaboration',
-                  'Custom integration',
-                  'Dedicated account manager',
-                ],
-              },
-            ].map((plan, index) => (
-              <motion.div
-                key={index}
-                className={`bg-white rounded-xl p-8 ${
-                  plan.popular
-                    ? 'border-2 border-yellow-400 shadow-xl'
-                    : 'border border-gray-200 shadow-md'
-                } relative`}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.1 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-              >
-                {plan.popular && (
-                  <div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-yellow-400 text-black px-4 py-1 rounded-full text-sm font-medium">
-                    Most Popular
-                  </div>
-                )}
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">
-                  {plan.name}
-                </h3>
-                <div className="mb-6">
-                  <span className="text-4xl font-bold text-gray-900">
-                    {plan.price}
-                  </span>
-                  <span className="text-gray-500">/month</span>
-                </div>
-                <ul className="space-y-3 mb-8">
-                  {plan.features.map((feature, i) => (
-                    <li key={i} className="flex items-center text-gray-600">
-                      <Check className="h-5 w-5 text-green-500 mr-2 flex-shrink-0" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  className={`w-full ${
-                    plan.popular
-                      ? 'bg-yellow-400 hover:bg-yellow-500 text-black'
-                      : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
-                  } font-medium h-12 rounded-xl`}
-                >
-                  Get Started
-                </Button>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section id="faq" className="py-16 bg-gray-50">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900">
-              Frequently Asked Questions
-            </h2>
-            <p className="mt-4 text-lg text-gray-600">
-              Got questions? We've got answers
-            </p>
-          </div>
-
-          <div className="max-w-3xl mx-auto">
-            {[
-              {
-                question: 'How does Surveyor handle large survey datasets?',
-                answer:
-                  'Surveyor is built on a scalable cloud infrastructure that can handle datasets of any size. Our system automatically optimizes the processing of large point clouds and high-resolution imagery to ensure smooth performance even with the most demanding survey projects.',
-              },
-              {
-                question: 'Can I use Surveyor offline in the field?',
-                answer:
-                  'Yes, our mobile app has a comprehensive offline mode that allows you to collect data without an internet connection. All data is stored locally on your device and automatically syncs when you reconnect to the internet.',
-              },
-              {
-                question: 'Is my survey data secure?',
-                answer:
-                  'Absolutely. We use industry-standard encryption for all data at rest and in transit. Your survey data is backed up daily and stored redundantly across multiple secure data centers. We also offer role-based access controls so you can determine exactly who on your team can access specific projects or data.',
-              },
-              {
-                question:
-                  'Do you offer custom integrations with other software?',
-                answer:
-                  'Yes, especially for our Enterprise customers. We provide API access and can develop custom integrations with CAD software, GIS systems, and other surveying or engineering tools your team uses. Contact our sales team to discuss your specific integration needs.',
-              },
-              {
-                question: 'What kind of support do you offer?',
-                answer:
-                  'We offer tiered support based on your plan. All customers receive email support with a 24-hour response time. Professional plan customers receive priority support with faster response times. Enterprise customers get 24/7 support with a dedicated account manager.',
-              },
-            ].map((item, index) => (
-              <motion.div
-                key={index}
-                className="mb-4"
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.1 }}
-                transition={{ duration: 0.3, delay: index * 0.1 }}
-              >
-                <details className="bg-white rounded-xl overflow-hidden shadow-md">
-                  <summary className="p-6 cursor-pointer font-medium text-lg text-gray-900 flex justify-between items-center">
-                    {item.question}
-                    <ChevronDown className="h-5 w-5 text-gray-500" />
-                  </summary>
-                  <div className="p-6 pt-0 border-t border-gray-100 text-gray-600">
-                    <p>{item.answer}</p>
-                  </div>
-                </details>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-yellow-50">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
-            <div className="flex flex-col md:flex-row">
-              <div className="md:w-1/2 bg-gradient-to-br from-yellow-400 to-yellow-500 p-12 flex items-center justify-center">
-                <div className="text-center md:text-left">
-                  <h2 className="text-3xl font-bold text-white mb-4">
-                    Ready to transform your surveying workflow?
-                  </h2>
-                  <p className="text-white text-opacity-90 mb-6">
-                    Join thousands of surveyors who are saving time and
-                    improving accuracy with Surveyor.
-                  </p>
-                </div>
-              </div>
-              <div className="md:w-1/2 p-12 flex flex-col justify-center items-center md:items-start">
-                <div className="bg-yellow-100 rounded-full px-3 py-1 text-sm font-medium text-yellow-800 mb-6">
-                  Limited Time Offer
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-6">
-                  Start your free 14-day trial today
-                </h3>
-                <NavLink to="/register" className="w-full">
-                  <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-medium rounded-xl h-12 shadow-lg shadow-yellow-500/20 transition-all hover:shadow-xl hover:shadow-yellow-500/30">
-                    Get Started Free
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Button>
-                </NavLink>
-                <p className="mt-4 text-sm text-gray-500 text-center md:text-left">
-                  No credit card required. Cancel anytime.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      {/* Footer */}
-      <footer className="bg-gray-900 text-white py-16">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-12 mb-12">
-            <div className="md:col-span-2">
-              <div className="mb-6">
-                <span className="text-2xl font-bold text-white">
-                  <span className="text-yellow-400">S</span>urveyor
-                </span>
-              </div>
-              <p className="text-gray-400 mb-6 max-w-md">
-                Comprehensive digital solution for land surveying professionals.
-                Our platform helps you manage projects, calculate surveys, and
-                collaborate with your team.
+          <div className="relative bg-gray-900 rounded-2xl px-8 py-14 md:px-16 md:py-16 flex flex-col md:flex-row items-center justify-between gap-8 overflow-hidden">
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={dotGrid('#ffffff14')}
+            />
+            <CornerMarks color="#4b5563" />
+            <div className="relative text-center md:text-left">
+              <h2 className="font-display text-2xl md:text-3xl font-medium text-white tracking-tight">
+                Free to use. No plans to pick.
+              </h2>
+              <p className="text-gray-400 mt-2">
+                Every feature is available the moment you sign up. No card, no tiers.
               </p>
-              <div className="flex space-x-4">
-                {[
-                  { icon: 'facebook', url: '#' },
-                  { icon: 'twitter', url: '#' },
-                  { icon: 'instagram', url: '#' },
-                  { icon: 'linkedin', url: '#' },
-                ].map((social, index) => (
-                  <a
-                    key={index}
-                    href={social.url}
-                    className="bg-gray-800 hover:bg-yellow-500 text-white hover:text-black rounded-full w-10 h-10 flex items-center justify-center transition-colors"
-                  >
-                    <i className={`fab fa-${social.icon}`}></i>
-                  </a>
-                ))}
-              </div>
             </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4 text-yellow-400">
-                Product
-              </h3>
-              <ul className="space-y-3">
-                <li>
-                  <a
-                    href="#features"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Features
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#pricing"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Pricing
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Integrations
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Updates
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Roadmap
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4 text-yellow-400">
-                Resources
-              </h3>
-              <ul className="space-y-3">
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Documentation
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Tutorials
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Blog
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Help Center
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Community
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold mb-4 text-yellow-400">
-                Company
-              </h3>
-              <ul className="space-y-3">
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    About Us
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Careers
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Contact
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Partners
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#"
-                    className="text-gray-400 hover:text-yellow-400 transition-colors"
-                  >
-                    Legal
-                  </a>
-                </li>
-              </ul>
-            </div>
+            <NavLink to="/register" className="relative flex-shrink-0">
+              <Button className="bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-lg h-12 px-8 group">
+                Get Started Free
+                <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+              </Button>
+            </NavLink>
           </div>
+        </div>
+      </section>
 
-          <div className="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center">
-            <p className="text-gray-500 text-sm mb-4 md:mb-0">
-              © {new Date().getFullYear()} Surveyor. All rights reserved.
-            </p>
-            <div className="flex space-x-6">
+      {/* Footer */}
+      <footer className="border-t border-gray-100 py-8">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <span className="text-sm text-gray-500">
+            <span className="font-semibold text-gray-900">
+              <span className="text-yellow-500">S</span>urveyor
+            </span>{' '}
+            · © {new Date().getFullYear()}
+          </span>
+          <nav className="flex items-center gap-6">
+            {navLinks.map((link) => (
               <a
-                href="#"
-                className="text-gray-500 hover:text-yellow-400 text-sm transition-colors"
+                key={link.href}
+                href={link.href}
+                className="text-gray-500 hover:text-gray-900 text-sm transition-colors"
               >
-                Privacy Policy
+                {link.label}
               </a>
-              <a
-                href="#"
-                className="text-gray-500 hover:text-yellow-400 text-sm transition-colors"
-              >
-                Terms of Service
-              </a>
-              <a
-                href="#"
-                className="text-gray-500 hover:text-yellow-400 text-sm transition-colors"
-              >
-                Cookie Policy
-              </a>
-            </div>
-          </div>
+            ))}
+          </nav>
         </div>
       </footer>
     </div>

@@ -25,7 +25,9 @@ export default {
   				ring: 'hsl(var(--sidebar-ring))'
   			}
   		},
-  		fontFamily: {}
+  		fontFamily: {
+  			display: ['"Fraunces"', 'serif']
+  		}
   	}
   },
   plugins: [require('tailwindcss-animate')],
