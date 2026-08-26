@@ -54,9 +54,19 @@ export const buildInstrumentAccessFilter = (user) => {
 };
 
 /**
- * Check if a string is a valid MongoDB ObjectId.
+ * Check if a value is a valid MongoDB ObjectId.
  *
- * @param {string} id - ID string to validate
+ * mongoose.Types.ObjectId.isValid() alone is not enough here: BSON also
+ * accepts plain numbers and treats any 12-character string as convertible,
+ * so it returns true for inputs like 123 that are not real ObjectIds. This
+ * restricts it to actual ObjectId instances or 24-character hex strings.
+ *
+ * @param {*} id - value to validate
  * @returns {boolean}
  */
-export const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+export const isValidObjectId = (id) => {
+  if (id instanceof mongoose.Types.ObjectId) {
+    return true;
+  }
+  return typeof id === 'string' && /^[0-9a-fA-F]{24}$/.test(id);
+};
