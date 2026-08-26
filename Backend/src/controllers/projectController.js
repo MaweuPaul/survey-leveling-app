@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Project from '../models/projectModel.js';
+import * as memberService from '../services/memberService.js';
 
 /**
  * Wraps an async route handler to catch errors and forward them to Express error middleware.
@@ -123,18 +124,8 @@ export const createProject = asyncHandler(async (req, res) => {
     owner: req.user.id,
   });
 
-  // 2. then add owner as member in Go
-  await fetch(`${process.env.GO_BACKEND_URL}/projects/${project._id}/members`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: req.header('Authorization'),
-    },
-    body: JSON.stringify({
-      userId: req.user.id,
-      role: 'owner',
-    }),
-  });
+  // 2. add the owner as a member so they show up alongside invited members
+  await memberService.addMember(project._id, req.user.id, 'owner');
 
   res.status(201).json({ success: true, data: project });
 });

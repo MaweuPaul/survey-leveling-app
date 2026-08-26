@@ -41,8 +41,7 @@ const generateTokens = async (userId, role, res) => {
 
 export const userController = {
   register: async (req, res) => {
-    const { firstName, lastName, email, password, company, role, inviteToken } =
-      req.body;
+    const { firstName, lastName, email, password, company, role } = req.body;
 
     try {
       const existingUser = await User.findOne({ email });
@@ -104,19 +103,9 @@ export const userController = {
         },
       });
 
-      // If the user registered via an invite link, notify Go to add them as a project member
-      if (inviteToken) {
-        const goBackendURL =
-          process.env.GO_BACKEND_URL || 'http://localhost:5000';
-        fetch(`${goBackendURL}/members/accept-invite`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token: inviteToken,
-            userId: savedUser._id.toString(),
-          }),
-        }).catch((err) => console.error('Accept-invite call failed:', err));
-      }
+      // Note: invite acceptance is handled client-side (Frontend/src/pages/auth/Register.jsx)
+      // right after this response, using the accessToken above — it's awaited there so the
+      // UI can show a proper "joined the project" state before redirecting.
     } catch (error) {
       console.error('Registration error:', error);
       res.status(500).json({

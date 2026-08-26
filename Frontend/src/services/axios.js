@@ -15,21 +15,6 @@ export const instance = axios.create({
   withCredentials: true,
 });
 
-export const goInstance = axios.create({
-  baseURL:
-    import.meta.env.VITE_GO_API_URL ||
-    (import.meta.env.DEV
-      ? 'http://localhost:5000'
-      : 'https://surevor-go-backend.onrender.com'),
-  headers: {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  },
-  timeout: 10000,
-  timeoutErrorMessage: 'timeout error',
-  withCredentials: true,
-});
-
 export const authEvents = {
   onLogout: null,
   onAuthError: null,
@@ -43,15 +28,6 @@ export const tokenStore = {
   get: () => _accessToken,
   clear: () => { _accessToken = null; },
 };
-
-// Attach Bearer token to all Go backend requests
-goInstance.interceptors.request.use((config) => {
-  const token = tokenStore.get();
-  if (token) {
-    config.headers['Authorization'] = `Bearer ${token}`;
-  }
-  return config;
-});
 
 instance.interceptors.response.use(
   (response) => response,
@@ -68,7 +44,6 @@ instance.interceptors.response.use(
       originalRequest._retry = true;
       try {
         const refreshRes = await instance.post('/users/refresh-token');
-        // Store the new access token for Go backend calls
         if (refreshRes.data?.data?.accessToken) {
           tokenStore.set(refreshRes.data.data.accessToken);
         }
@@ -95,42 +70,6 @@ instance.interceptors.response.use(
       return Promise.reject(e);
     }
 
-    return Promise.reject(error);
-  },
-);
-
-goInstance.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      originalRequest._retry = true;
-      try {
-        const refreshRes = await instance.post('/users/refresh-token');
-        if (refreshRes.data?.data?.accessToken) {
-          tokenStore.set(refreshRes.data.data.accessToken);
-          originalRequest.headers['Authorization'] = `Bearer ${refreshRes.data.data.accessToken}`;
-        }
-        return goInstance(originalRequest);
-      } catch (refreshError) {
-        console.error('Refresh token failed:', refreshError);
-        tokenStore.clear();
-        if (typeof authEvents.onLogout === 'function') {
-          authEvents.onLogout('refresh_token_failed');
-        } else {
-          window.location.href = '/login?reason=session_expired';
-        }
-        return Promise.reject(refreshError);
-      }
-    }
-    // Surface rate-limit messages to the caller
-    if (error.response?.status === 429) {
-      const msg = error.response.data?.message || 'Too many requests. Please try again later.';
-      const e = new Error(msg);
-      e.response = error.response;
-      return Promise.reject(e);
-    }
     return Promise.reject(error);
   },
 );

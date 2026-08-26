@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Search, Mail, UserPlus, Loader2 } from 'lucide-react';
-import { goInstance } from '@/services/axios';
+import { instance } from '@/services/axios';
 import { useToast } from '@/Hooks/use-toast';
 
 const AddMemberModal = ({ isOpen, onClose, projectId, onMemberAdded }) => {
@@ -28,7 +28,7 @@ const AddMemberModal = ({ isOpen, onClose, projectId, onMemberAdded }) => {
     setIsSearching(true);
     setHasSearched(true);
     try {
-      const response = await goInstance.get(`/projects/${projectId}/members/search?email=${encodeURIComponent(query)}`);
+      const response = await instance.get(`/projects/${projectId}/members/search?email=${encodeURIComponent(query)}`);
       setSearchResults(response.data.users || []);
     } catch (error) {
       console.error('Error searching users:', error);
@@ -63,7 +63,7 @@ const AddMemberModal = ({ isOpen, onClose, projectId, onMemberAdded }) => {
     try {
       if (selectedUser) {
         // Add existing user from search results
-        await goInstance.post(`/projects/${projectId}/members`, {
+        await instance.post(`/projects/${projectId}/members`, {
           userId: selectedUser.id,
           role: selectedRole
         });
@@ -78,7 +78,7 @@ const AddMemberModal = ({ isOpen, onClose, projectId, onMemberAdded }) => {
           return;
         }
 
-        await goInstance.post(`/projects/${projectId}/members/invite`, {
+        await instance.post(`/projects/${projectId}/members/invite`, {
           email: searchTerm.trim(),
           role: selectedRole
         });

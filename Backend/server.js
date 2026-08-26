@@ -13,10 +13,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 dotenv.config({ path: path.join(__dirname, '.env') });
 
+import http from 'http';
 import app from './app.js';
 import db from './src/config/mongoose.js';
+import { attachWebSocketServer } from './src/websocket/server.js';
 
 const port = process.env.PORT || 3000;
+const httpServer = http.createServer(app);
+attachWebSocketServer(httpServer);
 
 // Crash on unhandled errors — let the process manager restart us
 process.on('uncaughtException', (error) => {
@@ -37,9 +41,10 @@ const startServer = async () => {
     await db.connect();
     console.log('MongoDB connected successfully');
 
-    app.listen(port, () => {
+    httpServer.listen(port, () => {
       console.log(`Server is running on port ${port}`);
       console.log(`Health check available at http://localhost:${port}/health`);
+      console.log(`WebSocket endpoint available at ws://localhost:${port}/ws`);
     });
   } catch (error) {
     console.error('Error starting server:', error);

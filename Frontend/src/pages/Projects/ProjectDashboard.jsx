@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { getProject } from '@/services/projectService';
 import { getSurveys } from '@/services/surveyService';
-import { instance, goInstance } from '@/services/axios';
+import { instance } from '@/services/axios';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -64,7 +64,7 @@ const ProjectDashboard = () => {
 
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, role }) =>
-      goInstance.put(`/projects/${projectId}/members/${userId}`, { role }),
+      instance.put(`/projects/${projectId}/members/${userId}`, { role }),
     onSuccess: () => {
       queryClient.invalidateQueries(['projectMembers', projectId]);
       toast({ title: 'Role updated' });
@@ -74,7 +74,7 @@ const ProjectDashboard = () => {
 
   const removeMemberMutation = useMutation({
     mutationFn: (userId) =>
-      goInstance.delete(`/projects/${projectId}/members/${userId}`),
+      instance.delete(`/projects/${projectId}/members/${userId}`),
     onSuccess: () => {
       queryClient.invalidateQueries(['projectMembers', projectId]);
       toast({ title: 'Member removed' });
@@ -84,7 +84,7 @@ const ProjectDashboard = () => {
 
   const revokeInviteMutation = useMutation({
     mutationFn: (inviteId) =>
-      goInstance.delete(`/projects/${projectId}/members/invites/${inviteId}`),
+      instance.delete(`/projects/${projectId}/members/invites/${inviteId}`),
     onSuccess: () => {
       queryClient.invalidateQueries(['projectInvites', projectId]);
       toast({ title: 'Invite revoked' });
@@ -94,7 +94,7 @@ const ProjectDashboard = () => {
 
   const resendInviteMutation = useMutation({
     mutationFn: (inviteId) =>
-      goInstance.post(`/projects/${projectId}/members/invites/${inviteId}/resend`),
+      instance.post(`/projects/${projectId}/members/invites/${inviteId}/resend`),
     onSuccess: () => {
       queryClient.invalidateQueries(['projectInvites', projectId]);
       toast({ title: 'Invite resent', description: 'A new invite email has been sent.' });
@@ -114,7 +114,7 @@ const ProjectDashboard = () => {
   const { data: membersData, isLoading: isLoadingMembers } = useQuery({
     queryKey: ['projectMembers', projectId],
     queryFn: async () => {
-      const response = await goInstance.get(`/projects/${projectId}/members`);
+      const response = await instance.get(`/projects/${projectId}/members`);
       return response.data;
     },
   });
@@ -125,7 +125,7 @@ const ProjectDashboard = () => {
   const { data: invitesData, isLoading: isLoadingInvites } = useQuery({
     queryKey: ['projectInvites', projectId],
     queryFn: async () => {
-      const response = await goInstance.get(`/projects/${projectId}/members/invites`);
+      const response = await instance.get(`/projects/${projectId}/members/invites`);
       return response.data?.invites || [];
     },
     // Don't fail loudly if the user isn't an owner

@@ -14,7 +14,7 @@ import {
 import { useAuth } from '@/Hooks/useAuth';
 import { SurveyorLogoWithTagline } from '@/components/logo';
 import { useToast } from '@/Hooks/use-toast';
-import { goInstance } from '@/services/axios';
+import { instance } from '@/services/axios';
 
 import image1 from '../../../public/image1.png';
 
@@ -173,7 +173,7 @@ const Register = () => {
       if (inviteToken && result?.user?.id) {
         setIsAcceptingInvite(true);
         try {
-          await goInstance.post('/members/accept-invite', {
+          await instance.post('/members/accept-invite', {
             token: inviteToken,
             userId: result.user.id,
           });

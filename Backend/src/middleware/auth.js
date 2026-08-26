@@ -2,14 +2,23 @@ import jwt from 'jsonwebtoken';
 
 /**
  * JWT authentication middleware.
- * Reads the accessToken cookie, verifies it, and attaches
- * `req.user` with { id, role } for downstream handlers.
+ * Reads the accessToken cookie, falling back to an `Authorization: Bearer`
+ * header (used by code paths that keep the token in memory rather than
+ * relying on the cookie), verifies it, and attaches `req.user` with
+ * { id, role } for downstream handlers.
  *
  * Returns 401 on missing/expired/invalid tokens, 500 on unexpected errors.
  */
 export const auth = async (req, res, next) => {
   try {
-    const token = req.cookies.accessToken;
+    let token = req.cookies.accessToken;
+
+    if (!token) {
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.slice(7);
+      }
+    }
 
     if (!token) {
       return res.status(401).json({
@@ -18,7 +27,9 @@ export const auth = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET, {
+      algorithms: ['HS256'],
+    });
 
     req.user = {
       id: decoded.userId,

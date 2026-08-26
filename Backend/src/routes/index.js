@@ -6,6 +6,7 @@ import instrumentRoutes from './instrumentRoutes.js';
 import traverseRoutes from './traverseRoute.js';
 import projectRoutes from './projectRoutes.js';
 import levels from './levelingRoute.js';
+import memberRoutes from './memberRoutes.js';
 const router = express.Router();
 
 // Mount routes
@@ -16,6 +17,9 @@ router.use('/level', levels);
 router.use('/instruments', instrumentRoutes);
 router.use('/traverse', traverseRoutes);
 router.use('/projects', projectRoutes);
+// memberRoutes declares its own full paths (/projects/:projectId/members/...
+// and /members/accept-invite), so it's mounted without an extra prefix.
+router.use(memberRoutes);
 
 // Test route
 router.get('/test', (req, res) => {

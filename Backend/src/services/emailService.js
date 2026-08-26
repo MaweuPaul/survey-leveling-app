@@ -163,3 +163,108 @@ The Surveyor Team
     html,
   });
 };
+
+/**
+ * Send a project invite email with a clickable link to accept.
+ * Token expires in 48 hours.
+ *
+ * @param {string} email - recipient email address
+ * @param {string} inviteLink - full invite URL (includes token)
+ * @param {string} [company] - inviting company name, shown if present
+ * @returns {Promise<Object>} result from sendEmail()
+ */
+export const sendInviteEmail = async (email, inviteLink, company) => {
+  const subject = 'You have been invited to a Surveyor project';
+  const companyLine = company ? ` at ${company}` : '';
+
+  const text = `
+Hello,
+
+You've been invited to join a survey project${companyLine} on Surveyor.
+
+Create your account using the link below to accept the invitation:
+${inviteLink}
+
+This link will expire in 48 hours.
+
+If you weren't expecting this, you can safely ignore this email.
+
+Thanks,
+The Surveyor Team
+  `;
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .container {
+      padding: 20px;
+      border: 1px solid #eee;
+      border-radius: 5px;
+    }
+    .header {
+      background-color: #f5d742;
+      padding: 15px;
+      border-radius: 5px 5px 0 0;
+      margin-bottom: 20px;
+    }
+    .button {
+      display: inline-block;
+      background-color: #f5d742;
+      color: #000;
+      padding: 12px 25px;
+      text-decoration: none;
+      border-radius: 5px;
+      margin: 20px 0;
+      font-weight: bold;
+    }
+    .footer {
+      margin-top: 30px;
+      font-size: 12px;
+      color: #777;
+      border-top: 1px solid #eee;
+      padding-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>You're Invited</h2>
+    </div>
+    <p>Hello,</p>
+    <p>You've been invited to join a survey project${companyLine} on Surveyor.</p>
+    <p>Click the button below to create your account and accept the invitation. This link will expire in 48 hours.</p>
+
+    <a href="${inviteLink}" class="button">Accept Invitation</a>
+
+    <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
+    <p>${inviteLink}</p>
+
+    <p>If you weren't expecting this, you can safely ignore this email.</p>
+
+    <p>Thanks,<br>The Surveyor Team</p>
+
+    <div class="footer">
+      <p>This is an automated email, please do not reply.</p>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+
+  return sendEmail({
+    to: email,
+    subject,
+    text,
+    html,
+  });
+};

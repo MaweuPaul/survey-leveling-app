@@ -4,13 +4,6 @@ A professional web application for surveyors to perform and manage levelling and
 
 ## Architecture
 
-Surveyor uses a **dual-backend architecture** (strangler fig pattern):
-
-- **Node.js backend** — handles all existing features: authentication, surveys, instruments, API keys
-- **Go backend** — handles new features: member management, real-time collaboration, activity logging
-- Both backends share the **same MongoDB database** and the **same JWT secret** for authentication
-- The frontend talks to both backends on different ports
-
 ```
 ┌─────────────┐
 │   React     │
@@ -18,24 +11,24 @@ Surveyor uses a **dual-backend architecture** (strangler fig pattern):
 │ (Vite + TW) │
 └──────┬──────┘
        │
-  ┌────┴────┐
-  │         │
-  ▼         ▼
-┌──────┐  ┌──────┐
-│Node.js│  │  Go  │
-│:3000  │  │:8080 │
-└──┬───┘  └──┬───┘
-   │         │
-   └────┬────┘
-        ▼
+       ▼
+┌─────────────┐
+│   Node.js   │
+│   :3000     │
+│ (REST + WS) │
+└──────┬──────┘
+       │
+       ▼
    ┌─────────┐
    │ MongoDB │
    └─────────┘
 ```
 
+A single Node.js backend serves the REST API and a WebSocket endpoint for real-time project updates on the same port.
+
 ## Features
 
-### Levelling Surveys (Node.js)
+### Levelling Surveys
 
 - **Height of Collimation** — automatic HoC and reduced level calculation
 - **Rise & Fall** — step-by-step height difference computation
@@ -43,36 +36,32 @@ Surveyor uses a **dual-backend architecture** (strangler fig pattern):
 - Arithmetic checks and closing error computation
 - Draft and completed survey states
 
-### Traverse Surveys (Node.js)
+### Traverse Surveys
 
 - Open, closed, and loop traverse support
 - Compass (Bowditch) and Transit rule adjustments
 - Angular closure computation
 - Coordinate calculation with known-point snapping
 
-### Project Management (Node.js)
+### Project Management
 
 - Create and manage survey projects
 - Associate instruments with surveys
 - Track project status, dates, and locations
+- Add/remove/update project members with role-based permissions (owner/editor/viewer)
+- Email invites for teammates who don't have an account yet
 
-### Instruments (Node.js)
+### Instruments
 
 - Register and manage survey instruments
 - Calibration tracking with upcoming/overdue alerts
 - Company-based access control
 
-### Member Management (Go)
+### Real-Time Collaboration
 
-- Add/remove/update project members
-- Role-based permissions per project
+- WebSocket-based live updates (survey created/updated/deleted, member joined) scoped to each project
 
-### Real-Time Collaboration (Go — in progress)
-
-- WebSocket-based live updates
-- Activity logging for audit trails
-
-### Authentication (Shared)
+### Authentication
 
 - JWT-based authentication with access + refresh tokens
 - Refresh token rotation with HTTP-only cookies
@@ -81,27 +70,18 @@ Surveyor uses a **dual-backend architecture** (strangler fig pattern):
 
 ## Tech Stack
 
-### Node.js Backend
+### Backend
 
 | Layer      | Technology              |
 | ---------- | ----------------------- |
 | Runtime    | Node.js                 |
-| Framework  | Express.js              |
+| Framework  | Express.js               |
 | Database   | MongoDB (Mongoose ODM)  |
 | Auth       | JWT (access + refresh)  |
-| Email      | Nodemailer (Gmail/Ethereal) |
+| Real-time  | WebSocket (`ws`)        |
+| Email      | Brevo HTTP API          |
 | Validation | express-validator       |
 | Security   | helmet, cors, bcrypt    |
-
-### Go Backend
-
-| Layer      | Technology              |
-| ---------- | ----------------------- |
-| Runtime    | Go                      |
-| Framework  | Gin                     |
-| Database   | MongoDB (mongo-driver)  |
-| Auth       | JWT validation (shared secret) |
-| WebSocket  | Gorilla WebSocket       |
 
 ### Frontend
 
@@ -116,9 +96,9 @@ Surveyor uses a **dual-backend architecture** (strangler fig pattern):
 
 ```
 survey-leveling-app/
-├── Backend/                    # Node.js backend
+├── Backend/
 │   ├── app.js                  # Express app setup (middleware, cors, routes)
-│   ├── server.js               # Server entry point (DB connect, listen)
+│   ├── server.js               # Server entry point (DB connect, HTTP + WS listen)
 │   └── src/
 │       ├── config/             # MongoDB connection
 │       ├── controllers/        # Route handlers
@@ -128,11 +108,13 @@ survey-leveling-app/
 │       │   ├── instrumentsController.js
 │       │   ├── apiKeyController.js
 │       │   ├── projectController.js
+│       │   ├── memberController.js
 │       │   └── tokensController.js
-│       ├── middleware/         # Auth, validation, rate limiting, error handling
+│       ├── middleware/         # Auth, project-role checks, validation, rate limiting
 │       ├── models/            # Mongoose schemas
 │       ├── routes/            # Express route definitions
-│       ├── services/          # Email service
+│       ├── services/          # Email service, member/invite service
+│       ├── websocket/         # Real-time collaboration hub + server
 │       └── utils/             # Calculation engines
 │           ├── heightOfCollimation.js
 │           ├── riseAndFall.js
@@ -140,17 +122,6 @@ survey-leveling-app/
 │           ├── calculations.js   # COGO helpers
 │           ├── accessControl.js
 │           └── apiKeyUtils.js
-│
-├── GoBackend/                  # Go backend (new features)
-│   ├── main.go                 # Entry point (Gin router)
-│   ├── config/                 # MongoDB connection
-│   ├── controllers/            # Member management handlers
-│   ├── middlewares/            # JWT auth middleware
-│   ├── models/                # Member, activity log models
-│   ├── routes/                # Gin route registration
-│   ├── services/              # Business logic
-│   ├── utils/                 # JWT utilities
-│   └── websocket/             # Real-time collaboration (in progress)
 │
 ├── Frontend/                   # React + Vite + TailwindCSS
 │
@@ -161,8 +132,7 @@ survey-leveling-app/
 
 ### Prerequisites
 
-- Node.js (v14+)
-- Go (v1.21+)
+- Node.js (v18+)
 - MongoDB
 - npm
 
@@ -173,17 +143,11 @@ survey-leveling-app/
 git clone <repo-url>
 cd survey-leveling-app
 
-# Node.js backend
+# Backend
 cd Backend
 cp .env.example .env        # Configure MongoDB URI, JWT secrets, etc.
 npm install
-npm run dev                  # Runs on :3000
-
-# Go backend
-cd ../GoBackend
-cp .env.example .env        # Same MongoDB URI, same JWT secret
-go mod download
-go run main.go               # Runs on :8080 (or configured PORT)
+npm run dev                  # Runs on :3000 (REST + WebSocket)
 
 # Frontend
 cd ../Frontend
@@ -193,27 +157,21 @@ npm run dev                  # Runs on :5173
 
 ### Environment Variables
 
-Both backends need these shared values:
-
-| Variable            | Description                    |
-| ------------------- | ------------------------------ |
-| `MONGODB_URI`       | MongoDB connection string      |
-| `JWT_ACCESS_SECRET` | JWT signing secret (must match)|
-| `PORT`              | Server port                    |
-
-Node.js backend also needs:
-
-| Variable            | Description                    |
-| ------------------- | ------------------------------ |
-| `JWT_REFRESH_SECRET`| Refresh token secret           |
-| `CLIENT_URL`        | Frontend URL for CORS          |
-| `EMAIL_USER`        | Gmail address (production)     |
-| `EMAIL_PASSWORD`    | Gmail app password             |
-| `API_KEY_SECRET`    | AES encryption key for API keys|
+| Variable             | Description                      |
+| --------------------- | --------------------------------- |
+| `MONGODB_URI`         | MongoDB connection string         |
+| `JWT_ACCESS_SECRET`   | JWT signing secret                |
+| `JWT_REFRESH_SECRET`  | Refresh token secret              |
+| `PORT`                | Server port                       |
+| `CLIENT_URL`          | Frontend URL for CORS             |
+| `FRONTEND_URL`        | Frontend URL used in invite/reset email links |
+| `API_KEY_SECRET`      | AES encryption key for API keys   |
+| `BREVO_API_KEY`       | Brevo API key for transactional email |
+| `EMAIL_FROM`          | From address for outgoing email   |
 
 ## API Endpoints
 
-### Node.js Backend (`:3000`)
+### REST (`:3000`)
 
 | Method | Endpoint                          | Description                    |
 | ------ | --------------------------------- | ------------------------------ |
@@ -234,27 +192,34 @@ Node.js backend also needs:
 | POST   | `/api/instruments`                | Create instrument              |
 | GET    | `/api/projects`                   | List projects                  |
 | POST   | `/api/projects`                   | Create project                 |
+| GET    | `/api/projects/:projectId/members`| List project members           |
+| POST   | `/api/projects/:projectId/members`| Add a member (owner only)      |
+| PUT    | `/api/projects/:projectId/members/:userId` | Update a member's role (owner only) |
+| DELETE | `/api/projects/:projectId/members/:userId` | Remove a member (owner only) |
+| GET    | `/api/projects/:projectId/members/search` | Search users to invite   |
+| POST   | `/api/projects/:projectId/members/invite` | Invite by email (owner only) |
+| GET    | `/api/projects/:projectId/members/invites` | List pending invites (owner only) |
+| DELETE | `/api/projects/:projectId/members/invites/:inviteId` | Revoke an invite (owner only) |
+| POST   | `/api/projects/:projectId/members/invites/:inviteId/resend` | Resend an invite (owner only) |
+| POST   | `/api/members/accept-invite`      | Accept an invite after registering |
 
-### Go Backend (`:8080`)
+### WebSocket (`:3000`)
 
-| Method | Endpoint                          | Description                    |
-| ------ | --------------------------------- | ------------------------------ |
-| POST   | `/api/members`                    | Add member to project          |
-| GET    | `/api/members/:projectId`         | List project members           |
-| PUT    | `/api/members/:id`                | Update member role              |
-| DELETE | `/api/members/:id`                | Remove member                  |
-| WS     | `/ws`                             | Real-time collaboration        |
+| Path                       | Description                                         |
+| --------------------------- | ---------------------------------------------------- |
+| `GET /ws?projectId=<id>`    | Subscribe to real-time updates for a project. Auth via the `accessToken` cookie; the connecting user must be the project owner or a member. |
 
 ## Security
 
 - JWT-based auth with token rotation
-- Passwords hashed with bcrypt (10 rounds)
+- Passwords hashed with bcrypt
 - API keys encrypted with AES-256-GCM
 - HTTP-only cookies for refresh tokens
 - Helmet security headers
 - CORS origin whitelisting
 - Rate limiting on login/logout endpoints
 - Input validation with express-validator
+- WebSocket connections authenticated and scoped to a caller's actual project membership
 
 ## Contributing
 

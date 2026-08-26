@@ -7,11 +7,16 @@ export const useProjectSocket = (projectId, callbacks = {}) => {
   const connect = () => {
     if (!projectId) return;
 
-    // Build the WebSocket URL
-    const isDev = import.meta.env.DEV;
-    const wsUrl = isDev 
-      ? `ws://localhost:5000/ws?projectId=${projectId}`
-      : `wss://surevor-go-backend.onrender.com/ws?projectId=${projectId}`;
+    // Build the WebSocket URL from the same API origin the app already
+    // talks to (VITE_API_URL, mirroring axios.js's `instance` baseURL),
+    // just swapping the http(s) scheme for ws(s) and dropping the /api suffix.
+    const apiUrl =
+      import.meta.env.VITE_API_URL ||
+      (import.meta.env.DEV
+        ? 'http://localhost:3000/api'
+        : 'https://survey-leveling-app.onrender.com/api');
+    const wsOrigin = apiUrl.replace(/^http/, 'ws').replace(/\/api\/?$/, '');
+    const wsUrl = `${wsOrigin}/ws?projectId=${projectId}`;
 
     ws.current = new WebSocket(wsUrl);
 
