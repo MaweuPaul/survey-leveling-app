@@ -110,7 +110,7 @@ const ProjectDashboard = () => {
   
   const project = projectData?.data;
 
-  // Fetch Project Members (from Go backend)
+  // Fetch Project Members
   const { data: membersData, isLoading: isLoadingMembers } = useQuery({
     queryKey: ['projectMembers', projectId],
     queryFn: async () => {
@@ -121,7 +121,7 @@ const ProjectDashboard = () => {
 
   const members = membersData?.members || [];
 
-  // Fetch Pending Invites (from Go backend)
+  // Fetch Pending Invites
   const { data: invitesData, isLoading: isLoadingInvites } = useQuery({
     queryKey: ['projectInvites', projectId],
     queryFn: async () => {

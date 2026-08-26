@@ -422,7 +422,7 @@ export const createSurvey = async (req, res) => {
     // Check if user is owner
     const isOwner = project.owner.toString() === req.user.id;
 
-    // Check if user is a member in the members collection (managed by Go backend)
+    // Check if user is a member in the members collection
     let isMember = false;
     if (!isOwner) {
       const member = await mongoose.connection.db
