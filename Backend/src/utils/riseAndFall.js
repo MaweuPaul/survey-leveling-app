@@ -10,6 +10,16 @@
  *   4. prev IS - current FS   (FS follows an IS)
  *   5. last BS - current FS   (consecutive foresights — walks back to find last BS)
  *
+ * Unlike heightOfCollimation.js, this method has no cross-section
+ * awareness: left/right points are folded straight into the same
+ * sequential chain as centerline points, rather than being derived
+ * from their station's center point in a separate pass. For a simple
+ * center-then-its-offsets layout this often still lands on the right
+ * elevation by coincidence (an IS-to-IS height difference is offset-
+ * agnostic), but it isn't isolated from the centerline chain the way
+ * heightOfCollimation.js's second pass is, so it shouldn't be relied on
+ * for cross-section surveys — use Height of Collimation for those.
+ *
  * @param {Array} points - raw survey points with BS/IS/FS readings
  * @param {number} startBenchMark - known elevation of the first benchmark point
  * @returns {{ points: Array, summary: Object }} calculated points with rise/fall values and arithmetic check
@@ -53,6 +63,13 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
     interval: point.interval || 0,
     remarks: point.remarks,
     _id: point._id,
+    // Preserved so the response still tells left/center/right points apart
+    // even though this method doesn't derive offset elevations specially
+    // (see the module doc comment) — without these, every point round-
+    // tripped through here as an indistinguishable 'center' point at
+    // offset 0, which collapses a cross-section chart to a single stack.
+    crossSectionType: point.crossSectionType || 'center',
+    offset: point.offset || 0,
     rise: null,
     fall: null,
     heightDifference: null,

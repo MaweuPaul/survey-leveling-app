@@ -79,6 +79,23 @@ describe('calculateRiseAndFall', () => {
     expect(check.isValid).toBe(true);
   });
 
+  it('preserves crossSectionType and offset even though it does not use them', () => {
+    // Found while live-testing the cross-section feature: these fields were
+    // silently dropped during point normalization, so every left/right
+    // point round-tripped as an indistinguishable 'center' at offset 0 —
+    // collapsing a cross-section chart to a single stack of points.
+    const points = [
+      { pointId: 1, stationName: 'A', backSight: 1.5, interval: 0, crossSectionType: 'center' },
+      { pointId: 2, stationName: 'B', intermediateSight: 1.2, interval: 20, crossSectionType: 'center' },
+      { pointId: 3, stationName: 'B', intermediateSight: 1.8, interval: 20, crossSectionType: 'left', offset: 5 },
+    ];
+
+    const result = calculateRiseAndFall(points, 100);
+
+    expect(result.points[2].crossSectionType).toBe('left');
+    expect(result.points[2].offset).toBe(5);
+  });
+
   it('throws when points are missing or empty', () => {
     expect(() => calculateRiseAndFall([], 100.0)).toThrow();
     expect(() => calculateRiseAndFall(undefined, 100.0)).toThrow();
