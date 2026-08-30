@@ -74,7 +74,7 @@ const Settings = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4 space-y-6 pb-10 max-w-4xl">
+      <div className="p-4 space-y-6 pb-10">
         {/* Header */}
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">

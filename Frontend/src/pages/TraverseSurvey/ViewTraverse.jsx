@@ -337,7 +337,7 @@ const ViewTraverse = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4 space-y-6 pb-10 max-w-6xl">
+      <div className="p-4 space-y-6 pb-10">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>

@@ -8,6 +8,33 @@ import { broadcast } from '../utils/broadcast.js';
 const VALID_CALCULATION_TYPES = ['heightOfCollimation', 'riseAndFall'];
 
 /**
+ * Checks a survey's closing error against its configured tolerance
+ * (allowableErrorPerKm × total distance surveyed, in km). The setting is
+ * captured from the user's preferences and saved on every survey, but
+ * nothing previously compared it against anything — isWithinTolerance was
+ * always undefined regardless of what the survey actually closed at.
+ *
+ * @param {number|null} closingError
+ * @param {number} totalDistance - total distance in meters
+ * @param {number} [allowableErrorPerKm=0.024] - standard is 24mm/km
+ * @returns {{ allowableError: number|null, isWithinTolerance: boolean|null }}
+ */
+const checkTolerance = (closingError, totalDistance, allowableErrorPerKm = 0.024) => {
+  if (closingError === null || closingError === undefined || !totalDistance) {
+    return { allowableError: null, isWithinTolerance: null };
+  }
+
+  const allowableError = Number(
+    (allowableErrorPerKm * (totalDistance / 1000)).toFixed(4)
+  );
+
+  return {
+    allowableError,
+    isWithinTolerance: Math.abs(closingError) <= allowableError,
+  };
+};
+
+/**
  * Normalize calculation type from various input formats.
  * Accepts shorthands like 'hoc', 'raf', and case-insensitive full names.
  *
@@ -266,6 +293,8 @@ export const getAllSurveys = async (req, res) => {
               closingError: survey.calculations.closingError,
               calculationType: survey.calculations.calculationType,
               isCalculated: hasCompleteCalculations,
+              allowableError: survey.calculations.allowableError,
+              isWithinTolerance: survey.calculations.isWithinTolerance,
             }
           : {
               calculationType: 'riseAndFall',
@@ -508,6 +537,15 @@ export const createSurvey = async (req, res) => {
           survey.calculations.closingError =
             calculatedData.summary.closingError;
           survey.calculations.lastCalculated = new Date();
+
+          const { allowableError, isWithinTolerance } = checkTolerance(
+            calculatedData.summary.closingError,
+            calculatedData.summary.totalDistance,
+            survey.configuration?.allowableErrorPerKm
+          );
+          survey.calculations.allowableError = allowableError;
+          survey.calculations.isWithinTolerance = isWithinTolerance;
+
           await survey.save();
         }
 
@@ -714,6 +752,14 @@ export const updateSurvey = async (req, res) => {
           updatedSurvey.calculations.lastCalculated = new Date();
           updatedSurvey.calculations.closingError =
             calculatedData.summary.closingError;
+
+          const { allowableError, isWithinTolerance } = checkTolerance(
+            calculatedData.summary.closingError,
+            calculatedData.summary.totalDistance,
+            updatedSurvey.configuration?.allowableErrorPerKm
+          );
+          updatedSurvey.calculations.allowableError = allowableError;
+          updatedSurvey.calculations.isWithinTolerance = isWithinTolerance;
 
           if (forceComplete || shouldCalculate) {
             updatedSurvey.status = 'completed';

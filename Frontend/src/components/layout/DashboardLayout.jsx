@@ -25,7 +25,7 @@ const DashboardLayout = ({ children }) => {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full lg:w-[calc(100%-50px)] bg-gray-50">
+      <div className="flex min-h-screen w-full bg-gray-50">
         <AppSidebar />
         <SidebarRail />
         <main className="flex-1 p-0 overflow-auto transition-all duration-200 w-full">

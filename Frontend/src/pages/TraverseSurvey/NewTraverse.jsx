@@ -510,7 +510,7 @@ const NewTraverse = () => {
 
   return (
     <DashboardLayout>
-      <div className="p-4 space-y-6 pb-10 max-w-6xl">
+      <div className="p-4 space-y-6 pb-10">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
