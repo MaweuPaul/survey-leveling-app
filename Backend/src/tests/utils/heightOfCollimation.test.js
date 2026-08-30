@@ -123,6 +123,62 @@ describe('calculateHeightOfCollimation', () => {
     expect(stationRL('C', 'center')).toBeCloseTo(100.0, 3);
   });
 
+  it('re-derives the height of collimation after a backsight-only setup change', () => {
+    // A backsight with no matching foresight opens a new instrument setup
+    // (e.g. the surveyor moved but didn't record a closing foresight at the
+    // old position). Before this fix, currentHoC was never updated for such
+    // a row, so every point reduced after it used a stale instrument height.
+    const points = [
+      { pointId: 1, stationName: 'BM', backSight: 1.5, interval: 0 },
+      { pointId: 2, stationName: 'P2', intermediateSight: 1.0, interval: 10 },
+      { pointId: 3, stationName: 'P3', backSight: 2.0, interval: 20 },
+      { pointId: 4, stationName: 'P4', foreSight: 1.0, interval: 30 },
+    ];
+
+    const result = calculateHeightOfCollimation(points, 100);
+
+    expect(result.points[1].reducedLevel).toBeCloseTo(100.5, 3);
+    expect(result.points[2].reducedLevel).toBeCloseTo(100.5, 3);
+    // P4 = new HoC (100.5 + 2.0 = 102.5) - FS(1.0) = 101.5, not the stale
+    // 100.5 the bug would have produced by reusing the pre-P3 HoC of 101.5.
+    expect(result.points[3].reducedLevel).toBeCloseTo(101.5, 3);
+  });
+
+  it('computes the arithmetic check off the last centerline point, not the raw last row', () => {
+    // A survey commonly ends with a station's left/right cross-section rows
+    // after its centerline (closing) point — those aren't valid endpoints
+    // for the last-RL-minus-first-RL check, even though they're the last
+    // rows in the array.
+    const endsInCrossSection = [
+      { pointId: 1, stationName: 'A', backSight: 1.5, interval: 0 },
+      {
+        pointId: 2,
+        stationName: 'B',
+        foreSight: 1.0,
+        crossSectionType: 'center',
+        interval: 20,
+      },
+      {
+        pointId: 3,
+        stationName: 'B',
+        intermediateSight: 1.8,
+        crossSectionType: 'left',
+        offset: 5,
+        interval: 20,
+      },
+    ];
+
+    const result = calculateHeightOfCollimation(endsInCrossSection, 100);
+
+    // Centerline: A=100, B (closing FS) = 101.5-1.0=100.5 -> ΣBS-ΣFS = 0.5,
+    // lastMinusFirstRL = 0.5 -> matches, so the check is valid despite the
+    // array's actual last row being an unrelated cross-section point.
+    expect(result.summary.arithmeticCheck.lastMinusFirstRL).toBeCloseTo(0.5, 3);
+    expect(result.summary.closingError).toBeCloseTo(0.5, 3);
+    expect(result.summary.arithmeticCheck.bsMinusFs).toBeCloseTo(0.5, 3);
+    expect(result.summary.arithmeticCheck.isValid).toBe(true);
+  });
+
   it('throws when points are missing or empty', () => {
     expect(() => calculateHeightOfCollimation([], 100.0)).toThrow();
     expect(() => calculateHeightOfCollimation(null, 100.0)).toThrow();

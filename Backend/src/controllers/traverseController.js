@@ -77,7 +77,16 @@ export const traverseController = {
 
           // Backfill unknown station coordinates from the calculation
           if (calcResult.calculatedCoordinates) {
+            // A loop traverse's calculatedCoordinates includes both the
+            // true starting position AND a closing coordinate that shares
+            // the same station name — only apply the FIRST occurrence of
+            // each name, so the closing (drift-carrying) coordinate can't
+            // silently overwrite the origin station's real position.
+            const appliedStationNames = new Set();
             for (const calc of calcResult.calculatedCoordinates) {
+              if (appliedStationNames.has(calc.stationName)) continue;
+              appliedStationNames.add(calc.stationName);
+
               const station = stations.find(
                 (s) => s.stationName === calc.stationName
               );
@@ -194,7 +203,16 @@ export const traverseController = {
 
           // Update unknown station coordinates
           if (calcResult.calculatedCoordinates) {
+            // A loop traverse's calculatedCoordinates includes both the
+            // true starting position AND a closing coordinate that shares
+            // the same station name — only apply the FIRST occurrence of
+            // each name, so the closing (drift-carrying) coordinate can't
+            // silently overwrite the origin station's real position.
+            const appliedStationNames = new Set();
             for (const calc of calcResult.calculatedCoordinates) {
+              if (appliedStationNames.has(calc.stationName)) continue;
+              appliedStationNames.add(calc.stationName);
+
               const station = stations.find(
                 (s) => s.stationName === calc.stationName
               );

@@ -139,7 +139,11 @@ const CrossSectionChart = () => {
       chartData.push({
         id: point.pointId,
         distance: -1 * (point.offset || 0), // Negative for left side
-        elevation: point.reducedLevel || 0,
+        // Keep an unresolved elevation as null rather than coercing it to
+        // 0 — a real RL of 0 and "we couldn't calculate this point" are
+        // very different things, and 0 was rendering as a plausible-looking
+        // real elevation everywhere (table, chart, CSV export).
+        elevation: point.reducedLevel,
         pointType: 'left',
         offset: point.offset || 0,
         intermediateSight: point.intermediateSight || null,
@@ -153,7 +157,7 @@ const CrossSectionChart = () => {
       chartData.push({
         id: centerPoint.pointId,
         distance: 0,
-        elevation: centerPoint.reducedLevel || 0,
+        elevation: centerPoint.reducedLevel,
         pointType: 'center',
         offset: 0,
         intermediateSight: centerPoint.intermediateSight || null,
@@ -166,7 +170,7 @@ const CrossSectionChart = () => {
       chartData.push({
         id: point.pointId,
         distance: point.offset || 0, // Positive for right side
-        elevation: point.reducedLevel || 0,
+        elevation: point.reducedLevel,
         pointType: 'right',
         offset: point.offset || 0,
         intermediateSight: point.intermediateSight || null,
@@ -206,7 +210,9 @@ const CrossSectionChart = () => {
       point.id,
       point.distance === 0 ? 'Center' : point.distance < 0 ? `Left` : `Right`,
       Math.abs(point.distance),
-      point.elevation.toFixed(3),
+      point.elevation !== null && point.elevation !== undefined
+        ? point.elevation.toFixed(3)
+        : '',
       point.intermediateSight !== null
         ? point.intermediateSight.toFixed(3)
         : '',
@@ -272,12 +278,17 @@ const CrossSectionChart = () => {
     );
   }
 
-  // Calculate min and max values for chart
-  const minElevation = crossSectionData.length
-    ? Math.min(...crossSectionData.map((p) => p.elevation)) * 0.9995
+  // Calculate min and max values for chart — excluding points whose
+  // elevation couldn't be calculated (null), which would otherwise pull
+  // both bounds down to 0 and collapse the whole chart's Y-axis.
+  const resolvedElevations = crossSectionData
+    .map((p) => p.elevation)
+    .filter((e) => e !== null && e !== undefined);
+  const minElevation = resolvedElevations.length
+    ? Math.min(...resolvedElevations) * 0.9995
     : 0;
-  const maxElevation = crossSectionData.length
-    ? Math.max(...crossSectionData.map((p) => p.elevation)) * 1.0005
+  const maxElevation = resolvedElevations.length
+    ? Math.max(...resolvedElevations) * 1.0005
     : 0;
   const minDistance = crossSectionData.length
     ? Math.min(...crossSectionData.map((p) => p.distance)) * 1.1
@@ -417,7 +428,9 @@ const CrossSectionChart = () => {
                               : '-'}
                           </TableCell>
                           <TableCell className="p-2 border-t border-gray-200 text-sm font-medium">
-                            {point.elevation.toFixed(3)}
+                            {point.elevation !== null && point.elevation !== undefined
+                              ? point.elevation.toFixed(3)
+                              : '—'}
                           </TableCell>
                           <TableCell className="p-2 border-t border-gray-200 text-sm">
                             {point.remarks}
@@ -481,33 +494,28 @@ const CrossSectionChart = () => {
                         <p>
                           <span className="text-gray-500">Highest Point:</span>{' '}
                           <span className="font-medium">
-                            {Math.max(
-                              ...crossSectionData.map((p) => p.elevation)
-                            ).toFixed(3)}
-                            m
+                            {resolvedElevations.length
+                              ? `${Math.max(...resolvedElevations).toFixed(3)}m`
+                              : '—'}
                           </span>
                         </p>
                         <p>
                           <span className="text-gray-500">Lowest Point:</span>{' '}
                           <span className="font-medium">
-                            {Math.min(
-                              ...crossSectionData.map((p) => p.elevation)
-                            ).toFixed(3)}
-                            m
+                            {resolvedElevations.length
+                              ? `${Math.min(...resolvedElevations).toFixed(3)}m`
+                              : '—'}
                           </span>
                         </p>
                         <p>
                           <span className="text-gray-500">Range:</span>{' '}
                           <span className="font-medium">
-                            {(
-                              Math.max(
-                                ...crossSectionData.map((p) => p.elevation)
-                              ) -
-                              Math.min(
-                                ...crossSectionData.map((p) => p.elevation)
-                              )
-                            ).toFixed(3)}
-                            m
+                            {resolvedElevations.length
+                              ? `${(
+                                  Math.max(...resolvedElevations) -
+                                  Math.min(...resolvedElevations)
+                                ).toFixed(3)}m`
+                              : '—'}
                           </span>
                         </p>
                       </div>
@@ -606,7 +614,12 @@ const CrossSectionChart = () => {
                         <RechartsTooltip
                           formatter={(value, name, props) => {
                             if (name === 'elevation') {
-                              return [`${value.toFixed(3)} m`, 'Elevation'];
+                              return [
+                                value !== null && value !== undefined
+                                  ? `${value.toFixed(3)} m`
+                                  : 'Not calculated',
+                                'Elevation',
+                              ];
                             }
                             return [value, name];
                           }}

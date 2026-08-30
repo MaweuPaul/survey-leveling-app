@@ -147,6 +147,22 @@ const calculateClosure = (coordDiffs, stations, traverseType) => {
   const totalLatitude = coordDiffs.reduce((sum, d) => sum + d.latitude, 0);
   const totalDistance = coordDiffs.reduce((sum, d) => sum + d.distance, 0);
 
+  if (traverseType === 'open') {
+    // An open traverse never returns to a known point, so there is no
+    // closure error to report — the raw sum of departures/latitudes is
+    // just the traverse's net displacement, not a meaningful "error".
+    // Reporting it as one previously showed a fabricated closure/precision
+    // for traverses that were never meant to close.
+    return {
+      closureEasting: null,
+      closureNorthing: null,
+      linearError: null,
+      totalDistance,
+      relativeAccuracy: null,
+      precisionRatio: null,
+    };
+  }
+
   let closureEasting = totalDeparture;
   let closureNorthing = totalLatitude;
 
@@ -228,16 +244,25 @@ const calculateAngularClosure = (observations, stations, traverseType, angleUnit
  */
 const adjustCompass = (coordDiffs, closure) => {
   const { closureEasting, closureNorthing, totalDistance } = closure;
+  const canAdjust =
+    totalDistance > 0 && closureEasting !== null && closureNorthing !== null;
 
-  return coordDiffs.map((diff) => ({
-    ...diff,
-    adjustedDeparture:
-      diff.departure - (closureEasting * diff.distance) / totalDistance,
-    adjustedLatitude:
-      diff.latitude - (closureNorthing * diff.distance) / totalDistance,
-    departureCorrection: -(closureEasting * diff.distance) / totalDistance,
-    latitudeCorrection: -(closureNorthing * diff.distance) / totalDistance,
-  }));
+  return coordDiffs.map((diff) => {
+    const depCorrection = canAdjust
+      ? -(closureEasting * diff.distance) / totalDistance
+      : 0;
+    const latCorrection = canAdjust
+      ? -(closureNorthing * diff.distance) / totalDistance
+      : 0;
+
+    return {
+      ...diff,
+      adjustedDeparture: diff.departure + depCorrection,
+      adjustedLatitude: diff.latitude + latCorrection,
+      departureCorrection: depCorrection,
+      latitudeCorrection: latCorrection,
+    };
+  });
 };
 
 /**
@@ -308,12 +333,16 @@ const calculateCoordinates = (stations, adjustedDiffs, observations) => {
       (s) => s.stationName === toStationName
     );
 
-    // Snap to known coordinates to avoid drift from accumulated rounding
+    // Snap to known coordinates to avoid drift from accumulated rounding.
+    // isNaN alone is the right guard here — a known point can legitimately
+    // sit at easting/northing 0 (e.g. a local grid origin), and the old
+    // `&& known !== 0` check silently refused to snap that case, letting
+    // rounding drift accumulate at exactly the point meant to prevent it.
     if (matchingStation?.isKnownPoint) {
       const knownE = Number(matchingStation.easting);
       const knownN = Number(matchingStation.northing);
-      if (!isNaN(knownE) && knownE !== 0) currentE = knownE;
-      if (!isNaN(knownN) && knownN !== 0) currentN = knownN;
+      if (!isNaN(knownE)) currentE = knownE;
+      if (!isNaN(knownN)) currentN = knownN;
     }
 
     coords.push({
@@ -359,22 +388,36 @@ export const calculateTraverse = (traverseData) => {
   // Step 1: Starting azimuth from the first observation
   let startAzimuth = observations[0]?.azimuth || 0;
 
-  // Step 2: Compute azimuth for each leg
-  const azimuths = calculateAzimuths(observations, stations, startAzimuth, angleUnit);
-
-  // Step 3: Departures and latitudes
-  const coordDiffs = calculateCoordDifferences(observations, azimuths, angleUnit);
-
-  // Step 4: Linear closure
-  const closure = calculateClosure(coordDiffs, stations, traverseType);
-
-  // Step 5: Angular closure (only for closed/loop traverses)
+  // Step 2: Angular closure (only for closed/loop traverses) — computed from
+  // the raw observed angles, before any correction is applied to them.
   let angularClosure = null;
   if (traverseType === 'closed' || traverseType === 'loop') {
     angularClosure = calculateAngularClosure(observations, stations, traverseType, angleUnit);
   }
 
-  // Step 6: Apply adjustment method
+  // Step 3: apply the angular correction to each turning angle so it
+  // actually changes the computed coordinates, instead of being reported
+  // and then silently discarded — azimuths and everything downstream are
+  // now derived from the corrected angles, not the raw ones.
+  const correctedObservations =
+    angularClosure && angularClosure.angularCorrection
+      ? observations.map((obs) =>
+          obs.horizontalAngle != null
+            ? { ...obs, horizontalAngle: obs.horizontalAngle + angularClosure.angularCorrection }
+            : obs
+        )
+      : observations;
+
+  // Step 4: Compute azimuth for each leg
+  const azimuths = calculateAzimuths(correctedObservations, stations, startAzimuth, angleUnit);
+
+  // Step 5: Departures and latitudes
+  const coordDiffs = calculateCoordDifferences(correctedObservations, azimuths, angleUnit);
+
+  // Step 6: Linear closure
+  const closure = calculateClosure(coordDiffs, stations, traverseType);
+
+  // Step 7: Apply adjustment method
   let adjustedDiffs = coordDiffs;
   if (adjustmentMethod === 'compass') {
     adjustedDiffs = adjustCompass(coordDiffs, closure);
@@ -391,14 +434,14 @@ export const calculateTraverse = (traverseData) => {
     }));
   }
 
-  // Step 7: Final station coordinates
+  // Step 8: Final station coordinates
   const calculatedCoordinates = calculateCoordinates(
     stations,
     adjustedDiffs,
-    observations
+    correctedObservations
   );
 
-  // Step 8: Verify residual closure after adjustment
+  // Step 9: Verify residual closure after adjustment
   let adjustedClosure = null;
   if (adjustmentMethod !== 'none') {
     const adjTotalDep = adjustedDiffs.reduce((s, d) => s + (d.adjustedDeparture || 0), 0);

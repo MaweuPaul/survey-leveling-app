@@ -58,6 +58,27 @@ describe('calculateRiseAndFall', () => {
     expect(result.summary.totalFall).toBeCloseTo(0.49, 3);
   });
 
+  it('uses survey entry order for the arithmetic check, not a re-sort by interval', () => {
+    // interval is each point's own spacing, not a chainage — sorting by it
+    // reorders the survey whenever spacings differ and disagrees with
+    // heightOfCollimation.js (which uses entry order) on identical input.
+    const points = [
+      { pointId: 1, stationName: 'BM', backSight: 1.5, interval: 0 },
+      { pointId: 2, stationName: 'P2', intermediateSight: 1.2, interval: 20 },
+      { pointId: 3, stationName: 'P3', intermediateSight: 1.1, interval: 50 },
+      { pointId: 4, stationName: 'P4', foreSight: 1.0, interval: 10 },
+    ];
+
+    const result = calculateRiseAndFall(points, 100);
+    const check = result.summary.arithmeticCheck;
+
+    // P4 (last by entry order, but NOT last by interval) closes at 100.5.
+    expect(result.points[3].reducedLevel).toBeCloseTo(100.5, 3);
+    expect(check.lastMinusFirstRL).toBeCloseTo(0.5, 3);
+    expect(check.bsMinusFs).toBeCloseTo(0.5, 3);
+    expect(check.isValid).toBe(true);
+  });
+
   it('throws when points are missing or empty', () => {
     expect(() => calculateRiseAndFall([], 100.0)).toThrow();
     expect(() => calculateRiseAndFall(undefined, 100.0)).toThrow();

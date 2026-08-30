@@ -116,18 +116,16 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       currentHoC = current.reducedLevel + current.backSight;
       current.heightOfCollimation = Number(currentHoC.toFixed(3));
     }
-    else if (current.backSight !== null && current.reducedLevel !== null) {
-      // New instrument setup — BS only, RL already known from elsewhere
-      currentHoC = current.reducedLevel + current.backSight;
-      current.heightOfCollimation = Number(currentHoC.toFixed(3));
-    }
-    else if (currentHoC !== null) {
+    else if (
+      currentHoC !== null &&
+      (current.foreSight !== null || current.intermediateSight !== null)
+    ) {
       // Standard point: RL = current HoC minus whichever sight reading exists
       if (current.foreSight !== null) {
         current.reducedLevel = Number(
           (currentHoC - current.foreSight).toFixed(3),
         );
-      } else if (current.intermediateSight !== null) {
+      } else {
         current.reducedLevel = Number(
           (currentHoC - current.intermediateSight).toFixed(3),
         );
@@ -137,6 +135,20 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     // Fallback: inherit the last resolved centerline RL if nothing else worked
     if (current.reducedLevel === null && lastCenterlineRL !== null) {
       current.reducedLevel = lastCenterlineRL;
+    }
+
+    // A backsight-only row (no matching foresight) opens a new instrument
+    // setup once its RL is known — including via the fallback just above.
+    // Without this, a mid-survey setup change with only a lone backsight
+    // (no foresight reading) would leave currentHoC stale, silently
+    // corrupting every point reduced after it.
+    if (
+      current.backSight !== null &&
+      current.foreSight === null &&
+      current.reducedLevel !== null
+    ) {
+      currentHoC = current.reducedLevel + current.backSight;
+      current.heightOfCollimation = Number(currentHoC.toFixed(3));
     }
 
     if (current.reducedLevel !== null) {
@@ -187,17 +199,27 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
   foreSightSum = Number(foreSightSum.toFixed(3));
   intermediateSightSum = Number(intermediateSightSum.toFixed(3));
 
-  // Arithmetic check: ΣBS - ΣFS should equal last RL - first RL (within tolerance)
+  // Arithmetic check: ΣBS - ΣFS should equal last RL - first RL (within tolerance).
+  // Uses the last *centerline* point, not the raw last array element — the
+  // survey commonly ends with a left/right cross-section row (a station's
+  // center point followed by its offsets), which isn't a valid endpoint
+  // for this check.
   const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
-  const lastRL = calculatedPoints[calculatedPoints.length - 1].reducedLevel;
+  const lastCenterlinePoint = centerlinePoints[centerlinePoints.length - 1];
+  const lastRL = lastCenterlinePoint ? lastCenterlinePoint.reducedLevel : null;
   const firstRL = calculatedPoints[0].reducedLevel;
-  const levelDifference = Number((lastRL - firstRL).toFixed(3));
+  const levelDifference =
+    lastRL !== null && firstRL !== null
+      ? Number((lastRL - firstRL).toFixed(3))
+      : null;
   const closingError = levelDifference;
 
   const arithmeticCheck = {
     bsMinusFs: sumDifference,
     lastMinusFirstRL: levelDifference,
-    isValid: Math.abs(sumDifference - levelDifference) < 0.01,
+    isValid:
+      levelDifference !== null &&
+      Math.abs(sumDifference - levelDifference) < 0.01,
   };
 
   return {

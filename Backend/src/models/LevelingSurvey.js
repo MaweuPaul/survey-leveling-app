@@ -128,7 +128,11 @@ const LevelingSurveySchema = new mongoose.Schema(
       initialHeightOfCollimation: Number,
       finalHeightOfCollimation: Number,
       totalDistance: Number,
-      // closingError: Number,
+      closingError: Number,
+      // Tracks when the calculation engine last ran for this survey — the
+      // controller has always written this, but the field was missing here,
+      // so Mongoose's strict mode silently dropped it on every save.
+      lastCalculated: Date,
       adjustedLevels: Boolean,
       adjustmentMethod: {
         type: String,

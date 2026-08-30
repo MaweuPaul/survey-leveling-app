@@ -159,16 +159,17 @@ export const calculateRiseAndFall = (points, startBenchMark) => {
   const sumDifference = Number((backSightSum - foreSightSum).toFixed(3));
   const riseFallDifference = Number((riseSum - fallSum).toFixed(3));
 
-  const pointsSorted = [...calculatedPoints].sort(
-    (a, b) => a.interval - b.interval
-  );
-
+  // Use survey entry order, not a re-sort by interval — interval is each
+  // point's own spacing, not a chainage, so sorting by it reorders the
+  // survey whenever spacings differ and silently disagrees with
+  // heightOfCollimation.js (which uses entry order) on identical input.
   const lastRL =
-    pointsSorted.length > 0
-      ? pointsSorted[pointsSorted.length - 1].reducedLevel
+    calculatedPoints.length > 0
+      ? calculatedPoints[calculatedPoints.length - 1].reducedLevel
       : null;
 
-  const firstRL = pointsSorted.length > 0 ? pointsSorted[0].reducedLevel : null;
+  const firstRL =
+    calculatedPoints.length > 0 ? calculatedPoints[0].reducedLevel : null;
 
   const levelDifference =
     lastRL !== null && firstRL !== null

@@ -336,7 +336,10 @@ export const getSurveyById = async (req, res) => {
     ) {
       calculationType = 'heightOfCollimation';
     } else {
-      calculationType = requestedCalcType;
+      // Match the schema default (and createSurvey/updateSurvey's default)
+      // so the same survey doesn't get reduced by a different method
+      // depending on which endpoint last touched it.
+      calculationType = requestedCalcType || 'riseAndFall';
     }
 
     // Always calculate for completed surveys, or if explicitly requested
