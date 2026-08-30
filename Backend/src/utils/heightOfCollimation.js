@@ -84,10 +84,15 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
     calculatedPoints[0].heightOfCollimation = Number(currentHoC.toFixed(3));
   }
 
-  // Main calculation loop — process each centerline point
+  // Main calculation loop — process each centerline point.
+  // Tracks the RL of the last resolved *centerline* point (rather than just
+  // calculatedPoints[i - 1]) for the fallback below — the immediate array
+  // predecessor can be an unresolved left/right cross-section point, since
+  // those are only resolved in the second pass after this loop finishes.
+  let lastCenterlineRL = calculatedPoints[0].reducedLevel;
+
   for (let i = 1; i < calculatedPoints.length; i++) {
     const current = calculatedPoints[i];
-    const prev = calculatedPoints[i - 1];
 
     // Left/right cross-section points are handled in a separate pass below
     if (
@@ -129,9 +134,13 @@ export const calculateHeightOfCollimation = (points, startBenchMark) => {
       }
     }
 
-    // Fallback: inherit previous RL if nothing else worked
-    if (current.reducedLevel === null && prev.reducedLevel !== null) {
-      current.reducedLevel = prev.reducedLevel;
+    // Fallback: inherit the last resolved centerline RL if nothing else worked
+    if (current.reducedLevel === null && lastCenterlineRL !== null) {
+      current.reducedLevel = lastCenterlineRL;
+    }
+
+    if (current.reducedLevel !== null) {
+      lastCenterlineRL = current.reducedLevel;
     }
   }
 

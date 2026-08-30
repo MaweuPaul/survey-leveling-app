@@ -88,6 +88,41 @@ describe('calculateHeightOfCollimation', () => {
     expect(left.reducedLevel).toBeCloseTo(99.3, 3);
   });
 
+  it('falls back through multiple stations without leaving a centerline RL null', () => {
+    // Reproduces a real bug found while testing the cross-section survey
+    // form's "Load Test Data" sample: each station's center reading is a
+    // lone backsight (no foresight to close the previous setup), so the
+    // HoC never advances past A, and every center point has to fall back
+    // to the previous point's RL. The bug was that the fallback used
+    // calculatedPoints[i - 1] — the raw array predecessor — which for a
+    // station following a cross-section block is an unresolved left/right
+    // point (still null, since those are only resolved in a second pass
+    // *after* this loop finishes), so the fallback silently failed and
+    // left B, and every station after it, with reducedLevel: null.
+    const multiStationRun = [
+      { pointId: 1, stationName: 'A', backSight: 1.5, interval: 0 },
+      { pointId: 2, stationName: 'B', backSight: 2.17, crossSectionType: 'center', interval: 10 },
+      { pointId: 3, stationName: 'B', intermediateSight: 1.3, crossSectionType: 'left', offset: 10, interval: 10 },
+      { pointId: 4, stationName: 'B', intermediateSight: 2.0, crossSectionType: 'right', offset: 10, interval: 10 },
+      { pointId: 5, stationName: 'C', backSight: 1.265, crossSectionType: 'center', interval: 20 },
+      { pointId: 6, stationName: 'C', intermediateSight: 1.25, crossSectionType: 'left', offset: 10, interval: 20 },
+    ];
+
+    const result = calculateHeightOfCollimation(multiStationRun, 100.0);
+
+    const stationRL = (name, type) =>
+      result.points.find((p) => p.stationName === name && p.crossSectionType === type)
+        .reducedLevel;
+
+    expect(stationRL('A', 'center')).toBe(100.0);
+    expect(stationRL('B', 'center')).not.toBeNull();
+    expect(stationRL('C', 'center')).not.toBeNull();
+    // With no foresight anywhere to re-derive elevation, both centers can
+    // only fall back to the last known centerline RL (A's), same as B's.
+    expect(stationRL('B', 'center')).toBeCloseTo(100.0, 3);
+    expect(stationRL('C', 'center')).toBeCloseTo(100.0, 3);
+  });
+
   it('throws when points are missing or empty', () => {
     expect(() => calculateHeightOfCollimation([], 100.0)).toThrow();
     expect(() => calculateHeightOfCollimation(null, 100.0)).toThrow();

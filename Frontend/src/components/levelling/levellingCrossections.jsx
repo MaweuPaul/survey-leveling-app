@@ -611,8 +611,9 @@ const SurveyFormContent = () => {
     setLoadingProjects(true);
     try {
       const response = await getProjects();
-      if (response && response.success && Array.isArray(response.projects)) {
-        setProjects(response.projects);
+      // API returns { success, data: [...] }
+      if (response?.success && Array.isArray(response.data)) {
+        setProjects(response.data);
       } else {
         setProjects([]);
       }
@@ -1280,7 +1281,7 @@ const SurveyFormContent = () => {
             <div className="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-4 w-full md:w-auto md:ml-auto">
               <Button
                 type="submit"
-                disabled //isSubmitting
+                disabled={isSubmitting}
                 className="bg-yellow-500 hover:bg-yellow-600 text-white border border-yellow-600 px-4 py-2 rounded shadow-sm w-full md:w-auto submit-button"
               >
                 {isSubmitting ? (
@@ -1294,7 +1295,7 @@ const SurveyFormContent = () => {
                     : 'Saving...'
                   : isEditMode
                   ? 'Update Survey'
-                  : 'Coming soon'}
+                  : 'Create Survey'}
               </Button>
             </div>
           </CardFooter>
