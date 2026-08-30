@@ -173,6 +173,7 @@ const TraversePlot = ({ stations = [], calculatedCoords = [], coordinateSystem =
           {Object.entries(BASEMAPS).map(([key, bm]) => (
             <button
               key={key}
+              type="button"
               onClick={() => setBasemap(key)}
               className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                 basemap === key
