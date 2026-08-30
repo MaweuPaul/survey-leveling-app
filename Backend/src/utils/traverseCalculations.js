@@ -388,10 +388,18 @@ export const calculateTraverse = (traverseData) => {
   // Step 1: Starting azimuth from the first observation
   let startAzimuth = observations[0]?.azimuth || 0;
 
-  // Step 2: Angular closure (only for closed/loop traverses) — computed from
-  // the raw observed angles, before any correction is applied to them.
+  // Step 2: Angular closure — only meaningful for a 'loop' traverse, where
+  // the stations form a closed polygon and interior angles must sum to
+  // (n-2)*180. A 'closed' traverse here means a LINK traverse between two
+  // independently known points (see calculateClosure below); its stations
+  // don't form a polygon, so the (n-2)*180 check doesn't apply — computing
+  // it for a link traverse manufactures a large fake angular error and,
+  // once applied, corrupts otherwise-good azimuths. Without a known closing
+  // azimuth (not currently captured for closed traverses), there's no valid
+  // angular check to make for that case, so it's skipped — the linear
+  // (coordinate) closure below still adjusts the traverse.
   let angularClosure = null;
-  if (traverseType === 'closed' || traverseType === 'loop') {
+  if (traverseType === 'loop') {
     angularClosure = calculateAngularClosure(observations, stations, traverseType, angleUnit);
   }
 
